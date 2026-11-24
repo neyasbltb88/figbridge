@@ -1,9 +1,28 @@
-import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
+const manifestPath = fileURLToPath(new URL("./manifest.json", import.meta.url));
+
+// Emits manifest.json into dist/ so the plugin can be imported from there.
+const copyManifest = (): Plugin => ({
+  name: "copy-manifest",
+  buildStart() {
+    this.addWatchFile(manifestPath);
+  },
+  generateBundle() {
+    this.emitFile({
+      type: "asset",
+      fileName: "manifest.json",
+      source: readFileSync(manifestPath, "utf-8"),
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [svelte(), viteSingleFile()],
+  plugins: [svelte(), viteSingleFile(), copyManifest()],
   root: "./src/ui",
   build: {
     target: "es2015",

@@ -75,11 +75,114 @@ claude mcp add -s project figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
 }
 ```
 
+**OpenCode CLI** (add `--global` to make it available in every project)
+```bash
+opencode mcp add figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
+```
+
+**opencode.json** (project root, or `~/.config/opencode/opencode.json` for every project)
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "figma-mcp-go": {
+        "type": "local",
+        "command": ["npx", "-y", "@vkhanhqui/figma-mcp-go"]
+      }
+    }
+  }
+}
+```
+
 ### 2. Install the Figma plugin
 
 1. In Figma Desktop: **Plugins → Development → Import plugin from manifest**
 2. Select `manifest.json` from the [plugin.zip](https://github.com/vkhanhqui/figma-mcp-go/releases)
 3. Run the plugin inside any Figma file
+
+---
+
+## Running Locally (from source)
+
+Build the server and the plugin yourself instead of using the npm package and `plugin.zip`.
+
+### Requirements
+
+- [Go](https://go.dev/dl/) 1.26.1 or newer
+- [Bun](https://bun.sh/)
+- [Node.js](https://nodejs.org/) 18 or newer
+- Figma Desktop (development plugins can't be imported in the browser)
+
+### 1. Build
+
+From the repository root, install the plugin dependencies once:
+
+```bash
+npm run install:plugin
+```
+
+Then build:
+
+```bash
+npm run build          # server + plugin
+npm run build:server   # server only → bin/figma-mcp-go (bin/figma-mcp-go.exe on Windows)
+npm run build:plugin   # plugin only → plugin/dist/ (manifest.json, code.js, index.html)
+```
+
+On Windows, `build:server` also writes two launchers next to the binary: `bin/figma-mcp-go.cmd` (cmd, PowerShell) and `bin/figma-mcp-go` (Git Bash). They hold the binary's absolute path, so you can copy them into any folder on your `PATH` and run `figma-mcp-go` from any console. Rebuilding updates the binary in place, so copied launchers keep working; copy them again only if you move the repository.
+
+### 2. Configure your AI tool
+
+Point it at the built binary instead of `npx`, using its absolute path.
+
+**Claude Code CLI**
+```bash
+claude mcp add -s user figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/figma-mcp-go
+```
+
+**.mcp.json**
+```json
+{
+  "mcpServers": {
+    "figma-mcp-go": {
+      "command": "/absolute/path/to/figma-mcp-go/bin/figma-mcp-go"
+    }
+  }
+}
+```
+
+**OpenCode CLI**
+```bash
+opencode mcp add --global figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/figma-mcp-go
+```
+
+**opencode.json**
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "figma-mcp-go": {
+        "type": "local",
+        "command": ["/absolute/path/to/figma-mcp-go/bin/figma-mcp-go"]
+      }
+    }
+  }
+}
+```
+
+On Windows, add `.exe` to the path, e.g. `C:/path/to/figma-mcp-go/bin/figma-mcp-go.exe`.
+
+### 3. Install the Figma plugin
+
+1. In Figma Desktop: **Plugins → Development → Import plugin from manifest**
+2. Select `plugin/dist/manifest.json`
+3. Run the plugin inside any Figma file and restart your AI tool
+
+The plugin shows **Connected** once the server is running. Keep the plugin open while you work: closing it drops the connection. The server listens on port `1994`, so the port must be free.
+
+After pulling changes, run `npm run build` again. Figma picks up the rebuilt plugin the next time you run it.
 
 ---
 

@@ -1,0 +1,277 @@
+# figma-mcp-go
+
+Figma MCP — бесплатно и без ограничений на запросы
+
+MCP-сервер для Figma с открытым исходным кодом и полным доступом на чтение и запись через плагин — без REST API и без лимитов. Превращайте текст в макеты, а макеты — в настоящий код. Работает с Cursor, Claude, GitHub Copilot и любым AI-инструментом с поддержкой MCP.
+
+**Основное**
+- Не нужен токен Figma API
+- Нет ограничений на число запросов — подходит для бесплатного тарифа
+- **Чтение и запись** живых данных Figma через плагин-мост
+- Поддерживает несколько AI-инструментов одновременно
+- Написан на Go, распространяется через npm
+
+https://github.com/user-attachments/assets/17bda971-0e83-4f18-8758-8ac2b8dcba62
+
+---
+
+## Зачем это нужно
+
+Большинство MCP-серверов для Figma работают через **Figma REST API**.
+
+Звучит нормально… пока не упираешься вот в это:
+
+| Тариф | Лимит |
+|-------|-------|
+| Starter / View / Collab | **6 вызовов инструментов в месяц** |
+| Pro / Org (Dev seat) | 200 вызовов инструментов в день |
+| Enterprise | 600 вызовов инструментов в день |
+
+Если вы экспериментируете с AI-инструментами, этот лимит закончится за считаные минуты.
+
+У меня не было денег на тариф с лимитами повыше.
+Поэтому я сделал решение, которое **вообще не использует API**.
+
+---
+
+## Установка и настройка
+
+Установка через `npx` — собирать ничего не нужно. Посмотрите видео по настройке или выполните шаги ниже.
+
+[![Смотреть видео](https://img.youtube.com/vi/DjqyU0GKv9k/sddefault.jpg)](https://youtu.be/DjqyU0GKv9k)
+*Смотреть видео*
+
+### 1. Настройте AI-инструмент
+
+**Claude Code CLI**
+```bash
+claude mcp add -s project figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
+```
+
+**.mcp.json** (Claude и другие инструменты с поддержкой MCP)
+```json
+{
+  "mcpServers": {
+    "figma-mcp-go": {
+      "command": "npx",
+      "args": ["-y", "@vkhanhqui/figma-mcp-go"]
+    }
+  }
+}
+```
+
+**.vscode/mcp.json** (Cursor / VS Code / GitHub Copilot)
+```json
+{
+  "servers": {
+    "figma-mcp-go": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@vkhanhqui/figma-mcp-go"
+      ]
+    }
+  }
+}
+```
+
+**OpenCode CLI** (добавьте `--global`, чтобы сервер был доступен во всех проектах)
+```bash
+opencode mcp add figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
+```
+
+**opencode.json** (в корне проекта или `~/.config/opencode/opencode.json` для всех проектов)
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "figma-mcp-go": {
+        "type": "local",
+        "command": ["npx", "-y", "@vkhanhqui/figma-mcp-go"]
+      }
+    }
+  }
+}
+```
+
+### 2. Установите плагин Figma
+
+1. В Figma Desktop: **Plugins → Development → Import plugin from manifest**
+2. Выберите `manifest.json` из [plugin.zip](https://github.com/vkhanhqui/figma-mcp-go/releases)
+3. Запустите плагин в любом файле Figma
+
+---
+
+## Локальный запуск (из исходников)
+
+Соберите сервер и плагин сами вместо npm-пакета и `plugin.zip`.
+
+### Требования
+
+- [Go](https://go.dev/dl/) 1.26.1 или новее
+- [Bun](https://bun.sh/)
+- [Node.js](https://nodejs.org/) 18 или новее
+- Figma Desktop (в браузерной версии плагины для разработки не импортируются)
+
+### 1. Сборка
+
+В корне репозитория один раз установите зависимости плагина:
+
+```bash
+npm run install:plugin
+```
+
+Затем соберите:
+
+```bash
+npm run build          # сервер + плагин
+npm run build:server   # только сервер → bin/figma-mcp-go (bin/figma-mcp-go.exe на Windows)
+npm run build:plugin   # только плагин → plugin/dist/ (manifest.json, code.js, index.html)
+```
+
+На Windows `build:server` также создаёт рядом с бинарником две обёртки для запуска: `bin/figma-mcp-go.cmd` (cmd, PowerShell) и `bin/figma-mcp-go` (Git Bash). В них записан абсолютный путь к бинарнику, поэтому их можно скопировать в любую папку из `PATH` и запускать `figma-mcp-go` из любой консоли. При пересборке бинарник обновляется на том же месте, так что скопированные обёртки продолжают работать; копировать их заново нужно, только если вы переместили репозиторий.
+
+### 2. Настройте AI-инструмент
+
+Укажите вместо `npx` собранный бинарник по абсолютному пути.
+
+**Claude Code CLI**
+```bash
+claude mcp add -s user figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/figma-mcp-go
+```
+
+**.mcp.json**
+```json
+{
+  "mcpServers": {
+    "figma-mcp-go": {
+      "command": "/absolute/path/to/figma-mcp-go/bin/figma-mcp-go"
+    }
+  }
+}
+```
+
+**OpenCode CLI**
+```bash
+opencode mcp add --global figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/figma-mcp-go
+```
+
+**opencode.json**
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "figma-mcp-go": {
+        "type": "local",
+        "command": ["/absolute/path/to/figma-mcp-go/bin/figma-mcp-go"]
+      }
+    }
+  }
+}
+```
+
+На Windows добавьте к пути `.exe`, например `C:/path/to/figma-mcp-go/bin/figma-mcp-go.exe`.
+
+### 3. Установите плагин Figma
+
+1. В Figma Desktop: **Plugins → Development → Import plugin from manifest**
+2. Выберите `plugin/dist/manifest.json`
+3. Запустите плагин в любом файле Figma и перезапустите AI-инструмент
+
+Когда сервер запущен, плагин показывает **Connected**. Не закрывайте плагин во время работы: если его закрыть, соединение пропадёт. Сервер слушает порт `1994`, поэтому этот порт должен быть свободен.
+
+После получения новых изменений снова выполните `npm run build`. Figma подхватит пересобранный плагин при следующем запуске.
+
+---
+
+## Доступные инструменты
+
+### Запись — создание
+
+| Инструмент | Описание |
+|------------|----------|
+| `create_frame` | Создаёт фрейм; по желанию — с auto-layout, заливкой и родителем |
+| `create_rectangle` | Создаёт прямоугольник; по желанию — с заливкой и скруглением углов |
+| `create_ellipse` | Создаёт эллипс или круг |
+| `create_text` | Создаёт текстовый узел (шрифт загружается автоматически) |
+| `import_image` | Декодирует изображение из base64 и вставляет его как заливку прямоугольника |
+
+### Запись — изменение
+
+| Инструмент | Описание |
+|------------|----------|
+| `set_text` | Меняет текст существующего узла TEXT |
+| `set_fills` | Задаёт узлу сплошную заливку (hex) |
+| `set_strokes` | Задаёт узлу цвет и толщину сплошной обводки |
+| `move_nodes` | Перемещает узлы в абсолютную позицию x/y |
+| `resize_nodes` | Меняет ширину и/или высоту узлов |
+| `rename_node` | Переименовывает узел |
+| `clone_node` | Клонирует узел; по желанию — с новой позицией или другим родителем |
+
+### Запись — удаление
+
+| Инструмент | Описание |
+|------------|----------|
+| `delete_nodes` | Безвозвратно удаляет один или несколько узлов |
+
+### Документ и выделение
+
+| Инструмент | Описание |
+|------------|----------|
+| `get_document` | Полное дерево текущей страницы |
+| `get_metadata` | Имя файла, страницы, текущая страница |
+| `get_pages` | Все страницы (ID и имена) — быстро, без загрузки дерева |
+| `get_selection` | Выделенные сейчас узлы |
+| `get_node` | Один узел по ID |
+| `get_nodes_info` | Несколько узлов по ID |
+| `get_design_context` | Дерево ограниченной глубины с уровнем детализации `detail` (`minimal`/`compact`/`full`) |
+| `search_nodes` | Поиск узлов по части имени и/или типу внутри поддерева |
+| `scan_text_nodes` | Все текстовые узлы в поддереве |
+| `scan_nodes_by_types` | Узлы заданных типов |
+| `get_viewport` | Центр, масштаб и видимые границы текущей области просмотра |
+
+### Стили и переменные
+
+| Инструмент | Описание |
+|------------|----------|
+| `get_styles` | Стили заливок, текста, эффектов и сеток |
+| `get_variable_defs` | Коллекции переменных и их значения |
+| `get_local_components` | Все компоненты и наборы компонентов со свойствами вариантов |
+| `get_annotations` | Аннотации Dev Mode |
+| `get_fonts` | Все шрифты на текущей странице, по частоте использования |
+| `get_reactions` | Реакции прототипа (взаимодействия) узла |
+
+### Экспорт
+
+| Инструмент | Описание |
+|------------|----------|
+| `get_screenshot` | Экспорт любого узла в изображение base64 |
+| `save_screenshots` | Экспорт изображений на диск (на стороне сервера, без вызовов API) |
+
+### MCP-промпты
+
+| Промпт | Описание |
+|--------|----------|
+| `read_design_strategy` | Рекомендации по чтению макетов Figma |
+| `design_strategy` | Рекомендации по созданию и изменению макетов |
+| `text_replacement_strategy` | Замена текста в макете по частям |
+| `annotation_conversion_strategy` | Перевод ручных аннотаций в нативные аннотации Figma |
+| `swap_overrides_instances` | Перенос переопределений между экземплярами компонентов |
+| `reaction_to_connector_strategy` | Построение схем пользовательских сценариев по реакциям прототипа |
+
+---
+
+## Похожие проекты
+
+- [magic-spells/figma-mcp-bridge](https://github.com/magic-spells/figma-mcp-bridge)
+- [grab/cursor-talk-to-figma-mcp](https://github.com/grab/cursor-talk-to-figma-mcp)
+- [gethopp/figma-mcp-bridge](https://github.com/gethopp/figma-mcp-bridge)
+
+---
+
+## Участие в разработке
+
+Issues и PR приветствуются.
