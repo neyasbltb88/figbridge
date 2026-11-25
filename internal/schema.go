@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// nodeIDPattern matches Figma node IDs: colon-separated integers e.g. "4029:12345"
-var nodeIDPattern = regexp.MustCompile(`^\d+:\d+$`)
+// nodeIDPattern matches Figma node IDs: colon-separated integers e.g. "4029:12345", and ids of
+// layers inside instances, "I<instance id>;<layer id>" e.g. "I54:407;54:282".
+var nodeIDPattern = regexp.MustCompile(`^(\d+:\d+|I\d+:\d+(;\d+:\d+)+)$`)
 
 // NormalizeNodeID converts hyphen-format node IDs (LLM output artifact) to colon format.
 // "4029-12345" → "4029:12345". No-ops for already-valid or unrecognized strings.

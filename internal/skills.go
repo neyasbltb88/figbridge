@@ -1,0 +1,73 @@
+package internal
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+
+	"github.com/vkhanhqui/figma-mcp-go/skills"
+)
+
+// Instructions go to the client in initialize: which skill to read before which work, for
+// clients that do not load skills on their own.
+const Instructions = `figma-mcp-go reads and edits the file open in Figma through the figma-mcp-go plugin.
+
+Before the work, read the matching skill — as the MCP resource skill://<name>/SKILL.md or the prompt <name>, unless your client already loaded it:
+- figma-layout — before laying out anything (a screen, a section, a card) from a picture or a description;
+- figma-components — before building anything that repeats or has states;
+- figma-plugin-api — before the first use_figma call that changes the file;
+- figma-read — before inspecting or analysing a design.`
+
+const skillMIME = "text/markdown"
+
+func skillURI(name, file string) string { return "skill://" + name + "/" + file }
+
+// RegisterSkills serves every embedded skill as resources (skill://<name>/SKILL.md and
+// skill://<name>/references/<file>) and as a prompt named after the skill.
+func RegisterSkills(s *server.MCPServer) error {
+	all, err := skills.All()
+	if err != nil {
+		return err
+	}
+	for _, sk := range all {
+		for _, file := range sk.Files {
+			uri := skillURI(sk.Name, file)
+			desc := sk.Description
+			if file != "SKILL.md" {
+				desc = fmt.Sprintf("Reference of the %s skill", sk.Name)
+			}
+			name, f := sk.Name, file
+			s.AddResource(
+				mcp.NewResource(uri, sk.Name+"/"+file, mcp.WithResourceDescription(desc), mcp.WithMIMEType(skillMIME)),
+				func(ctx context.Context, req mcp.ReadResourceRequest) ([]mcp.ResourceContents, error) {
+					text, err := skills.Read(name, f)
+					if err != nil {
+						return nil, err
+					}
+					return []mcp.ResourceContents{mcp.TextResourceContents{URI: uri, MIMEType: skillMIME, Text: text}}, nil
+				},
+			)
+		}
+		text := promptText(sk)
+		desc := sk.Description
+		s.AddPrompt(mcp.NewPrompt(sk.Name, mcp.WithPromptDescription(desc)),
+			func(ctx context.Context, req mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+				return mcp.NewGetPromptResult(desc, []mcp.PromptMessage{
+					mcp.NewPromptMessage(mcp.RoleUser, mcp.NewTextContent(text)),
+				}), nil
+			})
+	}
+	return nil
+}
+
+// promptText is the skill body; links to its references point at their resources.
+func promptText(sk skills.Skill) string {
+	text := sk.Body
+	for _, file := range sk.Files[1:] {
+		text = strings.ReplaceAll(text, "]("+file+")", "]("+skillURI(sk.Name, file)+")")
+	}
+	return text
+}

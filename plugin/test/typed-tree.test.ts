@@ -79,7 +79,11 @@ test("errors point at the node by path and key", () => {
     /tree.children\[0\] \("t"\): fontSize must be ≥ 1/,
   );
   assert.throws(() => build({ type: "frame", children: [{ type: "frame", key: "a" }, { type: "frame", key: "a" }] }), /used twice/);
-  assert.throws(() => build({ type: "instance", componentKey: "nope" }), /not a key in this tree/);
+  assert.throws(() => build({ type: "instance", componentKey: "nope" }), /nor the key of a component in this tree/);
+  assert.throws(() => build({ type: "instance", componentId: "nope" }), /nor the key of a component in this tree/);
+  // A key given as componentId works like componentKey.
+  const { t } = build({ type: "autoLayout", children: [{ type: "component", key: "ic", width: 18, height: 18 }, { type: "instance", key: "i", componentId: "ic" }] });
+  assert.equal(t.keys.get("i")!.compRef, t.keys.get("ic"));
   assert.throws(() => build({ type: "image" }), /needs filePath/);
   assert.throws(() => build({ type: "text", text: "a", textProperty: "X" }), /only work inside a component/);
   assert.throws(
@@ -102,4 +106,36 @@ test("svg nodes are sized through the markup", () => {
   assert.match(t.root.svgSource!, /width="32" height="32"/);
   assert.equal(t.root.opts.width, undefined);
   assert.equal(t.root.opts.name, "Icon");
+});
+
+test("swapProperty makes an instance swappable; props name the icon by its key", () => {
+  const icon = (key: string) => ({ type: "component", key, name: key, children: [{ type: "svg", svg: '<svg width="18" height="18" viewBox="0 0 18 18"><path d="M0 0h18v18H0z"/></svg>', width: 18, height: 18 }] });
+  const { t } = build({
+    type: "autoLayout",
+    key: "lib",
+    children: [
+      icon("icon-grid"),
+      icon("icon-list"),
+      {
+        type: "component",
+        key: "nav",
+        layoutMode: "HORIZONTAL",
+        children: [
+          { type: "instance", key: "navIcon", componentKey: "icon-grid", swapProperty: "Icon" },
+          { type: "text", text: "Обзор", textProperty: "Label" },
+        ],
+      },
+      { type: "instance", key: "item", componentKey: "nav", props: { Icon: "icon-list", Label: "icon-grid" } },
+    ],
+  });
+  assert.deepEqual(t.keys.get("navIcon")!.propRefs, [{ kind: "INSTANCE_SWAP", name: "Icon" }]);
+  const props = t.keys.get("item")!.opts.props;
+  // Both values name components of the tree; which one is a swap is decided when applied.
+  assert.equal(props.Icon._type, "componentRef");
+  assert.equal(props.Icon.plan, t.keys.get("icon-list"));
+  assert.equal(props.Label.text, "icon-grid");
+  assert.throws(
+    () => build({ type: "component", children: [{ type: "text", text: "x", swapProperty: "Icon" }] }),
+    /swapProperty goes on an instance/,
+  );
 });

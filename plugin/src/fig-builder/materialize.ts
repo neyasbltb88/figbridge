@@ -334,6 +334,19 @@ const appendTo = (parentReal: any, real: any, index: number | null) => {
   else parentReal.appendChild(real);
 };
 
+// A frame or component given a layoutMode but no size along an axis hugs its content there, as
+// $fig.autoLayout does — Figma would keep the 100px it was created with.
+const hugUnsizedAxes = (real: any, opts: Record<string, any>) => {
+  if (!real.layoutMode || real.layoutMode === "NONE" || real.layoutMode === "GRID") return;
+  const horizontal = real.layoutMode === "HORIZONTAL";
+  const axes: [string, string, string][] = [
+    ["width", "layoutSizingHorizontal", horizontal ? "primaryAxisSizingMode" : "counterAxisSizingMode"],
+    ["height", "layoutSizingVertical", horizontal ? "counterAxisSizingMode" : "primaryAxisSizingMode"],
+  ];
+  for (const [size, sizing, mode] of axes)
+    if (!(size in opts) && !(sizing in opts) && !(mode in opts)) real[mode] = "AUTO";
+};
+
 const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boolean): Promise<any> => {
   const env = flushEnv(flush);
   const opts = Object.assign({}, n.opts);
@@ -366,7 +379,12 @@ const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boo
     real.primaryAxisSizingMode = "AUTO";
     real.counterAxisSizingMode = "AUTO";
   }
+  const container = n.kind === "create" && !n.svgSource && (n.nodeType === "FRAME" || n.nodeType === "COMPONENT");
+  // A frame inside another one is a layout container: no white fill unless one is given (a
+  // frame on the page keeps Figma's white background).
+  if (container && parentReal.type !== "PAGE" && !("fills" in opts) && !("fillStyleId" in opts)) real.fills = [];
   applyProps(real, own, env);
+  if (container && !n.isAutoLayout) hugUnsizedAxes(real, opts);
   if (n.nodeType !== "PAGE") appendTo(parentReal, real, n.index);
   applyProps(real, later, env);
   register(flush, n, real);
@@ -549,7 +567,29 @@ const applyComponentProps = async (flush: Flush) => {
   }
   const env = flushEnv(flush);
   for (const { node, props } of flush.instanceProps.splice(0, flush.instanceProps.length))
-    applyProps(node, { props }, env);
+    applyProps(node, { props: await resolveSwapValues(flush, node, props) }, env);
+};
+
+// INSTANCE_SWAP values given as components of the plan ($fig.component handles, or create_tree
+// keys wrapped as componentRef) become the ids setProperties takes.
+const resolveSwapValues = async (flush: Flush, node: any, props: Record<string, any>) => {
+  const defs = node.componentProperties || {};
+  const typeOf = (name: string) => {
+    const key = Object.keys(defs).find((k) => k === name || k.split("#")[0] === name);
+    return key ? defs[key].type : undefined;
+  };
+  const out: Record<string, any> = {};
+  for (const name of Object.keys(props)) {
+    let v = props[name];
+    const wrapped = v && typeof v === "object" && v._type === "componentRef";
+    if (wrapped && typeOf(name) !== "INSTANCE_SWAP") v = v.text;
+    else if (wrapped || v instanceof PlanNode) {
+      const real = await realOf(flush, wrapped ? v.plan : v);
+      v = real.type === "COMPONENT_SET" ? real.defaultVariant.id : real.id;
+    }
+    out[name] = v;
+  }
+  return out;
 };
 
 // ── Flush ───────────────────────────────────────────────────────────────────

@@ -116,6 +116,16 @@ func TestValidateRPCUseFigmaAndNodeIDs(t *testing.T) {
 	if got := NormalizeNodeID("34-58"); got != "34:58" {
 		t.Fatalf("NormalizeNodeID = %q", got)
 	}
+	for _, id := range []string{"I54:407;54:282", "I1:2;3:4;5:6"} {
+		if !ValidNodeID(id) {
+			t.Fatalf("instance layer id %q rejected", id)
+		}
+	}
+	for _, id := range []string{"I54:407", "54:407;54:282", "I54:407;"} {
+		if ValidNodeID(id) {
+			t.Fatalf("%q accepted", id)
+		}
+	}
 }
 
 func TestRenderScreenshots(t *testing.T) {

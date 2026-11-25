@@ -131,17 +131,19 @@ const postChecks = (builder: PlanBuilder) => {
           "or FILL inside a parent with a fixed width",
       );
     const parent = real.parent;
-    if (parent && isAutoLayout(parent)) {
-      const horizontal = parent.layoutMode === "HORIZONTAL";
-      const parentHugsH = (horizontal ? parent.primaryAxisSizingMode : parent.counterAxisSizingMode) === "AUTO";
-      const parentHugsV = (horizontal ? parent.counterAxisSizingMode : parent.primaryAxisSizingMode) === "AUTO";
-      const parentFillsH = parent.layoutSizingHorizontal === "FILL";
-      const parentFillsV = parent.layoutSizingVertical === "FILL";
-      if (real.layoutSizingHorizontal === "FILL" && parentHugsH && !parentFillsH)
+    // Only along the parent's direction: across it, FILL in a hugging parent stretches to the
+    // tallest (widest) sibling, which works.
+    if (parent && isAutoLayout(parent) && parent.primaryAxisSizingMode === "AUTO") {
+      if (parent.layoutMode === "HORIZONTAL" && real.layoutSizingHorizontal === "FILL" && parent.layoutSizingHorizontal !== "FILL")
         warnings.push(`${label} is FILL wide inside "${parent.name}", which hugs its content — give "${parent.name}" a width or FILL`);
-      if (real.layoutSizingVertical === "FILL" && parentHugsV && !parentFillsV)
+      if (parent.layoutMode === "VERTICAL" && real.layoutSizingVertical === "FILL" && parent.layoutSizingVertical !== "FILL")
         warnings.push(`${label} is FILL tall inside "${parent.name}", which hugs its content — give "${parent.name}" a height or FILL`);
     }
+    if ((real.type === "FRAME" || real.type === "COMPONENT") && !n.svgSource && real.layoutMode === "NONE" && n.opts.width === undefined && n.opts.height === undefined)
+      warnings.push(
+        `${label} has neither auto-layout nor a size, so it stays ${round(real.width)}×${round(real.height)} — ` +
+          'give it width and height (an icon component: the icon\'s size) or layoutMode to hug its content',
+      );
     const sizing = (axis: string) => real[`layoutSizing${axis}`];
     if (typeof n.opts.width === "number" && sizing("Horizontal") !== "FILL" && Math.abs(real.width - n.opts.width) > 1 && real.type !== "TEXT")
       warnings.push(`${label} came out ${round(real.width)}px wide, not the ${n.opts.width} asked for`);
@@ -459,15 +461,24 @@ const createComponent = async (p: any) => {
     }
     if (p.name) comp.name = p.name;
   } else if (p.tree) {
-    const tree = Object.assign({}, p.tree, { type: "component" });
+    const tree = Object.assign({}, p.tree, { type: "component" }, p.name ? { name: p.name } : {});
     checkTextNames(p.textProperties, treeTextNames(tree), tree.name || "the component");
     const run = await runTrees({ trees: [tree], parentId: p.parentId, index: p.index });
     comp = run.builds[0].root.node;
     warnings = run.warnings;
   } else throw new Error("pass nodeId (a frame to turn into a component) or tree (a new component's content)");
-  const properties = p.textProperties ? addTextProperties(comp, p.textProperties) : {};
+  if (p.textProperties) addTextProperties(comp, p.textProperties);
   figma.commitUndo();
-  return withWarnings(Object.assign(info(comp), { properties }), warnings);
+  return withWarnings(Object.assign(info(comp), { properties: propertyKeys(comp) }), warnings);
+};
+
+// Every property of a component (textProperty/visibleProperty of a tree included): name → key.
+const propertyKeys = (comp: any) => {
+  // A variant has no definitions of its own: they live on its set.
+  const owner = comp.parent && comp.parent.type === "COMPONENT_SET" ? comp.parent : comp;
+  const keys: Record<string, string> = {};
+  for (const key of Object.keys(owner.componentPropertyDefinitions || {})) keys[key.split("#")[0]] = key;
+  return keys;
 };
 
 const INSTANCE_FIELDS = ["name", "x", "y", "texts", "props", "layoutSizingHorizontal", "layoutSizingVertical", "layoutPositioning", "width", "height", "visible"];
@@ -537,13 +548,17 @@ const importImage = async (p: any) => {
   if (p.nodeId) {
     const node = await nodeById(p.nodeId);
     if (!("fills" in node)) throw new Error(`${node.type} "${node.name}" has no fills to put an image in`);
-    node.fills = [{ type: "IMAGE", imageHash: imageHash(p.imageData), scaleMode }];
+    const hash = imageHash(p.imageData);
+    node.fills = [{ type: "IMAGE", imageHash: hash, scaleMode }];
     figma.commitUndo();
-    return info(node);
+    return Object.assign(info(node), { imageHash: hash });
   }
   const tree = Object.assign({ type: "image", width: 200, height: 200 }, omit(p, PLACEMENT.concat(["nodeId", "filePath"])));
   const { builds, warnings } = await runTrees({ trees: [tree], parentId: p.parentId, index: p.index, flat: true });
-  return withWarnings(info(builds[0].root.node), warnings);
+  const node = builds[0].root.node;
+  // The hash lets use_figma scripts and create_tree (imageHash) reuse the image without re-reading the file.
+  const paint = (node.fills || []).find((f: any) => f.type === "IMAGE");
+  return withWarnings(Object.assign(info(node), { imageHash: paint ? paint.imageHash : undefined }), warnings);
 };
 
 const importSvg = async (p: any) => {

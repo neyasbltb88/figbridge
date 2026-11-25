@@ -37,7 +37,7 @@ Extensions over the public Plugin API (as in Figma's runtime): figma.createAutoL
 
 Differences from Figma's own: only ids of nodes, styles and variables in this file — no library keys; images in the file can be imported with import_image.
 
-On error the result carries safeToRetryWithoutCanvasRead: true — nothing was changed, fix the script and run it again; false — the script may have changed the document before failing, read the canvas before retrying. Prefer the figma-mcp-go skill for patterns and pitfalls when it is installed.`
+On error the result carries safeToRetryWithoutCanvasRead: true — nothing was changed, fix the script and run it again; false — the script may have changed the document before failing, read the canvas before retrying. Before the first call that changes the file, read the figma-plugin-api skill (resource skill://figma-plugin-api/SKILL.md): the $fig builder, ordering rules and common mistakes. For layouts, the typed tools (create_tree) come first — see the figma-layout skill.`
 
 // RegisterOptions tunes which tools RegisterTools exposes.
 type RegisterOptions struct {

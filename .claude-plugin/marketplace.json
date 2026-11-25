@@ -1,0 +1,14 @@
+{
+  "name": "figma-mcp-go",
+  "description": "figma-mcp-go: the Figma MCP server with its layout skills",
+  "owner": {
+    "name": "vkhanhqui"
+  },
+  "plugins": [
+    {
+      "name": "figma-mcp-go",
+      "source": "./",
+      "description": "Figma MCP server plus skills for laying out screens from a picture"
+    }
+  ]
+}

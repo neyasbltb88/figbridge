@@ -62,6 +62,12 @@ const snapshot = async (root: any) => {
       out.clipsContent = node.clipsContent;
     }
     if (parentAuto && "layoutPositioning" in node) out.layoutPositioning = node.layoutPositioning;
+    // Rotation on the canvas (its own and its ancestors'): a rotated node's bounding box is not its size.
+    const m = node.absoluteTransform;
+    if (m) {
+      const deg = Math.round((Math.atan2(m[1][0], m[0][0]) * 180) / Math.PI);
+      if (deg !== 0) out.rotation = deg;
+    }
     if ("fills" in node && Array.isArray(node.fills)) {
       const visible = node.fills.filter((p: any) => p.visible !== false);
       out.hasFill = visible.length > 0;

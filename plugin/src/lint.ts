@@ -13,6 +13,8 @@ export type LNode = {
   visible: boolean;
   layoutMode?: string;
   layoutPositioning?: string;
+  // Degrees; absent when 0.
+  rotation?: number;
   itemSpacing?: number;
   clipsContent?: boolean;
   characters?: string;
@@ -99,6 +101,17 @@ const PLACEHOLDER_NAME = /(image|img|photo|picture|pic\b|avatar|placeholder|фо
 
 const lineHeightOf = (t: LNode) => t.lineHeightPx || (t.fontSize || 14) * 1.2;
 
+// An imported SVG or drawn icon: shapes only, at least one of them a path. Its parts are
+// geometry, not a layout.
+const SHAPES = ["VECTOR", "BOOLEAN_OPERATION", "ELLIPSE", "LINE", "STAR", "REGULAR_POLYGON", "POLYGON", "RECTANGLE"];
+const PATHS = ["VECTOR", "BOOLEAN_OPERATION", "LINE", "STAR", "REGULAR_POLYGON", "POLYGON"];
+const shapesOf = (n: LNode): LNode[] =>
+  kids(n).reduce((all: LNode[], c) => all.concat(c.type === "GROUP" ? shapesOf(c) : [c]), []);
+export const isGraphic = (n: LNode) => {
+  const shapes = shapesOf(n);
+  return shapes.length > 0 && shapes.every((c) => SHAPES.indexOf(c.type) >= 0) && shapes.some((c) => PATHS.indexOf(c.type) >= 0);
+};
+
 export const lint = (root: LNode, components: LComponent[] = []): LintResult => {
   const findings: Finding[] = [];
   let nodesScanned = 0;
@@ -144,7 +157,7 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
     if (n.type === "TEXT") {
       const fs = n.fontSize || 14;
       const lines = (n.characters || "").split("\n").length;
-      const multi = lines > 1 || n.height > 1.6 * lineHeightOf(n);
+      const multi = lines > 1 || (!n.rotation && n.height > 1.6 * lineHeightOf(n));
       if (multi) {
         paragraphs += 1;
         if (n.textAutoResize && n.textAutoResize !== "WIDTH_AND_HEIGHT") paragraphsWrapped += 1;
@@ -197,7 +210,7 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
 
     // An instance's insides come from its component, linted where the component is.
     const children = kids(n);
-    if (!children.length || n.type === "INSTANCE") return;
+    if (!children.length || n.type === "INSTANCE" || isGraphic(n)) return;
 
     // Container rules.
     const flow = flowKids(n);
@@ -238,10 +251,11 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
       }
     }
 
-    // A2 — floating content inside auto-layout.
+    // A2 — floating content inside auto-layout. A rotated layer is a composition (cards fanned
+    // over a photo) that auto-layout cannot place.
     if (isAuto)
       for (const c of children)
-        if (c.layoutPositioning === "ABSOLUTE" && (c.type === "TEXT" || c.type === "INSTANCE" || hasText(c))) {
+        if (c.layoutPositioning === "ABSOLUTE" && !c.rotation && (c.type === "TEXT" || c.type === "INSTANCE" || hasText(c))) {
           absoluteText += 1;
           add(
             "absolute-content",
@@ -288,7 +302,11 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
       }
       flushRun();
 
-      const byX = texts.slice().sort((a, b) => a.x - b.x);
+      // Pieces of one line are auto-width texts: a text of fixed width is a cell or a column,
+      // laid next to the other ones on purpose.
+      const byX = texts
+        .filter((t) => !t.textAutoResize || t.textAutoResize === "WIDTH_AND_HEIGHT")
+        .sort((a, b) => a.x - b.x);
       const used = new Set<LNode>();
       for (const a of byX) {
         if (used.has(a)) continue;
@@ -296,7 +314,8 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
         let last = a;
         for (const b of byX) {
           if (b === last || used.has(b) || chain.indexOf(b) >= 0 || b.x < last.x) continue;
-          const fs = Math.max(last.fontSize || 14, b.fontSize || 14);
+          // The smaller size sets the gap: a heading with a counter beside it is two elements.
+          const fs = Math.min(last.fontSize || 14, b.fontSize || 14);
           const gap = b.x - right(last);
           const sameLine = overlapY(last, b) >= 0.5 * Math.min(last.height, b.height);
           if (sameLine && gap >= -1 && gap <= 0.4 * fs) {
@@ -351,6 +370,8 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
     const bySig = new Map<string, LNode[]>();
     for (const c of flow) {
       if (c.type === "TEXT" || (!(c.children && c.children.length) && c.type !== "INSTANCE")) continue;
+      // A row of instances (one line of a card grid) is layout, not an element to componentize.
+      if (c.type !== "INSTANCE" && kids(c).length > 0 && kids(c).every((k) => k.type === "INSTANCE")) continue;
       // Copies are also alike in size: same width (±10%), height within ±50% (text may wrap).
       const base = signature(c);
       let k = 0;

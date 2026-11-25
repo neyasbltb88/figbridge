@@ -20,14 +20,20 @@ func RegisterTools(s *server.MCPServer, node *Node, opts RegisterOptions) {
 	registerReadTools(s, node)
 	registerWriteTools(s, node)
 	registerLintTools(s, node)
+	registerImageTools(s)
 	if !opts.NoExec {
 		registerExecTools(s, node)
 	}
 }
 
-// RegisterPrompts registers MCP prompts on the server.
-func RegisterPrompts(s *server.MCPServer) {
+// RegisterPrompts registers MCP prompts on the server and, withSkills, the skills (as prompts
+// and resources).
+func RegisterPrompts(s *server.MCPServer, withSkills bool) error {
 	prompts.RegisterAll(s)
+	if !withSkills {
+		return nil
+	}
+	return RegisterSkills(s)
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -301,13 +307,17 @@ func writeBase64(b64, outputPath string) (int, error) {
 }
 
 func resolveOutputPath(outputPath, workDir string) (string, error) {
-	// Reject absolute paths early — filepath.Join on Windows can let a drive-letter
-	// absolute path escape the workDir check via filepath.Rel.
+	// An absolute path is fine inside the working directory; on Windows it must also be on the
+	// same drive, or filepath.Rel could let it escape the check.
+	var resolved string
 	if filepath.IsAbs(outputPath) {
-		return "", fmt.Errorf("outputPath must be a relative path, got: %s", outputPath)
+		resolved = filepath.Clean(outputPath)
+		if !strings.EqualFold(filepath.VolumeName(resolved), filepath.VolumeName(workDir)) {
+			return "", fmt.Errorf("outputPath must be inside the working directory: %s", workDir)
+		}
+	} else {
+		resolved = filepath.Join(workDir, outputPath)
 	}
-
-	resolved := filepath.Join(workDir, outputPath)
 	rel, err := filepath.Rel(workDir, resolved)
 	if err != nil {
 		return "", fmt.Errorf("outputPath must be inside the working directory: %s", workDir)
