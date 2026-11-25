@@ -35,6 +35,7 @@ export const figmaSetEnv = (defer: (work: () => Promise<void>) => void = deferWo
   bindPaint: (paint, variable) => figma.variables.setBoundVariableForPaint(paint, "color", variable),
   bindEffect: (effect, field, variable) => figma.variables.setBoundVariableForEffect(effect, field as any, variable),
   bindGrid: (grid, field, variable) => figma.variables.setBoundVariableForLayoutGrid(grid, field as any, variable),
+  loadFont: (font) => figma.loadFontAsync(font as FontName),
 });
 
 export const selectorEnv: SelectorEnv = {

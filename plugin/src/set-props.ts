@@ -2,8 +2,8 @@
 // Pure module: Figma-specific work (variables, style ids, paints) goes through SetEnv,
 // so the ordering rules are unit-tested with stub nodes.
 //
-// Order: layoutMode → width/height via resize() → fontName → the rest in key order.
-// Style handles ({_type: "style"}) in fills/strokes/effects/layoutGrids/textStyle route to the
+// Order: layoutMode → width/height via resize() → fontName → the rest in key order → ranges,
+// texts. Style handles ({_type: "style"}) in fills/strokes/effects/layoutGrids/textStyle route to the
 // async *StyleId setters; variable handles ({_type: "variable"}) route to setBoundVariable*.
 
 export type StyleHandle = { _type: "style"; id: string };
@@ -20,6 +20,8 @@ export type SetEnv = {
   bindPaint?(paint: any, variable: any): any;
   bindEffect?(effect: any, field: string, variable: any): any;
   bindGrid?(grid: any, field: string, variable: any): any;
+  // Loads a font before `texts` edits text it did not create.
+  loadFont?(font: { family: string; style: string }): Promise<void>;
 };
 
 export const isStyleHandle = (v: any): v is StyleHandle => !!v && typeof v === "object" && v._type === "style";
@@ -162,6 +164,93 @@ const applyInstanceProps = (node: any, values: Record<string, any>) => {
   }
 };
 
+const RANGE_SETTERS: Record<string, string> = {
+  fills: "setRangeFills",
+  fontName: "setRangeFontName",
+  fontSize: "setRangeFontSize",
+  textCase: "setRangeTextCase",
+  textDecoration: "setRangeTextDecoration",
+  letterSpacing: "setRangeLetterSpacing",
+  lineHeight: "setRangeLineHeight",
+};
+
+// ranges: [{start, end, fills?, fontName?, fontSize?, …}] — character-range styling of a TEXT
+// node; applied after characters. Fonts must be loaded already (the $fig flush loads them).
+const applyRanges = (node: any, ranges: any, env: SetEnv) => {
+  if (node.type !== "TEXT") throw new Error(`set(): "ranges" applies to TEXT nodes, got ${describe(node)}`);
+  if (!Array.isArray(ranges)) throw new Error('set(): "ranges" expects an array of {start, end, …}');
+  const length = node.characters.length;
+  ranges.forEach((r: any, i: number) => {
+    if (!r || typeof r !== "object") throw new Error(`set(): ranges[${i}] must be an object`);
+    const { start, end } = r;
+    if (typeof start !== "number" || typeof end !== "number" || start < 0 || end > length || start >= end)
+      throw new Error(
+        `set(): ranges[${i}] needs 0 ≤ start < end ≤ ${length} (the text length), got start=${start}, end=${end}`,
+      );
+    for (const key of Object.keys(r)) {
+      if (key === "start" || key === "end" || r[key] === undefined) continue;
+      const setter = RANGE_SETTERS[key];
+      if (!setter)
+        throw new Error(`set(): ranges[${i}].${key} is not supported (use ${Object.keys(RANGE_SETTERS).join(", ")})`);
+      let value = r[key];
+      if (key === "fills") {
+        const list = typeof value === "string" ? [value] : value;
+        value = list.map((p: any) => normalizeColorPaint(typeof p === "string" ? env.hexToPaint(p) : p, env));
+      }
+      try {
+        node[setter](start, end, value);
+      } catch (err: any) {
+        throw new Error(`set(): ranges[${i}].${key} on ${describe(node)}: ${err && err.message}`);
+      }
+    }
+  });
+};
+
+const textLayers = (node: any): any[] => {
+  if (node.type === "TEXT") return [node];
+  if (typeof node.findAll === "function") return node.findAll((n: any) => n.type === "TEXT");
+  return [];
+};
+
+// texts: {"Layer name": "new text"} — replaces the text of TEXT layers by name, inside the node
+// (instances included). On an instance, a TEXT component property of that name wins.
+const applyTexts = (node: any, texts: any, env: SetEnv) => {
+  if (!texts || typeof texts !== "object" || Array.isArray(texts))
+    throw new Error('set(): "texts" expects an object {"Layer name": "text"}');
+  const names = Object.keys(texts);
+  const viaProps: Record<string, any> = {};
+  const viaLayers: string[] = [];
+  const defs = node.type === "INSTANCE" ? node.componentProperties || {} : {};
+  for (const name of names) {
+    const key = Object.keys(defs).find((k) => k.split("#")[0] === name && defs[k].type === "TEXT");
+    if (key) viaProps[name] = texts[name];
+    else viaLayers.push(name);
+  }
+  if (Object.keys(viaProps).length) applyInstanceProps(node, viaProps);
+  if (!viaLayers.length) return;
+  const layers = textLayers(node);
+  const targets = viaLayers.map((name) => {
+    const found = layers.filter((l) => l.name === name);
+    if (!found.length) {
+      const known = Array.from(new Set(layers.map((l) => l.name))).slice(0, 20);
+      throw new Error(
+        `set(): no TEXT layer named "${name}" in ${describe(node)} (text layers: ${known.join(", ") || "none"})`,
+      );
+    }
+    return { found, text: String(texts[name]) };
+  });
+  env.defer(async () => {
+    for (const { found, text } of targets) {
+      for (const layer of found) {
+        const fonts =
+          layer.characters.length > 0 ? layer.getRangeAllFontNames(0, layer.characters.length) : [layer.fontName];
+        for (const f of fonts) if (env.loadFont && f && typeof f === "object") await env.loadFont(f);
+        assign(layer, "characters", text);
+      }
+    }
+  });
+};
+
 const applyOne = (node: any, key: string, value: any, env: SetEnv) => {
   if (isStyleHandle(value) || (key in STYLE_SETTERS && key.endsWith("StyleId"))) {
     const setter = STYLE_SETTERS[key];
@@ -209,8 +298,9 @@ const applySize = (node: any, width: any, height: any, env: SetEnv) => {
   }
 };
 
-// Keys applied in a fixed order ahead of the rest.
+// Keys applied in a fixed order ahead of the rest, and after it.
 const LEADING = ["layoutMode", "width", "height", "fontName"];
+const TRAILING = ["ranges", "texts"];
 
 export const applyProps = (node: any, props: Record<string, any>, env: SetEnv) => {
   if (!props || typeof props !== "object") throw new Error("set() expects an object of properties");
@@ -218,11 +308,13 @@ export const applyProps = (node: any, props: Record<string, any>, env: SetEnv) =
   if ("width" in props || "height" in props) applySize(node, props.width, props.height, env);
   if ("fontName" in props) applyOne(node, "fontName", props.fontName, env);
   for (const key of Object.keys(props)) {
-    if (LEADING.indexOf(key) >= 0) continue;
+    if (LEADING.indexOf(key) >= 0 || TRAILING.indexOf(key) >= 0) continue;
     const value = props[key];
     if (value === undefined) continue;
     applyOne(node, key, value, env);
   }
+  if (props.ranges !== undefined) applyRanges(node, props.ranges, env);
+  if (props.texts !== undefined) applyTexts(node, props.texts, env);
   return node;
 };
 

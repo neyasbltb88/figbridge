@@ -19,6 +19,7 @@ import (
 func RegisterTools(s *server.MCPServer, node *Node, opts RegisterOptions) {
 	registerReadTools(s, node)
 	registerWriteTools(s, node)
+	registerLintTools(s, node)
 	if !opts.NoExec {
 		registerExecTools(s, node)
 	}

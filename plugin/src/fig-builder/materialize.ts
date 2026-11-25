@@ -81,6 +81,7 @@ const collectFonts = async (flush: Flush) => {
   const scanProps = (props: Record<string, any>) => {
     add(props.fontName);
     addStyleFont(props.textStyle);
+    if (Array.isArray(props.ranges)) for (const r of props.ranges) add(r && r.fontName);
   };
   for (const n of b.created) {
     if (n.removed || n.materialized) continue;

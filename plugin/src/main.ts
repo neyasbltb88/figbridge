@@ -2,6 +2,8 @@
 
 import { handleReadRequest } from "./read-handlers";
 import { handleWriteRequest } from "./write-handlers";
+import { handleTypedRequest } from "./typed-tools";
+import { handleLintRequest } from "./lint-handler";
 import { runUserCode } from "./exec-runtime";
 
 const EXEC_SETTING_KEY = "execEnabled";
@@ -46,9 +48,11 @@ const handleRequest = async (request: any) => {
         data: await runExclusive(() => runUserCode(code)),
       };
     }
+    // Writes share use_figma's queue: the typed tools run the $fig engine under a call context.
     const result =
       (await handleReadRequest(request)) ??
-      (await handleWriteRequest(request));
+      (await handleLintRequest(request)) ??
+      (await runExclusive(async () => (await handleTypedRequest(request)) ?? (await handleWriteRequest(request))));
     if (result === null)
       throw new Error(`Unknown request type: ${request.type}`);
     return result;

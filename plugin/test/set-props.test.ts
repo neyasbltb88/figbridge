@@ -144,3 +144,38 @@ test("tree() renders an indented outline with fields and limits", () => {
   );
   assert.equal(renderTree(root, { maxDepth: 0 }), 'FRAME "Root" 9:0 100x50\n  … 3 children (maxDepth 0)');
 });
+
+test("ranges style character spans after the text; bad spans and keys fail clearly", () => {
+  const calls: string[] = [];
+  const t: any = node("TEXT", { characters: "" });
+  Object.defineProperty(t, "characters", { get: () => t._c || "", set: (v) => { calls.push("characters"); t._c = v; } });
+  t.setRangeFills = (s: number, e: number, v: any) => calls.push(`fills(${s},${e},${v[0].type})`);
+  t.setRangeFontName = (s: number, e: number, v: any) => calls.push(`font(${s},${e},${v.style})`);
+  const { env } = makeEnv();
+  applyProps(t, { ranges: [{ start: 0, end: 3, fills: ["#ff0000"], fontName: { family: "Inter", style: "Bold" } }], characters: "abcdef" }, env);
+  assert.deepEqual(calls, ["characters", "fills(0,3,SOLID)", "font(0,3,Bold)"]);
+  assert.throws(() => applyProps(t, { ranges: [{ start: 2, end: 99 }] }, env), /start < end ≤ 6/);
+  assert.throws(() => applyProps(t, { ranges: [{ start: 0, end: 1, colour: "#000" }] }, env), /not supported/);
+  assert.throws(() => applyProps(node("FRAME"), { ranges: [] }, env), /applies to TEXT/);
+});
+
+test("texts replace text layers by name, loading their fonts; instance TEXT properties win", async () => {
+  const label: any = node("TEXT", { name: "Label", characters: "old", fontName: { family: "Inter", style: "Bold" } });
+  label.getRangeAllFontNames = () => [label.fontName];
+  const inst: any = node("INSTANCE", { componentProperties: { "Title#1:2": { type: "TEXT", value: "t" } } }, [label]);
+  inst.findAll = (f: any) => [label].filter(f);
+  const set: any[] = [];
+  inst.setProperties = (m: any) => set.push(m);
+  const loaded: string[] = [];
+  const { env, run } = makeEnv();
+  env.loadFont = async (f) => {
+    loaded.push(f.style);
+  };
+  applyProps(inst, { texts: { Title: "New title", Label: "new" } }, env);
+  assert.deepEqual(set, [{ "Title#1:2": "New title" }]);
+  assert.equal(label.characters, "old", "layer text waits for its font");
+  await run();
+  assert.deepEqual(loaded, ["Bold"]);
+  assert.equal(label.characters, "new");
+  assert.throws(() => applyProps(inst, { texts: { Nope: "x" } }, env), /no TEXT layer named "Nope".*Label/);
+});
