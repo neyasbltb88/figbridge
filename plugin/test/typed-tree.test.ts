@@ -1,0 +1,105 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PlanBuilder, validatePlan, type FigHost } from "../src/fig-builder/plan.ts";
+import { buildTree, checkFills } from "../src/typed-tree.ts";
+import { hexToRgba } from "../src/color.ts";
+
+const host: FigHost = {
+  lookupNode: () => undefined,
+  queryReal: () => [],
+  findStyle: () => null,
+  findCollection: () => null,
+  findVariable: () => null,
+  materialize: async () => ({ created: {}, updated: {}, deleted: {} }),
+};
+const env = { hexToRgba, imageHash: (b64: string) => `hash:${b64.length}` };
+const build = (tree: any, nested = false) => {
+  const b = new PlanBuilder(host);
+  return { b, t: buildTree(b, tree, env, { nested }) };
+};
+
+const section = {
+  type: "autoLayout",
+  key: "section",
+  name: "Features",
+  layoutMode: "VERTICAL",
+  width: 1280,
+  padding: [80, 120],
+  itemSpacing: 32,
+  children: [
+    { type: "text", key: "title", text: "Что даёт карта", fontSize: 48, layoutSizingHorizontal: "FILL" },
+    {
+      type: "component",
+      key: "item",
+      name: "List item",
+      layoutMode: "HORIZONTAL",
+      layoutSizingHorizontal: "FILL",
+      itemSpacing: 24,
+      children: [
+        { type: "text", name: "Number", text: "01", textProperty: "Number" },
+        { type: "text", name: "Label", text: "Кэшбэк", textProperty: "Label", layoutSizingHorizontal: "FILL" },
+      ],
+    },
+    { type: "instance", key: "item2", componentKey: "item", layoutSizingHorizontal: "FILL", props: { Number: "02" } },
+    { type: "image", key: "photo", imageData: "AAAA", width: 200, height: 100 },
+  ],
+};
+
+test("a tree becomes one plan root with keyed nodes, in order", () => {
+  const { b, t } = build(section);
+  assert.equal(t.root.nodeType, "FRAME");
+  assert.equal(t.root.opts.layoutMode, "VERTICAL");
+  assert.equal(t.root.opts.primaryAxisSizingMode, "AUTO");
+  assert.equal(t.root.opts.counterAxisSizingMode, "FIXED");
+  assert.deepEqual(t.root.children.map((c) => c.name), ["TEXT", "List item", "INSTANCE", "RECTANGLE"]);
+  assert.deepEqual(Array.from(t.keys.keys()), ["section", "title", "item", "item2", "photo"]);
+  assert.equal(t.keys.get("item2")!.compRef, t.keys.get("item"));
+  assert.deepEqual(t.keys.get("item")!.children.map((c) => c.propRefs[0].name), ["Number", "Label"]);
+  assert.equal(t.keys.get("photo")!.opts.fills[0].imageHash, "hash:4");
+  assert.equal(t.keys.get("title")!.opts.textAutoResize, "HEIGHT");
+  assert.deepEqual(b.pendingRoots(), [t.root]);
+  assert.deepEqual(validatePlan(b), []);
+  assert.deepEqual(t.fonts[0], { family: "Inter", style: "Regular" });
+  checkFills(t, null);
+});
+
+test("nested frames are transparent unless they set a fill", () => {
+  const { t } = build({ type: "frame", children: [{ type: "frame", key: "inner" }, { type: "frame", key: "red", fillColor: "#f00" }] });
+  assert.equal(t.root.opts.fills, undefined);
+  assert.deepEqual(t.keys.get("inner")!.opts.fills, []);
+  assert.equal(t.keys.get("red")!.opts.fills.length, 1);
+});
+
+test("errors point at the node by path and key", () => {
+  assert.throws(() => build({ type: "box" }), /tree.type must be one of .* got: "box"/);
+  assert.throws(() => build({ type: "frme" }), /did you mean "frame"/);
+  assert.throws(() => build({ type: "text", text: "a", children: [] }), /cannot have children/);
+  assert.throws(
+    () => build({ type: "autoLayout", children: [{ type: "text", key: "t", text: "a", fontSize: -1 }] }),
+    /tree.children\[0\] \("t"\): fontSize must be ≥ 1/,
+  );
+  assert.throws(() => build({ type: "frame", children: [{ type: "frame", key: "a" }, { type: "frame", key: "a" }] }), /used twice/);
+  assert.throws(() => build({ type: "instance", componentKey: "nope" }), /not a key in this tree/);
+  assert.throws(() => build({ type: "image" }), /needs filePath/);
+  assert.throws(() => build({ type: "text", text: "a", textProperty: "X" }), /only work inside a component/);
+  assert.throws(
+    () => build({ type: "component", key: "c", layoutMode: "VERTICAL", children: [{ type: "instance", componentKey: "c" }] }),
+    /cannot sit inside "c" itself/,
+  );
+});
+
+test("FILL is checked against plan parents and an existing parent", () => {
+  const { t } = build({ type: "frame", children: [{ type: "frame", name: "Child", layoutSizingHorizontal: "FILL" }] });
+  assert.throws(() => checkFills(t, null), /uses FILL inside "FRAME", which has no auto-layout/);
+  const root = build({ type: "frame", layoutSizingHorizontal: "FILL" }, true).t;
+  assert.throws(() => checkFills(root, false), /its parent has no auto-layout/);
+  assert.throws(() => checkFills(root, null), /at the page root/);
+  checkFills(root, true);
+});
+
+test("svg nodes are sized through the markup", () => {
+  const { t } = build({ type: "svg", svg: '<svg viewBox="0 0 10 10"><rect/></svg>', width: 32, name: "Icon" });
+  assert.match(t.root.svgSource!, /width="32" height="32"/);
+  assert.equal(t.root.opts.width, undefined);
+  assert.equal(t.root.opts.name, "Icon");
+});

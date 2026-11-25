@@ -8,126 +8,80 @@ import (
 )
 
 func registerWriteTools(s *server.MCPServer, node *Node) {
+	registerTypedTools(s, node)
+
 	// ── Write — Create ───────────────────────────────────────────────────
 
-	s.AddTool(mcp.NewTool("create_frame",
-		mcp.WithDescription("Create a new frame on the current page or inside a parent node."),
-		mcp.WithNumber("x", mcp.Description("X position (default 0)")),
-		mcp.WithNumber("y", mcp.Description("Y position (default 0)")),
-		mcp.WithNumber("width", mcp.Description("Width in pixels (default 100)")),
-		mcp.WithNumber("height", mcp.Description("Height in pixels (default 100)")),
-		mcp.WithString("name", mcp.Description("Frame name")),
-		mcp.WithString("fillColor", mcp.Description("Fill color as hex e.g. #FFFFFF")),
-		mcp.WithString("layoutMode", mcp.Description("Auto-layout direction: HORIZONTAL, VERTICAL, or NONE")),
-		mcp.WithNumber("paddingTop", mcp.Description("Auto-layout top padding")),
-		mcp.WithNumber("paddingRight", mcp.Description("Auto-layout right padding")),
-		mcp.WithNumber("paddingBottom", mcp.Description("Auto-layout bottom padding")),
-		mcp.WithNumber("paddingLeft", mcp.Description("Auto-layout left padding")),
-		mcp.WithNumber("itemSpacing", mcp.Description("Auto-layout gap between children")),
-		mcp.WithString("parentId", mcp.Description("Parent node ID in colon format. Defaults to current page.")),
+	s.AddTool(tool("create_frame",
+		`Create one frame — with auto-layout when its children line up (layoutMode VERTICAL for a stack, HORIZONTAL for a row): then itemSpacing, padding and alignment place the children, and a given width/height is kept while a missing one hugs the content. To build a section with its content in one go, use create_tree instead — it is one call instead of one per layer.
+
+Typical: {"name": "Card", "layoutMode": "VERTICAL", "width": 360, "padding": 24, "itemSpacing": 12, "cornerRadius": 16, "fillColor": "#FFFFFF"}. Button: {"layoutMode": "HORIZONTAL", "padding": [12, 24], "cornerRadius": 999, "fillColor": "#111111", "primaryAxisAlignItems": "CENTER", "counterAxisAlignItems": "CENTER"} and the label as a create_text inside it — never a text placed over a rectangle.
+Mistakes to avoid: FILL on a child of a frame without layoutMode (FILL needs an auto-layout parent); itemSpacing to push things apart (use primaryAxisAlignItems SPACE_BETWEEN). A top-level frame is white unless fillColor is given; nested frames are transparent.`,
+		commonProps(), frameProps(), placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		params := req.GetArguments()
-		resp, err := node.Send(ctx, "create_frame", nil, params)
-		return renderResponse(resp, err)
+		return sendTyped(ctx, node, "create_frame", nil, req.GetArguments())
 	})
 
-	s.AddTool(mcp.NewTool("create_rectangle",
-		mcp.WithDescription("Create a new rectangle on the current page or inside a parent node."),
-		mcp.WithNumber("x", mcp.Description("X position (default 0)")),
-		mcp.WithNumber("y", mcp.Description("Y position (default 0)")),
-		mcp.WithNumber("width", mcp.Description("Width in pixels (default 100)")),
-		mcp.WithNumber("height", mcp.Description("Height in pixels (default 100)")),
-		mcp.WithString("name", mcp.Description("Rectangle name")),
-		mcp.WithString("fillColor", mcp.Description("Fill color as hex e.g. #FF5733")),
-		mcp.WithNumber("cornerRadius", mcp.Description("Corner radius in pixels")),
-		mcp.WithString("parentId", mcp.Description("Parent node ID in colon format. Defaults to current page.")),
+	s.AddTool(tool("create_rectangle",
+		"Create a rectangle — for plain shapes and image areas only. A background, a button or a card is a frame (create_frame / create_tree) with fillColor and cornerRadius, not a rectangle with layers on top; a divider is a strokeBottomWeight on the item above it, or a 1px-high rectangle inside an auto-layout stack.",
+		commonProps(), []mcp.ToolOption{mcp.WithAny("cornerRadius", mcp.Description("Corner radius: 8 or [topLeft, topRight, bottomRight, bottomLeft]"))}, placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		params := req.GetArguments()
-		resp, err := node.Send(ctx, "create_rectangle", nil, params)
-		return renderResponse(resp, err)
+		return sendTyped(ctx, node, "create_rectangle", nil, req.GetArguments())
 	})
 
-	s.AddTool(mcp.NewTool("create_ellipse",
-		mcp.WithDescription("Create a new ellipse (circle/oval) on the current page or inside a parent node."),
-		mcp.WithNumber("x", mcp.Description("X position (default 0)")),
-		mcp.WithNumber("y", mcp.Description("Y position (default 0)")),
-		mcp.WithNumber("width", mcp.Description("Width in pixels (default 100)")),
-		mcp.WithNumber("height", mcp.Description("Height in pixels (default 100)")),
-		mcp.WithString("name", mcp.Description("Ellipse name")),
-		mcp.WithString("fillColor", mcp.Description("Fill color as hex e.g. #3B82F6")),
-		mcp.WithString("parentId", mcp.Description("Parent node ID in colon format. Defaults to current page.")),
+	s.AddTool(tool("create_ellipse",
+		"Create an ellipse (circle when width = height) — dots, avatars' masks, decorative shapes.",
+		commonProps(), placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		params := req.GetArguments()
-		resp, err := node.Send(ctx, "create_ellipse", nil, params)
-		return renderResponse(resp, err)
+		return sendTyped(ctx, node, "create_ellipse", nil, req.GetArguments())
 	})
 
-	s.AddTool(mcp.NewTool("create_text",
-		mcp.WithDescription("Create a new text node on the current page or inside a parent node."),
-		mcp.WithString("text",
-			mcp.Required(),
-			mcp.Description("Text content"),
-		),
-		mcp.WithNumber("x", mcp.Description("X position (default 0)")),
-		mcp.WithNumber("y", mcp.Description("Y position (default 0)")),
-		mcp.WithNumber("fontSize", mcp.Description("Font size in pixels (default 14)")),
-		mcp.WithString("fontFamily", mcp.Description("Font family e.g. Inter (default Inter)")),
-		mcp.WithString("fontStyle", mcp.Description("Font style e.g. Regular, Bold (default Regular)")),
-		mcp.WithString("fillColor", mcp.Description("Text color as hex e.g. #000000")),
-		mcp.WithString("name", mcp.Description("Node name")),
-		mcp.WithString("parentId", mcp.Description("Parent node ID in colon format. Defaults to current page.")),
+	s.AddTool(tool("create_text",
+		`Create one text node. A paragraph is ONE node: give it a width (or layoutSizingHorizontal "FILL" inside auto-layout) and it wraps by itself (textAutoResize HEIGHT) — never one node per line, never manual line breaks to wrap. Differently styled parts (a colored word, a bold name) are ranges of the same node, not neighbouring nodes. Short labels without a width stay on one line.
+
+fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter); a wrong one fails and lists the real ones. In layouts of several layers prefer create_tree.`,
+		[]mcp.ToolOption{
+			mcp.WithString("text", mcp.Required(), mcp.Description("The text; \\n only for real paragraph breaks")),
+		},
+		textProps(), commonProps(), placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		params := req.GetArguments()
-		resp, err := node.Send(ctx, "create_text", nil, params)
-		return renderResponse(resp, err)
+		return sendTyped(ctx, node, "create_text", nil, req.GetArguments())
 	})
 
-	s.AddTool(mcp.NewTool("import_image",
-		mcp.WithDescription("Import a base64-encoded image into Figma as a rectangle with an image fill. Use get_screenshot to capture images or provide your own base64 PNG/JPG."),
-		mcp.WithString("imageData",
-			mcp.Required(),
-			mcp.Description("Base64-encoded image data (PNG or JPG)"),
-		),
-		mcp.WithNumber("x", mcp.Description("X position (default 0)")),
-		mcp.WithNumber("y", mcp.Description("Y position (default 0)")),
-		mcp.WithNumber("width", mcp.Description("Width in pixels (default 200)")),
-		mcp.WithNumber("height", mcp.Description("Height in pixels (default 200)")),
-		mcp.WithString("name", mcp.Description("Node name")),
-		mcp.WithString("scaleMode", mcp.Description("Image scale mode: FILL (default), FIT, CROP, or TILE")),
-		mcp.WithString("parentId", mcp.Description("Parent node ID in colon format. Defaults to current page.")),
+	s.AddTool(tool("import_image",
+		"Put a photo or picture into the design: into an existing node as its fill (nodeId — e.g. an image placeholder) or as a new rectangle. Give filePath to a PNG/JPG/GIF on disk — the server reads it, so the image never passes through your context; imageData (base64) only for small images you already have. Raster images are for photos only: UI (buttons, text, cards) is built from layers, icons from SVG (import_svg).",
+		[]mcp.ToolOption{
+			mcp.WithString("filePath", mcp.Description("Path to a PNG/JPG/GIF (absolute, or relative to the server's working directory)")),
+			mcp.WithString("imageData", mcp.Description("Base64 PNG/JPG, instead of filePath")),
+			mcp.WithString("nodeId", mcp.Description("Fill this existing node with the image instead of creating a rectangle")),
+			mcp.WithString("scaleMode", mcp.Description("FILL (cover, default), FIT (contain), CROP or TILE"), mcp.Enum("FILL", "FIT", "CROP", "TILE")),
+			mcp.WithString("name", mcp.Description("Layer name")),
+			mcp.WithNumber("x", mcp.Description("X (new rectangle, outside auto-layout)")),
+			mcp.WithNumber("y", mcp.Description("Y")),
+			mcp.WithNumber("width", mcp.Description("Width (default 200)")),
+			mcp.WithNumber("height", mcp.Description("Height (default 200)")),
+			mcp.WithAny("cornerRadius", mcp.Description("Corner radius")),
+			mcp.WithString("layoutSizingHorizontal", mcp.Description("FIXED or FILL"), mcp.Enum("FIXED", "FILL")),
+			mcp.WithString("layoutSizingVertical", mcp.Description("FIXED or FILL"), mcp.Enum("FIXED", "FILL")),
+		},
+		placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		params := map[string]interface{}{
-			"imageData": req.GetArguments()["imageData"],
+		args := req.GetArguments()
+		if fp, ok := args["filePath"].(string); ok && fp != "" {
+			b64, err := readImageFile(fp)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			args["imageData"] = b64
+			delete(args, "filePath")
 		}
-		if x, ok := req.GetArguments()["x"].(float64); ok {
-			params["x"] = x
-		}
-		if y, ok := req.GetArguments()["y"].(float64); ok {
-			params["y"] = y
-		}
-		if w, ok := req.GetArguments()["width"].(float64); ok {
-			params["width"] = w
-		}
-		if h, ok := req.GetArguments()["height"].(float64); ok {
-			params["height"] = h
-		}
-		if n, ok := req.GetArguments()["name"].(string); ok && n != "" {
-			params["name"] = n
-		}
-		if sm, ok := req.GetArguments()["scaleMode"].(string); ok && sm != "" {
-			params["scaleMode"] = sm
-		}
-		if pid, ok := req.GetArguments()["parentId"].(string); ok && pid != "" {
-			params["parentId"] = pid
-		}
-		resp, err := node.Send(ctx, "import_image", nil, params)
-		return renderResponse(resp, err)
+		return sendTyped(ctx, node, "import_image", nil, args)
 	})
 
 	// ── Write — Modify ───────────────────────────────────────────────────
 
 	s.AddTool(mcp.NewTool("set_text",
-		mcp.WithDescription("Update the text content of an existing TEXT node."),
+		mcp.WithDescription("Replace the text of a TEXT node (its fonts are loaded for you). For an instance's texts use set_instance_properties; to restyle text use update_node."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
 			mcp.Description("TEXT node ID in colon format e.g. '4029:12345'"),
@@ -144,7 +98,7 @@ func registerWriteTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(mcp.NewTool("set_fills",
-		mcp.WithDescription("Set the fill color of a node."),
+		mcp.WithDescription("Set a node's fill to one solid color. To remove a fill use update_node with fillColor \"none\"; for images use import_image with nodeId."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
 			mcp.Description("Node ID in colon format e.g. '4029:12345'"),
@@ -167,7 +121,7 @@ func registerWriteTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(mcp.NewTool("set_strokes",
-		mcp.WithDescription("Set the stroke color and weight of a node."),
+		mcp.WithDescription("Set a stroke (border) on all sides of a node. For one side only (a divider under a row) use update_node with strokeColor and strokeBottomWeight."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
 			mcp.Description("Node ID in colon format e.g. '4029:12345'"),
@@ -190,7 +144,7 @@ func registerWriteTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(mcp.NewTool("move_nodes",
-		mcp.WithDescription("Move one or more nodes to an absolute position on the canvas."),
+		mcp.WithDescription("Set the x/y of nodes inside their parent. Has no effect on children of auto-layout frames (their place comes from the order: use reparent_nodes with index), and does not change the parent — moving a node into another frame is reparent_nodes."),
 		mcp.WithArray("nodeIds",
 			mcp.Required(),
 			mcp.Description("Node IDs in colon format e.g. ['4029:12345']"),
@@ -213,7 +167,7 @@ func registerWriteTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(mcp.NewTool("resize_nodes",
-		mcp.WithDescription("Resize one or more nodes. Provide width, height, or both."),
+		mcp.WithDescription("Resize nodes to a fixed size. This makes both axes FIXED: on auto-layout frames and children prefer update_node (width/height keep the other axis hugging, layoutSizingHorizontal/Vertical FILL or HUG)."),
 		mcp.WithArray("nodeIds",
 			mcp.Required(),
 			mcp.Description("Node IDs in colon format e.g. ['4029:12345']"),
@@ -236,7 +190,7 @@ func registerWriteTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(mcp.NewTool("rename_node",
-		mcp.WithDescription("Rename a node."),
+		mcp.WithDescription("Rename a node. Name layers by what they are (\"Header\", \"Card / Title\"), not \"Frame 12\" — lint_layout reports default names."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
 			mcp.Description("Node ID in colon format e.g. '4029:12345'"),
@@ -252,35 +206,26 @@ func registerWriteTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(mcp.NewTool("clone_node",
-		mcp.WithDescription("Clone an existing node, optionally repositioning it or placing it in a new parent."),
-		mcp.WithString("nodeId",
-			mcp.Required(),
-			mcp.Description("Source node ID in colon format e.g. '4029:12345'"),
-		),
-		mcp.WithNumber("x", mcp.Description("X position of the clone")),
-		mcp.WithNumber("y", mcp.Description("Y position of the clone")),
-		mcp.WithString("parentId", mcp.Description("Parent node ID for the clone. Defaults to same parent as source.")),
+	s.AddTool(tool("clone_node",
+		"Duplicate a node with everything inside it. The result lists the copy's descendants with the ids of the layers they were copied from (descendants: [{sourceId, id, name}]), so you can edit the copy without reading it again. For repeated elements prefer a component and create_instance — copies are not linked.",
+		[]mcp.ToolOption{
+			mcp.WithString("nodeId", mcp.Required(), mcp.Description("Node to copy")),
+			mcp.WithString("name", mcp.Description("Name of the copy")),
+			mcp.WithNumber("x", mcp.Description("X of the copy (outside auto-layout)")),
+			mcp.WithNumber("y", mcp.Description("Y of the copy")),
+			mcp.WithString("parentId", mcp.Description("Parent of the copy (default: next to the original)")),
+			mcp.WithNumber("index", mcp.Description("Position among the parent's children")),
+		},
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		nodeID, _ := req.GetArguments()["nodeId"].(string)
-		params := map[string]interface{}{}
-		if x, ok := req.GetArguments()["x"].(float64); ok {
-			params["x"] = x
-		}
-		if y, ok := req.GetArguments()["y"].(float64); ok {
-			params["y"] = y
-		}
-		if pid, ok := req.GetArguments()["parentId"].(string); ok && pid != "" {
-			params["parentId"] = pid
-		}
-		resp, err := node.Send(ctx, "clone_node", []string{nodeID}, params)
-		return renderResponse(resp, err)
+		args := req.GetArguments()
+		nodeID, _ := args["nodeId"].(string)
+		return sendTyped(ctx, node, "clone_node", []string{nodeID}, without(args, "nodeId"))
 	})
 
 	// ── Write — Delete ───────────────────────────────────────────────────
 
 	s.AddTool(mcp.NewTool("delete_nodes",
-		mcp.WithDescription("Delete one or more nodes. This cannot be undone via MCP — use with care."),
+		mcp.WithDescription("Delete nodes and everything inside them. Each call is one undo step: the user can bring the nodes back with Ctrl+Z (Cmd+Z) in Figma, so deleting a badly built part and building it again properly is fine."),
 		mcp.WithArray("nodeIds",
 			mcp.Required(),
 			mcp.Description("Node IDs to delete in colon format e.g. ['4029:12345']"),

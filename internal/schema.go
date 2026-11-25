@@ -155,6 +155,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 	// ── Write tools ──────────────────────────────────────────────────────────
 
 	case "create_frame":
+		if msg := optionalIndex(params); msg != "" {
+			return msg
+		}
 		if w, ok := params["width"].(float64); ok && w <= 0 {
 			return "width must be positive"
 		}
@@ -173,6 +176,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		}
 
 	case "create_rectangle", "create_ellipse":
+		if msg := optionalIndex(params); msg != "" {
+			return msg
+		}
 		if w, ok := params["width"].(float64); ok && w <= 0 {
 			return "width must be positive"
 		}
@@ -186,6 +192,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 	case "create_text":
 		if text, _ := params["text"].(string); text == "" {
 			return "text is required"
+		}
+		if msg := optionalIndex(params); msg != "" {
+			return msg
 		}
 		if pid, ok := params["parentId"].(string); ok && pid != "" && !ValidNodeID(pid) {
 			return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", pid)
@@ -279,6 +288,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
 			return "nodeId is required"
 		}
+		if msg := optionalIndex(params); msg != "" {
+			return msg
+		}
 		if !ValidNodeID(nodeIDs[0]) {
 			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
 		}
@@ -288,7 +300,13 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 
 	case "import_image":
 		if imageData, _ := params["imageData"].(string); imageData == "" {
-			return "imageData (base64) is required"
+			return "filePath (a PNG/JPG on disk) or imageData (base64) is required"
+		}
+		if msg := optionalID(params, "nodeId"); msg != "" {
+			return msg
+		}
+		if msg := optionalIndex(params); msg != "" {
+			return msg
 		}
 		if sm, ok := params["scaleMode"].(string); ok && sm != "" {
 			switch sm {
@@ -300,9 +318,182 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if pid, ok := params["parentId"].(string); ok && pid != "" && !ValidNodeID(pid) {
 			return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", pid)
 		}
+	// ── Typed structure tools ───────────────────────────────────────────────
+
+	case "create_tree":
+		tree, ok := params["tree"].(map[string]interface{})
+		if !ok {
+			return `tree is required: one root node object like {"type": "autoLayout", "layoutMode": "VERTICAL", "children": [...]}`
+		}
+		if t, _ := tree["type"].(string); t == "" {
+			return "tree.type is required (autoLayout, frame, component, text, rectangle, ellipse, image, svg or instance)"
+		}
+		return placementErrors(params)
+
+	case "update_node":
+		if msg := idsRequired(nodeIDs, "nodeId (or nodeIds)"); msg != "" {
+			return msg
+		}
+		if len(params) == 0 {
+			return `nothing to change: pass at least one property, e.g. "layoutMode": "VERTICAL"`
+		}
+
+	case "reparent_nodes":
+		if msg := idsRequired(nodeIDs, "nodeIds"); msg != "" {
+			return msg
+		}
+		if pid, _ := params["parentId"].(string); pid == "" {
+			return "parentId is required: the frame (or page) to move the nodes into"
+		}
+		return placementErrors(params)
+
+	case "wrap_in_auto_layout":
+		if msg := idsRequired(nodeIDs, "nodeIds"); msg != "" {
+			return msg
+		}
+
+	case "create_component":
+		nodeID, _ := params["nodeId"].(string)
+		_, hasTree := params["tree"].(map[string]interface{})
+		if nodeID == "" && !hasTree {
+			return "pass nodeId (a frame to turn into a component) or tree (the content of a new one)"
+		}
+		if nodeID != "" && hasTree {
+			return "pass either nodeId or tree, not both"
+		}
+		if msg := optionalID(params, "nodeId"); msg != "" {
+			return msg
+		}
+		if tp, ok := params["textProperties"]; ok {
+			list, isList := tp.([]interface{})
+			if str, isStr := tp.(string); (isStr && str != "all") || (!isStr && !isList) || (isList && len(toStringSlice(list)) != len(list)) {
+				return `textProperties must be a list of text layer names, or "all"`
+			}
+		}
+		return placementErrors(params)
+
+	case "create_instance":
+		cid, _ := params["componentId"].(string)
+		if cid == "" {
+			return "componentId is required"
+		}
+		if !ValidNodeID(cid) {
+			return fmt.Sprintf("componentId must use colon format e.g. 4029:12345, got: %s", cid)
+		}
+		if items, ok := params["items"]; ok {
+			list, isList := items.([]interface{})
+			if !isList {
+				return `items must be a list of objects like {"texts": {"Title": "…"}}`
+			}
+			for i, it := range list {
+				if _, ok := it.(map[string]interface{}); !ok {
+					return fmt.Sprintf(`items[%d] must be an object like {"texts": {"Title": "…"}}`, i)
+				}
+			}
+		}
+		return placementErrors(params)
+
+	case "set_instance_properties":
+		if msg := idsRequired(nodeIDs, "nodeId (or nodeIds)"); msg != "" {
+			return msg
+		}
+		_, hasProps := params["props"].(map[string]interface{})
+		_, hasTexts := params["texts"].(map[string]interface{})
+		if !hasProps && !hasTexts {
+			return `pass props {"Property": value} and/or texts {"Layer name": "text"}`
+		}
+
+	case "combine_as_variants":
+		if len(nodeIDs) < 2 {
+			return "componentIds needs at least two components"
+		}
+		if msg := idsRequired(nodeIDs, "componentIds"); msg != "" {
+			return msg
+		}
+		if names, ok := params["variantNames"].([]interface{}); ok && len(names) != len(nodeIDs) {
+			return fmt.Sprintf("variantNames has %d names for %d components — give one per component", len(names), len(nodeIDs))
+		}
+		if msg := optionalID(params, "parentId"); msg != "" {
+			return msg
+		}
+
+	case "import_svg":
+		if svg, _ := params["svg"].(string); !strings.Contains(svg, "<svg") {
+			return "svg (markup with an <svg> element) or filePath (an .svg file) is required"
+		}
+		return placementErrors(params)
+
+	case "set_current_page":
+		pid, _ := params["pageId"].(string)
+		name, _ := params["name"].(string)
+		if pid == "" && name == "" {
+			return "pageId or name is required (get_pages lists the pages)"
+		}
+
+	case "set_effects":
+		if msg := idsRequired(nodeIDs, "nodeIds"); msg != "" {
+			return msg
+		}
+		if _, ok := params["effects"].([]interface{}); !ok {
+			return "effects must be a list (use [] to remove all effects)"
+		}
+
+	case "create_style":
+		switch st, _ := params["styleType"].(string); strings.ToUpper(st) {
+		case "PAINT", "TEXT", "EFFECT":
+		default:
+			return fmt.Sprintf("styleType must be PAINT, TEXT or EFFECT, got: %q", st)
+		}
+		if name, _ := params["name"].(string); name == "" {
+			return "name is required"
+		}
+
+	case "lint_layout":
+		if msg := optionalID(params, "nodeId"); msg != "" {
+			return msg
+		}
+		if m, ok := params["maxFindings"].(float64); ok && m <= 0 {
+			return "maxFindings must be a positive number"
+		}
 	}
 
 	return ""
+}
+
+func idsRequired(ids []string, what string) string {
+	if len(ids) == 0 {
+		return what + " is required"
+	}
+	for _, id := range ids {
+		if !ValidNodeID(id) {
+			return fmt.Sprintf("invalid node id: %s — must use colon format e.g. 4029:12345", id)
+		}
+	}
+	return ""
+}
+
+func optionalID(params map[string]interface{}, key string) string {
+	if v, ok := params[key].(string); ok && v != "" && !ValidNodeID(v) {
+		return fmt.Sprintf("%s must use colon format e.g. 4029:12345, got: %s", key, v)
+	}
+	return ""
+}
+
+func optionalIndex(params map[string]interface{}) string {
+	if v, ok := params["index"]; ok {
+		f, isNum := v.(float64)
+		if !isNum || f < 0 || f != float64(int(f)) {
+			return fmt.Sprintf("index must be a whole number ≥ 0 (0 = first child), got: %v", v)
+		}
+	}
+	return ""
+}
+
+func placementErrors(params map[string]interface{}) string {
+	if msg := optionalID(params, "parentId"); msg != "" {
+		return msg
+	}
+	return optionalIndex(params)
 }
 
 func validExportFormat(f string) bool {

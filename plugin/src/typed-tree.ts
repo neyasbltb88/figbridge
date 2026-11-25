@@ -1,0 +1,186 @@
+// create_tree's JSON tree → a $fig plan (fig-builder/plan.ts). Pure module: images are turned
+// into hashes through TreeEnv, so the translation is unit-tested with a stub builder host.
+//
+// A tree node is {type, key?, children?, …typed props}; typed props are normalized by
+// typed-props.ts. The plan is materialized by the same engine as use_figma's $fig, which loads
+// fonts, creates top-down and applies parent-dependent sizing after insertion.
+
+import { PlanBuilder, PlanNode, isNodeId } from "./fig-builder/plan.ts";
+import { normalizeTyped, sizeSvg, closest, type FontRef, type NormalizeEnv } from "./typed-props.ts";
+
+export type TreeInput = Record<string, any>;
+
+export type TreeEnv = NormalizeEnv & {
+  // Image bytes (base64) → an image hash; plugin side calls figma.createImage.
+  imageHash?(base64: string): string;
+};
+
+export type TreeBuild = {
+  root: PlanNode;
+  keys: Map<string, PlanNode>;
+  fonts: FontRef[];
+  // Plan nodes with FILL sizing, checked against their parents before the flush.
+  fills: PlanNode[];
+};
+
+export const TREE_TYPES = ["frame", "autoLayout", "component", "text", "rectangle", "ellipse", "image", "svg", "instance"];
+
+const NODE_TYPE: Record<string, string> = {
+  frame: "FRAME",
+  autoLayout: "FRAME",
+  component: "COMPONENT",
+  text: "TEXT",
+  rectangle: "RECTANGLE",
+  ellipse: "ELLIPSE",
+  image: "RECTANGLE",
+  svg: "FRAME",
+  instance: "INSTANCE",
+};
+
+const CONTAINERS = ["frame", "autoLayout", "component"];
+const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty"];
+const IMAGE_KEYS = ["imageData", "imageHash", "scaleMode", "filePath"];
+const SCALE_MODES = ["FILL", "FIT", "CROP", "TILE"];
+
+const pathOf = (path: string, key?: string) => (key ? `${path} ("${key}")` : path);
+
+export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, opts: { nested: boolean }): TreeBuild => {
+  const keys = new Map<string, PlanNode>();
+  const fonts: FontRef[] = [];
+  const fills: PlanNode[] = [];
+  // Instances of components defined later in the same tree resolve after the walk.
+  const pendingInstances: { node: PlanNode; key: string; at: string }[] = [];
+
+  const walk = (input: TreeInput, path: string, nested: boolean, inComponent: boolean): PlanNode => {
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new Error(`${path} must be an object like {"type": "frame", …}`);
+    const kind = input.type;
+    if (typeof kind !== "string" || TREE_TYPES.indexOf(kind) < 0) {
+      const near = typeof kind === "string" ? closest(kind, TREE_TYPES) : [];
+      throw new Error(
+        `${path}.type must be one of ${TREE_TYPES.join(", ")}, got: ${JSON.stringify(kind)}` +
+          (near.length ? ` — did you mean "${near[0]}"?` : ""),
+      );
+    }
+    const key = input.key;
+    if (key !== undefined && (typeof key !== "string" || !key)) throw new Error(`${path}.key must be a non-empty string`);
+    if (key && keys.has(key)) throw new Error(`${pathOf(path, key)}: key "${key}" is used twice — keys must be unique`);
+    const where = pathOf(path, key);
+    if (input.children !== undefined && CONTAINERS.indexOf(kind) < 0)
+      throw new Error(`${where}: a ${kind} cannot have children — only frame, autoLayout and component can`);
+    if (input.children !== undefined && !Array.isArray(input.children)) throw new Error(`${where}.children must be an array`);
+
+    const typed: Record<string, any> = {};
+    for (const k of Object.keys(input)) {
+      if (STRUCTURE_KEYS.indexOf(k) >= 0) continue;
+      if (kind === "image" && IMAGE_KEYS.indexOf(k) >= 0) continue;
+      if (kind === "svg" && k === "svg") continue;
+      if (kind === "instance" && (k === "componentId" || k === "componentKey")) continue;
+      typed[k] = input[k];
+    }
+    if (kind === "autoLayout" && typed.layoutMode === undefined) typed.layoutMode = "HORIZONTAL";
+    if (kind === "autoLayout" && typed.layoutMode === "NONE")
+      throw new Error(`${where}: an autoLayout needs layoutMode HORIZONTAL or VERTICAL — use type "frame" for no layout`);
+
+    // SVGs are scaled through their own width/height attributes, not by resizing the frame.
+    let svgSource: string | null = null;
+    if (kind === "svg") {
+      if (typeof input.svg !== "string" || input.svg.indexOf("<svg") < 0)
+        throw new Error(`${where}.svg must be SVG markup ("<svg …>…</svg>")`);
+      svgSource = sizeSvg(input.svg, typed.width, typed.height);
+      delete typed.width;
+      delete typed.height;
+    }
+
+    const nodeType = NODE_TYPE[kind];
+    let normalized;
+    try {
+      normalized = normalizeTyped(typed, { nodeType: kind === "svg" ? "VECTOR_FRAME" : nodeType, creating: true, nested }, env);
+    } catch (err: any) {
+      throw new Error(`${where}: ${err && err.message}`);
+    }
+    const props = normalized.props;
+    fonts.push(...normalized.fonts);
+    if (kind === "svg") {
+      delete props.width;
+      delete props.height;
+    }
+
+    if (kind === "image") {
+      const scaleMode = input.scaleMode !== undefined ? String(input.scaleMode).toUpperCase() : "FILL";
+      if (SCALE_MODES.indexOf(scaleMode) < 0) throw new Error(`${where}.scaleMode must be one of ${SCALE_MODES.join(", ")}`);
+      let hash = input.imageHash;
+      if (hash === undefined) {
+        if (typeof input.imageData !== "string" || !input.imageData)
+          throw new Error(`${where}: an image needs filePath (a PNG/JPG on disk), imageData (base64) or imageHash`);
+        if (!env.imageHash) throw new Error(`${where}: images are not available here`);
+        hash = env.imageHash(input.imageData);
+      }
+      props.fills = [{ type: "IMAGE", imageHash: hash, scaleMode }];
+    }
+
+    let node: PlanNode;
+    if (kind === "svg") node = builder.createSvg(svgSource!, props, false);
+    else if (kind === "instance") {
+      if (input.componentId !== undefined) {
+        const id = String(input.componentId);
+        if (!isNodeId(id)) throw new Error(`${where}.componentId must be a node id like "12:34", got: ${id}`);
+        node = builder.createInstance(id, props);
+      } else if (typeof input.componentKey === "string") {
+        node = builder.createInstance("0:0", props);
+        pendingInstances.push({ node, key: input.componentKey, at: where });
+      } else throw new Error(`${where}: an instance needs componentId (an existing component) or componentKey (the key of a component in this tree)`);
+    } else node = builder.create(kind === "image" ? "rectangle" : kind, [props]);
+
+    if (input.textProperty !== undefined || input.visibleProperty !== undefined) {
+      if (!inComponent) throw new Error(`${where}: textProperty/visibleProperty only work inside a component`);
+      if (input.textProperty !== undefined) {
+        if (kind !== "text") throw new Error(`${where}: textProperty goes on a text node`);
+        node.textProp(String(input.textProperty));
+      }
+      if (input.visibleProperty !== undefined) node.booleanProp(String(input.visibleProperty));
+    }
+    if (props.layoutSizingHorizontal === "FILL" || props.layoutSizingVertical === "FILL") fills.push(node);
+    if (key) keys.set(key, node);
+
+    const children: TreeInput[] = input.children || [];
+    children.forEach((c, i) => {
+      const child = walk(c, `${where}.children[${i}]`, true, inComponent || kind === "component");
+      child.moveTo(node);
+    });
+    return node;
+  };
+
+  const root = walk(tree, "tree", opts.nested, false);
+  for (const { node, key, at } of pendingInstances) {
+    const comp = keys.get(key);
+    if (!comp) throw new Error(`${at}: componentKey "${key}" is not a key in this tree`);
+    if (comp.nodeType !== "COMPONENT") throw new Error(`${at}: componentKey "${key}" is a ${comp.nodeType}, not a component`);
+    for (let p: PlanNode | null = node.parent; p; p = p.parent)
+      if (p === comp) throw new Error(`${at}: an instance of "${key}" cannot sit inside "${key}" itself`);
+    node.compRef = comp;
+  }
+  return { root, keys, fonts, fills };
+};
+
+const isAutoLayoutPlan = (n: PlanNode) => n.opts.layoutMode === "HORIZONTAL" || n.opts.layoutMode === "VERTICAL";
+
+// FILL needs an auto-layout parent: checked inside the tree here, against an existing parent by
+// the caller (parentAutoLayout).
+export const checkFills = (build: TreeBuild, parentAutoLayout: boolean | null) => {
+  for (const n of build.fills) {
+    const parent = n.parent;
+    const label = `"${n.name}"`;
+    if (parent && parent.kind === "create") {
+      if (!isAutoLayoutPlan(parent))
+        throw new Error(
+          `${label} uses FILL inside "${parent.name}", which has no auto-layout — give "${parent.name}" a layoutMode, ` +
+            "or give the child a width (FIXED)",
+        );
+    } else if (n === build.root && parentAutoLayout === false) {
+      throw new Error(`${label} uses FILL, but its parent has no auto-layout — FILL only works inside an auto-layout frame`);
+    } else if (n === build.root && parentAutoLayout === null) {
+      throw new Error(`${label} uses FILL at the page root — FILL only works inside an auto-layout frame (pass parentId)`);
+    }
+  }
+};

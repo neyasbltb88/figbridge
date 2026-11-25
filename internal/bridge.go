@@ -34,8 +34,9 @@ const progressTimeout = 60 * time.Second
 
 // defaultTimeoutFor returns the built-in timeout for a request type.
 func defaultTimeoutFor(requestType string) time.Duration {
-	// get_document on large files can take longer; give it more headroom.
-	if requestType == "get_document" {
+	// Large files, font loading and image decoding take longer; give them more headroom.
+	switch requestType {
+	case "get_document", "create_tree", "create_component", "create_instance", "import_image", "import_svg", "lint_layout":
 		return 60 * time.Second
 	}
 	return DefaultRequestTimeout
