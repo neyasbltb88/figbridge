@@ -24,22 +24,36 @@ type Follower struct {
 func NewFollower(leaderURL string) *Follower {
 	return &Follower{
 		leaderURL: leaderURL,
-		client: &http.Client{
-			// 35s > 30s bridge timeout — gives the leader time to time out first
-			Timeout: 35 * time.Second,
-		},
+		// No client-wide timeout: each call gets a deadline just past the bridge timeout.
+		client: &http.Client{},
 	}
 }
 
-// Send proxies a tool call to the leader.
+// leaderGrace lets the leader's bridge time out first and report why.
+const leaderGrace = 5 * time.Second
+
+// Send proxies a tool call to the leader with the default timeout.
 func (f *Follower) Send(ctx context.Context, tool string, nodeIDs []string, params map[string]interface{}) (BridgeResponse, error) {
+	return f.SendWithTimeout(ctx, tool, nodeIDs, params, 0)
+}
+
+// SendWithTimeout proxies a tool call to the leader; zero timeout means the tool's default.
+func (f *Follower) SendWithTimeout(ctx context.Context, tool string, nodeIDs []string, params map[string]interface{}, timeout time.Duration) (BridgeResponse, error) {
 	followerLogger.Printf("proxy %s nodeIDs=%v params=%v → %s/rpc", tool, nodeIDs, params, f.leaderURL)
 	start := time.Now()
 
+	deadline := timeout
+	if deadline <= 0 {
+		deadline = defaultTimeoutFor(tool)
+	}
+	ctx, cancel := context.WithTimeout(ctx, deadline+leaderGrace)
+	defer cancel()
+
 	rpcReq := RPCRequest{
-		Tool:    tool,
-		NodeIDs: nodeIDs,
-		Params:  params,
+		Tool:      tool,
+		NodeIDs:   nodeIDs,
+		Params:    params,
+		TimeoutMs: timeout.Milliseconds(),
 	}
 
 	body, err := json.Marshal(rpcReq)

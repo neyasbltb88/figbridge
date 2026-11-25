@@ -4,6 +4,7 @@
   let connected = false;
   let fileName = "—";
   let selectionCount = 0;
+  let execEnabled = true;
 
   const WS_URL = "ws://localhost:1994/ws";
   const RECONNECT_DELAY_MS = 1500;
@@ -52,12 +53,18 @@
     if (msg.type === "plugin-status") {
       fileName = msg.payload.fileName;
       selectionCount = msg.payload.selectionCount;
+      execEnabled = msg.payload.execEnabled !== false;
       return;
     }
 
     if ("requestId" in msg && socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify(msg));
     }
+  }
+
+  function toggleExec(event: Event) {
+    execEnabled = (event.currentTarget as HTMLInputElement).checked;
+    parent.postMessage({ pluginMessage: { type: "set-exec-enabled", enabled: execEnabled } }, "*");
   }
 
   onMount(() => {
@@ -82,6 +89,10 @@
       <span class="info-label">Selection</span>
       <span class="info-value">{selectionCount} node(s)</span>
     </div>
+    <label class="info-row toggle" title="Lets AI tools run Plugin API scripts through use_figma">
+      <span class="info-label">Allow code execution</span>
+      <input type="checkbox" checked={execEnabled} on:change={toggleExec} />
+    </label>
   </div>
   <div class="footer">
     <a
@@ -136,6 +147,15 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+
+  .toggle {
+    cursor: pointer;
+  }
+
+  .toggle input {
+    cursor: pointer;
+    accent-color: #4ade80;
   }
 
   .info-label {

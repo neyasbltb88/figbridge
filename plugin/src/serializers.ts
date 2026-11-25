@@ -12,26 +12,69 @@ export const toHex = (color: any) => {
   return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 };
 
+const hexWithOpacity = (color: any, opacity: number) => {
+  const hex = toHex(color);
+  if (opacity === 1) return hex;
+  return (
+    hex +
+    Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, "0")
+  );
+};
+
+// SOLID paints as hex strings ("#rrggbb" / "#rrggbbaa"); images, gradients and the rest as
+// short objects so read tools show them instead of nothing.
+const serializePaint = (paint: any) => {
+  const opacity = paint.opacity != null ? paint.opacity : 1;
+  if (paint.type === "SOLID" && "color" in paint) return hexWithOpacity(paint.color, opacity);
+  const out: any = { type: paint.type };
+  if (paint.type === "IMAGE") {
+    out.scaleMode = paint.scaleMode;
+    if (paint.imageHash) out.imageHash = paint.imageHash;
+  } else if (typeof paint.type === "string" && paint.type.indexOf("GRADIENT_") === 0 && paint.gradientStops) {
+    out.stops = paint.gradientStops.map(
+      (s: any) => `${hexWithOpacity(s.color, s.color.a != null ? s.color.a : 1)} ${Math.round(s.position * 100)}%`,
+    );
+  }
+  if (opacity !== 1) out.opacity = opacity;
+  if (paint.visible === false) out.visible = false;
+  return out;
+};
+
 export const serializePaints = (paints: any) => {
   if (isMixed(paints)) return "mixed";
 
   if (!paints || !Array.isArray(paints)) return undefined;
 
-  const result = paints
-    .filter((paint: any) => paint.type === "SOLID" && "color" in paint)
-    .map((paint: any) => {
-      const hex = toHex(paint.color);
-      const opacity = paint.opacity != null ? paint.opacity : 1;
-      if (opacity === 1) return hex;
-      return (
-        hex +
-        Math.round(opacity * 255)
-          .toString(16)
-          .padStart(2, "0")
-      );
-    });
+  const result = paints.map(serializePaint);
 
   return result.length > 0 ? result : undefined;
+};
+
+// Auto-layout container settings, and how a child sits in an auto-layout parent.
+const serializeLayout = (node: any, styles: any) => {
+  if ("layoutMode" in node && node.layoutMode !== "NONE") {
+    const layout: any = {
+      mode: node.layoutMode,
+      primaryAxisSizingMode: node.primaryAxisSizingMode,
+      counterAxisSizingMode: node.counterAxisSizingMode,
+      primaryAxisAlignItems: node.primaryAxisAlignItems,
+      counterAxisAlignItems: node.counterAxisAlignItems,
+      itemSpacing: node.itemSpacing,
+    };
+    if (node.layoutWrap === "WRAP") {
+      layout.wrap = "WRAP";
+      layout.counterAxisSpacing = node.counterAxisSpacing;
+    }
+    styles.layout = layout;
+  }
+  const parent = node.parent;
+  const inAutoLayout = parent && "layoutMode" in parent && parent.layoutMode !== "NONE";
+  if ((styles.layout || inAutoLayout) && "layoutSizingHorizontal" in node) {
+    styles.sizing = { horizontal: node.layoutSizingHorizontal, vertical: node.layoutSizingVertical };
+  }
+  if (inAutoLayout && node.layoutPositioning === "ABSOLUTE") styles.layoutPositioning = "ABSOLUTE";
 };
 
 export const getBounds = (node: any) => {
@@ -82,6 +125,8 @@ export const serializeStyles = async (node: any) => {
       left: node.paddingLeft,
     };
   }
+
+  serializeLayout(node, styles);
 
   return styles;
 };
@@ -137,6 +182,7 @@ export const serializeText = async (node: any, base: any) => {
       textAlignHorizontal: isMixed(node.textAlignHorizontal)
         ? "mixed"
         : node.textAlignHorizontal,
+      textAutoResize: node.textAutoResize,
     }),
   });
 };

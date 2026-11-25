@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"sync"
+	"time"
 )
 
 var nodeLogger = log.New(os.Stderr, "[node] ", 0)
@@ -49,8 +50,17 @@ func (n *Node) RoleName() string {
 	}
 }
 
-// Send routes a request to the appropriate backend.
+// MaxRequestTimeout caps any per-request timeout a caller asks for.
+const MaxRequestTimeout = 10 * time.Minute
+
+// Send routes a request to the appropriate backend with the tool's default timeout.
 func (n *Node) Send(ctx context.Context, tool string, nodeIDs []string, params map[string]interface{}) (BridgeResponse, error) {
+	return n.SendWithTimeout(ctx, tool, nodeIDs, params, 0)
+}
+
+// SendWithTimeout routes a request with an explicit timeout; zero means the tool's default.
+func (n *Node) SendWithTimeout(ctx context.Context, tool string, nodeIDs []string, params map[string]interface{}, timeout time.Duration) (BridgeResponse, error) {
+	timeout = min(timeout, MaxRequestTimeout)
 	n.mu.RLock()
 	role := n.role
 	leader := n.leader
@@ -70,9 +80,9 @@ func (n *Node) Send(ctx context.Context, tool string, nodeIDs []string, params m
 	nodeLogger.Printf("tool=%s role=%s nodeIDs=%v", tool, n.RoleName(), nodeIDs)
 
 	if role == RoleLeader && leader != nil {
-		return leader.GetBridge().Send(ctx, tool, nodeIDs, params)
+		return leader.GetBridge().SendWithTimeout(ctx, tool, nodeIDs, params, timeout)
 	}
-	return n.follower.Send(ctx, tool, nodeIDs, params)
+	return n.follower.SendWithTimeout(ctx, tool, nodeIDs, params, timeout)
 }
 
 // BecomeLeader attempts to bind the port and transition to Leader role.
