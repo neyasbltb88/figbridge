@@ -188,6 +188,26 @@ After pulling changes, run `npm run build` again. Figma picks up the rebuilt plu
 
 ## Available Tools
 
+### Run code — `use_figma`
+
+| Tool | Description |
+|------|-------------|
+| `use_figma` | Run JavaScript against the Figma Plugin API in the open file |
+
+`use_figma` follows the contract of Figma's own MCP tool of the same name, so scripts written by the rules of Figma's `figma-use` skills run here unchanged:
+
+- the code is plain JS with top-level `await` and `return`; the returned value comes back as JSON, nodes as `{id, name, type}`, `console.log` output as a separate block;
+- the runtime adds Figma's conveniences over the public Plugin API: `figma.createAutoLayout()`, `node.set()`, `node.query()` / `node.matches()` with CSS-like selectors, `node.tree()`, `await node.screenshot()` and `figma.io.write()` (images come back in the response), `node.placeholder`, `page.findPlacement()`;
+- the `$fig` plan builder from the Cursor variant of the skills is there too: it loads fonts, applies properties in the right order and builds the whole tree in one pass;
+- a failed call reports `safeToRetryWithoutCanvasRead` — whether the script may have changed the document before failing;
+- one call is one undo step (Ctrl+Z).
+
+Differences from Figma's own tool: the script runs in the file open in Figma (`fileKey` is ignored), on the page the user is on; only ids from this file are accepted — no library keys.
+
+Turning it off: start the server with `--no-exec` (or set `FIGMA_MCP_NO_EXEC=1`) and the tool is not offered at all; untick **Allow code execution** in the plugin window and calls are refused.
+
+Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the Figma window on screen: while it is minimized or covered by other windows Figma does not render exports, and the call fails after 20 s with a hint.
+
 ### Write — Create
 
 | Tool | Description |
@@ -221,12 +241,12 @@ After pulling changes, run `npm run build` again. Figma picks up the rebuilt plu
 | Tool | Description |
 |------|-------------|
 | `get_document` | Full current page tree |
-| `get_metadata` | File name, pages, current page |
+| `get_metadata` | File name, pages, current page; with `nodeId` — the subtree as XML (id, name, type, position, size) |
 | `get_pages` | All pages (IDs + names) — lightweight, no tree loading |
 | `get_selection` | Currently selected nodes |
 | `get_node` | Single node by ID |
 | `get_nodes_info` | Multiple nodes by ID |
-| `get_design_context` | Depth-limited tree with `detail` level (`minimal`/`compact`/`full`) |
+| `get_design_context` | Depth-limited tree of a node (`nodeId`), the selection or the page, with `detail` level (`minimal`/`compact`/`full`); shows auto-layout, sizing, image and gradient fills |
 | `search_nodes` | Find nodes by name substring and/or type within a subtree |
 | `scan_text_nodes` | All text nodes in a subtree |
 | `scan_nodes_by_types` | Nodes matching given type list |
@@ -237,7 +257,7 @@ After pulling changes, run `npm run build` again. Figma picks up the rebuilt plu
 | Tool | Description |
 |------|-------------|
 | `get_styles` | Paint, text, effect, and grid styles |
-| `get_variable_defs` | Variable collections and values |
+| `get_variable_defs` | Variable collections and values; with `nodeId` — the variables and styles that subtree uses |
 | `get_local_components` | All components + component sets with variant properties |
 | `get_annotations` | Dev-mode annotations |
 | `get_fonts` | All fonts used on the current page, sorted by frequency |
@@ -247,7 +267,7 @@ After pulling changes, run `npm run build` again. Figma picks up the rebuilt plu
 
 | Tool | Description |
 |------|-------------|
-| `get_screenshot` | Base64 image export of any node |
+| `get_screenshot` | Image export of a node (`nodeId`), several nodes or the selection, returned as images with a caption |
 | `save_screenshots` | Export images to disk (server-side, no API call) |
 
 ### MCP Prompts

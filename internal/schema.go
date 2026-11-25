@@ -84,7 +84,24 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "use_figma":
+		code, _ := params["code"].(string)
+		if strings.TrimSpace(code) == "" {
+			return "code is required"
+		}
+		if len(code) > maxExecRequestBytes {
+			return fmt.Sprintf("code is %d KiB, over the 100 KiB limit", len(code)/1024)
+		}
+
+	case "get_metadata", "get_variable_defs":
+		if nodeID, ok := params["nodeId"].(string); ok && nodeID != "" && !ValidNodeID(nodeID) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeID)
+		}
+
 	case "get_design_context":
+		if nodeID, ok := params["nodeId"].(string); ok && nodeID != "" && !ValidNodeID(nodeID) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeID)
+		}
 		if depth, ok := params["depth"].(float64); ok {
 			if depth < 0 {
 				return "depth must be a non-negative number"

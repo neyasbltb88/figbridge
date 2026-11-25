@@ -18,9 +18,32 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		mcp.WithDescription("List all pages in the document with their IDs and names. Lightweight alternative to get_document."),
 	), makeHandler(node, "get_pages", nil, nil))
 
-	s.AddTool(mcp.NewTool("get_metadata",
-		mcp.WithDescription("Get metadata about the current Figma document: file name, pages, current page"),
-	), makeHandler(node, "get_metadata", nil, nil))
+	s.AddTool(mcp.NewTool("get_metadata", withNativeParams(
+		mcp.WithDescription("Without nodeId: the current document's file name, pages and current page. With nodeId: that node's subtree as XML (one element per node with id, name, type, x, y, width, height) — a cheap structure overview before reading details."),
+		mcp.WithString("nodeId",
+			mcp.Description("Optional node or page ID, e.g. '4029:12345' (hyphen form '4029-12345' is accepted)"),
+		),
+		mcp.WithNumber("depth",
+			mcp.Description("With nodeId: how many levels to include (default: all, up to 3000 nodes)"),
+		),
+	)...), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := map[string]interface{}{}
+		if id, ok := req.GetArguments()["nodeId"].(string); ok && id != "" {
+			params["nodeId"] = id
+		}
+		if d, ok := req.GetArguments()["depth"].(float64); ok && d >= 0 {
+			params["depth"] = d
+		}
+		resp, err := node.Send(ctx, "get_metadata", nil, params)
+		if err == nil && resp.Error == "" {
+			if m, ok := resp.Data.(map[string]interface{}); ok {
+				if xml, ok := m["xml"].(string); ok {
+					return mcp.NewToolResultText(xml), nil
+				}
+			}
+		}
+		return renderResponse(resp, err)
+	})
 
 	s.AddTool(mcp.NewTool("get_selection",
 		mcp.WithDescription("Get the currently selected nodes in Figma"),
@@ -52,16 +75,22 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(mcp.NewTool("get_design_context",
-		mcp.WithDescription("Get a depth-limited tree of the current selection or page. More token-efficient than get_document for large files."),
+	s.AddTool(mcp.NewTool("get_design_context", withNativeParams(
+		mcp.WithDescription("Get a depth-limited tree of a node, the current selection, or the page. More token-efficient than get_document for large files. Includes auto-layout (mode, sizing, alignment, spacing), paints (images and gradients too) and text settings."),
+		mcp.WithString("nodeId",
+			mcp.Description("Optional node ID to describe, e.g. '4029:12345' (default: the selection, else the page)"),
+		),
 		mcp.WithNumber("depth",
 			mcp.Description("How many levels deep to traverse (default 2)"),
 		),
 		mcp.WithString("detail",
-			mcp.Description("Property verbosity: minimal (id/name/type/bounds only), compact (+fills/strokes/opacity), full (everything, default)"),
+			mcp.Description("Property verbosity: minimal (id/name/type/bounds only), compact (+fills/strokes/opacity/layout), full (everything, default)"),
 		),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	)...), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		params := map[string]interface{}{}
+		if id, ok := req.GetArguments()["nodeId"].(string); ok && id != "" {
+			params["nodeId"] = id
+		}
 		if d, ok := req.GetArguments()["depth"].(float64); ok && d > 0 {
 			params["depth"] = d
 		}
@@ -162,9 +191,19 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		mcp.WithDescription("Get all local styles in the document: paint, text, effect, and grid styles"),
 	), makeHandler(node, "get_styles", nil, nil))
 
-	s.AddTool(mcp.NewTool("get_variable_defs",
-		mcp.WithDescription("Get all local variable definitions: collections, modes, and values. Variables are Figma's design token system."),
-	), makeHandler(node, "get_variable_defs", nil, nil))
+	s.AddTool(mcp.NewTool("get_variable_defs", withNativeParams(
+		mcp.WithDescription("Without nodeId: all local variable definitions — collections, modes, and values. With nodeId: the variables and styles that node's subtree actually uses, by name, with resolved values."),
+		mcp.WithString("nodeId",
+			mcp.Description("Optional node ID, e.g. '4029:12345'"),
+		),
+	)...), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := map[string]interface{}{}
+		if id, ok := req.GetArguments()["nodeId"].(string); ok && id != "" {
+			params["nodeId"] = id
+		}
+		resp, err := node.Send(ctx, "get_variable_defs", nil, params)
+		return renderResponse(resp, err)
+	})
 
 	s.AddTool(mcp.NewTool("get_local_components",
 		mcp.WithDescription("Get all components defined in the current Figma file."),
@@ -186,8 +225,11 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 
 	// ── Export ───────────────────────────────────────────────────────────
 
-	s.AddTool(mcp.NewTool("get_screenshot",
-		mcp.WithDescription("Export a screenshot of selected or specific nodes. Returns base64-encoded image data."),
+	s.AddTool(mcp.NewTool("get_screenshot", withNativeParams(
+		mcp.WithDescription("Export a screenshot of a node, several nodes, or the selection. Returns the images (PNG/JPG inline, SVG as text, PDF as a resource), each captioned with name, size and position. Figma exports only while its window is on screen (not minimized or covered)."),
+		mcp.WithString("nodeId",
+			mcp.Description("Node ID to export, e.g. '4029:12345'"),
+		),
 		mcp.WithArray("nodeIds",
 			mcp.Description("Optional node IDs to export, colon format. If empty, exports current selection."),
 			mcp.WithStringItems(),
@@ -198,9 +240,12 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		mcp.WithNumber("scale",
 			mcp.Description("Export scale for raster formats (default 2)"),
 		),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	)...), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		raw, _ := req.GetArguments()["nodeIds"].([]interface{})
 		nodeIDs := toStringSlice(raw)
+		if id, ok := req.GetArguments()["nodeId"].(string); ok && id != "" {
+			nodeIDs = append([]string{id}, nodeIDs...)
+		}
 		params := map[string]interface{}{}
 		if f, ok := req.GetArguments()["format"].(string); ok && f != "" {
 			params["format"] = f
@@ -209,7 +254,7 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 			params["scale"] = s
 		}
 		resp, err := node.Send(ctx, "get_screenshot", nodeIDs, params)
-		return renderResponse(resp, err)
+		return renderScreenshots(resp, err)
 	})
 
 	s.AddTool(mcp.NewTool("save_screenshots",

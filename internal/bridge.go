@@ -20,9 +20,25 @@ var bridgeLogger = log.New(os.Stderr, "[bridge] ", 0)
 
 // pendingEntry holds the response channel and inactivity timer for an in-flight request.
 type pendingEntry struct {
-	ch    chan BridgeResponse
-	timer *time.Timer
-	once  sync.Once // guards channel close/send — prevents panic on concurrent timeout + response
+	ch      chan BridgeResponse
+	timer   *time.Timer
+	timeout time.Duration
+	once    sync.Once // guards channel close/send — prevents panic on concurrent timeout + response
+}
+
+// DefaultRequestTimeout bounds a plugin request when the caller sets no timeout of its own.
+const DefaultRequestTimeout = 30 * time.Second
+
+// progressTimeout is the minimum inactivity window after a progress update.
+const progressTimeout = 60 * time.Second
+
+// defaultTimeoutFor returns the built-in timeout for a request type.
+func defaultTimeoutFor(requestType string) time.Duration {
+	// get_document on large files can take longer; give it more headroom.
+	if requestType == "get_document" {
+		return 60 * time.Second
+	}
+	return DefaultRequestTimeout
 }
 
 // Bridge manages the single WebSocket connection from the Figma plugin
@@ -104,7 +120,7 @@ func (b *Bridge) readLoop(conn *websocket.Conn) {
 			if ok {
 				// Stop before Reset to avoid the AfterFunc firing during Reset.
 				entry.timer.Stop()
-				entry.timer.Reset(60 * time.Second)
+				entry.timer.Reset(max(progressTimeout, entry.timeout))
 				bridgeLogger.Printf("progress %s: %d%% %s", resp.RequestID, resp.Progress, resp.Message)
 			} else {
 				bridgeLogger.Printf("progress %s: %d%% %s (no pending entry — already resolved or timed out)", resp.RequestID, resp.Progress, resp.Message)
@@ -139,8 +155,13 @@ func (b *Bridge) readLoop(conn *websocket.Conn) {
 	}
 }
 
-// Send sends a request to the plugin and waits for the response.
+// Send sends a request to the plugin and waits for the response, with the request type's default timeout.
 func (b *Bridge) Send(ctx context.Context, requestType string, nodeIDs []string, params map[string]interface{}) (BridgeResponse, error) {
+	return b.SendWithTimeout(ctx, requestType, nodeIDs, params, 0)
+}
+
+// SendWithTimeout is Send with an explicit inactivity timeout; zero means the default for the request type.
+func (b *Bridge) SendWithTimeout(ctx context.Context, requestType string, nodeIDs []string, params map[string]interface{}, timeout time.Duration) (BridgeResponse, error) {
 	b.mu.RLock()
 	conn := b.conn
 	b.mu.RUnlock()
@@ -157,16 +178,14 @@ func (b *Bridge) Send(ctx context.Context, requestType string, nodeIDs []string,
 		Params:    params,
 	}
 
+	if timeout <= 0 {
+		timeout = defaultTimeoutFor(requestType)
+	}
 	ch := make(chan BridgeResponse, 1)
-	entry := &pendingEntry{ch: ch}
+	entry := &pendingEntry{ch: ch, timeout: timeout}
 
 	// Register before sending to avoid a race where the response
 	// arrives before we store the channel.
-	// get_document on large files can take longer; give it more headroom.
-	timeout := 30 * time.Second
-	if requestType == "get_document" {
-		timeout = 60 * time.Second
-	}
 	entry.timer = time.AfterFunc(timeout, func() {
 		bridgeLogger.Printf("→ %s %s timed out after %s", requestID, requestType, timeout)
 		b.mu.Lock()
@@ -195,7 +214,7 @@ func (b *Bridge) Send(ctx context.Context, requestType string, nodeIDs []string,
 	select {
 	case resp, ok := <-ch:
 		if !ok {
-			return BridgeResponse{}, errors.New("request timed out")
+			return BridgeResponse{}, fmt.Errorf("request timed out after %s", timeout)
 		}
 		bridgeLogger.Printf("→ %s %s completed in %dms", requestID, requestType, time.Since(start).Milliseconds())
 		return resp, nil

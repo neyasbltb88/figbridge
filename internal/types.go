@@ -24,6 +24,8 @@ type RPCRequest struct {
 	Tool    string                 `json:"tool"`
 	NodeIDs []string               `json:"nodeIds,omitempty"`
 	Params  map[string]interface{} `json:"params,omitempty"`
+	// TimeoutMs overrides the bridge timeout for this request; zero keeps the default.
+	TimeoutMs int64 `json:"timeoutMs,omitempty"`
 }
 
 // RPCResponse is returned by the leader /rpc endpoint.

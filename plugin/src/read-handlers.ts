@@ -1,7 +1,100 @@
 // Read handlers — all read-only Figma operations.
 // Returns null for unknown request types so the caller can try write handlers next.
 
-import { serializeNode, getBounds, serializeStyles, serializeVariableValue } from "./serializers";
+import { serializeNode, getBounds, serializeStyles, serializeVariableValue, serializePaints, toHex } from "./serializers";
+import { metadataXml } from "./metadata-xml";
+import { exportWithTimeout } from "./export-utils";
+
+const requireNode = async (nodeId: string) => {
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node || node.type === "DOCUMENT") throw new Error(`Node not found: ${nodeId}`);
+  // Pages other than the current one are not loaded under dynamic-page.
+  if (node.type === "PAGE") await (node as PageNode).loadAsync();
+  return node;
+};
+
+const MAX_DEFS_NODES = 5000;
+const STYLE_ID_KEYS = ["fillStyleId", "strokeStyleId", "effectStyleId", "textStyleId", "gridStyleId"];
+
+const formatVariableValue = (value: any, type: string) => {
+  if (type === "COLOR" && value && typeof value === "object" && "r" in value) {
+    const a = value.a != null ? value.a : 1;
+    return a === 1 ? toHex(value) : toHex(value) + Math.round(a * 255).toString(16).padStart(2, "0");
+  }
+  return value;
+};
+
+const formatStyle = (style: any) => {
+  switch (style.type) {
+    case "PAINT":
+      return serializePaints(style.paints);
+    case "TEXT": {
+      const lh = style.lineHeight;
+      const lineHeight =
+        !lh || lh.unit === "AUTO" ? "auto" : lh.unit === "PERCENT" ? `${Math.round(lh.value)}%` : `${lh.value}px`;
+      return `Font(family: "${style.fontName.family}", style: ${style.fontName.style}, size: ${style.fontSize}, lineHeight: ${lineHeight})`;
+    }
+    case "EFFECT":
+      return style.effects.map((e: any) =>
+        e.type === "DROP_SHADOW" || e.type === "INNER_SHADOW"
+          ? `${e.type}(color: ${toHex(e.color)}, offset: ${e.offset.x},${e.offset.y}, radius: ${e.radius}, spread: ${e.spread || 0})`
+          : `${e.type}(radius: ${e.radius})`,
+      );
+    case "GRID":
+      return style.layoutGrids.map((g: any) => `${g.pattern}${g.count ? `(count: ${g.count})` : ""}`);
+  }
+  return style.name;
+};
+
+// Variables and styles the subtree actually uses, by name, with values resolved for that node.
+const collectUsedDefs = async (root: any) => {
+  const consumers = new Map<string, any>();
+  const styleIds = new Set<string>();
+  let visited = 0;
+  const addAlias = (alias: any, node: any) => {
+    if (alias && alias.type === "VARIABLE_ALIAS" && !consumers.has(alias.id)) consumers.set(alias.id, node);
+  };
+  const visit = (node: any) => {
+    if (visited >= MAX_DEFS_NODES) return;
+    visited += 1;
+    const bound = node.boundVariables;
+    if (bound)
+      for (const key of Object.keys(bound)) {
+        const v = bound[key];
+        if (Array.isArray(v)) v.forEach((a) => addAlias(a, node));
+        else if (v && typeof v === "object" && v.type !== "VARIABLE_ALIAS")
+          Object.keys(v).forEach((k) => addAlias(v[k], node));
+        else addAlias(v, node);
+      }
+    for (const key of STYLE_ID_KEYS) {
+      const id = key in node ? node[key] : null;
+      if (typeof id === "string" && id) styleIds.add(id);
+    }
+    if ("children" in node) for (const c of node.children) visit(c);
+  };
+  visit(root);
+  const variables: Record<string, any> = {};
+  for (const [id, consumer] of consumers) {
+    const variable = await figma.variables.getVariableByIdAsync(id);
+    if (!variable) continue;
+    let value: any;
+    try {
+      const resolved = variable.resolveForConsumer(consumer);
+      value = formatVariableValue(resolved.value, resolved.resolvedType);
+    } catch {
+      value = serializeVariableValue(Object.values(variable.valuesByMode)[0]);
+    }
+    variables[variable.name] = value;
+  }
+  const styles: Record<string, any> = {};
+  for (const id of styleIds) {
+    const style = await figma.getStyleByIdAsync(id);
+    if (style) styles[style.name] = formatStyle(style);
+  }
+  const data: any = { nodeId: root.id, name: root.name, variables, styles };
+  if (visited >= MAX_DEFS_NODES) data.truncated = `scanned the first ${MAX_DEFS_NODES} nodes`;
+  return data;
+};
 
 export const handleReadRequest = async (request: any) => {
   switch (request.type) {
@@ -75,6 +168,18 @@ export const handleReadRequest = async (request: any) => {
     }
 
     case "get_metadata":
+      if (request.params && request.params.nodeId) {
+        const root = await requireNode(request.params.nodeId);
+        return {
+          type: request.type,
+          requestId: request.requestId,
+          data: {
+            xml: metadataXml(root, {
+              maxDepth: request.params.depth != null ? request.params.depth : undefined,
+            }),
+          },
+        };
+      }
       return {
         type: request.type,
         requestId: request.requestId,
@@ -149,8 +254,10 @@ export const handleReadRequest = async (request: any) => {
       };
 
       const selection = figma.currentPage.selection;
-      const contextNodes =
-        selection.length > 0
+      const focusId = request.params && request.params.nodeId;
+      const contextNodes = focusId
+        ? [await serializeWithDepth(await requireNode(focusId), 0)]
+        : selection.length > 0
           ? await Promise.all(
               selection.map((node) => serializeWithDepth(node, 0)),
             )
@@ -171,6 +278,13 @@ export const handleReadRequest = async (request: any) => {
     }
 
     case "get_variable_defs": {
+      if (request.params && request.params.nodeId) {
+        return {
+          type: request.type,
+          requestId: request.requestId,
+          data: await collectUsedDefs(await requireNode(request.params.nodeId)),
+        };
+      }
       const collections =
         await figma.variables.getLocalVariableCollectionsAsync();
       const variableData = await Promise.all(
@@ -252,8 +366,9 @@ export const handleReadRequest = async (request: any) => {
                       format: "PNG",
                       constraint: { type: "SCALE", value: scale },
                     };
-          const bytes = await node.exportAsync(settings);
+          const bytes = await exportWithTimeout(node, settings);
           const base64 = figma.base64Encode(bytes);
+          const box = node.absoluteBoundingBox || { x: node.x, y: node.y };
           return {
             nodeId: node.id,
             nodeName: node.name,
@@ -261,6 +376,8 @@ export const handleReadRequest = async (request: any) => {
             base64,
             width: node.width,
             height: node.height,
+            x: box.x,
+            y: box.y,
           };
         }),
       );

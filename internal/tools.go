@@ -16,9 +16,12 @@ import (
 )
 
 // RegisterTools registers all MCP tools on the server.
-func RegisterTools(s *server.MCPServer, node *Node) {
+func RegisterTools(s *server.MCPServer, node *Node, opts RegisterOptions) {
 	registerReadTools(s, node)
 	registerWriteTools(s, node)
+	if !opts.NoExec {
+		registerExecTools(s, node)
+	}
 }
 
 // RegisterPrompts registers MCP prompts on the server.
@@ -190,26 +193,90 @@ func saveScreenshotItem(ctx context.Context, node *Node, item saveItem, index in
 type screenshotExport struct {
 	NodeID   string  `json:"nodeId"`
 	NodeName string  `json:"nodeName"`
+	Format   string  `json:"format"`
 	Base64   string  `json:"base64"`
 	Width    float64 `json:"width"`
 	Height   float64 `json:"height"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
 }
 
-func extractScreenshotExport(data interface{}) (screenshotExport, error) {
+func extractScreenshotExports(data interface{}) ([]screenshotExport, error) {
 	b, err := json.Marshal(data)
 	if err != nil {
-		return screenshotExport{}, err
+		return nil, err
 	}
 	var wrapper struct {
 		Exports []screenshotExport `json:"exports"`
 	}
 	if err := json.Unmarshal(b, &wrapper); err != nil {
-		return screenshotExport{}, err
+		return nil, err
 	}
 	if len(wrapper.Exports) == 0 {
-		return screenshotExport{}, errors.New("no screenshot export returned by plugin")
+		return nil, errors.New("no screenshot export returned by plugin")
 	}
-	return wrapper.Exports[0], nil
+	return wrapper.Exports, nil
+}
+
+func extractScreenshotExport(data interface{}) (screenshotExport, error) {
+	exports, err := extractScreenshotExports(data)
+	if err != nil {
+		return screenshotExport{}, err
+	}
+	return exports[0], nil
+}
+
+// screenshotCaption names an export the way Figma's own tools do: "Name (WxH at x,y)".
+func screenshotCaption(e screenshotExport) string {
+	return fmt.Sprintf("%s (%.0fx%.0f at %.0f,%.0f)", e.NodeName, e.Width, e.Height, e.X, e.Y)
+}
+
+// renderScreenshots returns get_screenshot exports as MCP content: PNG/JPG as images,
+// SVG as markup, PDF as an embedded resource, each preceded by its caption.
+func renderScreenshots(resp BridgeResponse, err error) (*mcp.CallToolResult, error) {
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	if resp.Error != "" {
+		return mcp.NewToolResultError(resp.Error), nil
+	}
+	exports, err := extractScreenshotExports(resp.Data)
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	var content []mcp.Content
+	for _, e := range exports {
+		caption := fmt.Sprintf("%s — node %s, %s", screenshotCaption(e), e.NodeID, e.Format)
+		switch e.Format {
+		case "SVG":
+			svg, err := base64.StdEncoding.DecodeString(e.Base64)
+			if err != nil {
+				return mcp.NewToolResultError(fmt.Sprintf("decode SVG export: %v", err)), nil
+			}
+			content = append(content, mcp.NewTextContent(caption+"\n"+string(svg)))
+		case "PDF":
+			content = append(content, mcp.NewTextContent(caption), mcp.NewEmbeddedResource(mcp.BlobResourceContents{
+				URI:      "figma-export:///" + e.NodeID + ".pdf",
+				MIMEType: "application/pdf",
+				Blob:     e.Base64,
+			}))
+		case "JPG":
+			content = append(content, mcp.NewTextContent(caption), mcp.NewImageContent(e.Base64, "image/jpeg"))
+		default:
+			content = append(content, mcp.NewTextContent(caption), mcp.NewImageContent(e.Base64, "image/png"))
+		}
+	}
+	return &mcp.CallToolResult{Content: content}, nil
+}
+
+// withNativeParams adds the parameters Figma's own MCP tools take; they are accepted and
+// ignored, so calls written for that server work here unchanged.
+func withNativeParams(opts ...mcp.ToolOption) []mcp.ToolOption {
+	return append(opts,
+		mcp.WithString("fileKey", mcp.Description("Ignored: the file open in Figma is used")),
+		mcp.WithString("clientFrameworks", mcp.Description("Ignored")),
+		mcp.WithString("clientLanguages", mcp.Description("Ignored")),
+	)
 }
 
 func writeBase64(b64, outputPath string) (int, error) {

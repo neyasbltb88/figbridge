@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"time"
 )
 
 var leaderLogger = log.New(os.Stderr, "[leader] ", 0)
@@ -125,7 +126,8 @@ func (l *Leader) handleRPC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp, err := l.bridge.Send(r.Context(), req.Tool, req.NodeIDs, req.Params)
+	timeout := min(time.Duration(req.TimeoutMs)*time.Millisecond, MaxRequestTimeout)
+	resp, err := l.bridge.SendWithTimeout(r.Context(), req.Tool, req.NodeIDs, req.Params, timeout)
 	if err != nil {
 		leaderLogger.Printf("rpc %s bridge error: %v", req.Tool, err)
 		l.sendJSON(w, http.StatusOK, RPCResponse{Error: err.Error()})
