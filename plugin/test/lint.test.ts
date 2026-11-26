@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lint, arrangement, loosePattern, type LNode } from "../src/lint.ts";
+import { lint, arrangement, loosePattern, flattenBoxes, type LNode } from "../src/lint.ts";
 
 let n = 0;
 const L = (type: string, box: [number, number, number, number], props: Partial<LNode> = {}, children?: LNode[]): LNode => {
@@ -165,4 +165,20 @@ test("a one-line text in a rotated card is not a hand-broken paragraph", () => {
   const hero = L("FRAME", [0, 0, 1280, 800], { name: "Hero", layoutMode: "VERTICAL" }, [card, text([0, 600, 400, 20], "Title")]);
   const r = lint(L("FRAME", [0, 0, 1280, 800], { name: "Screen", layoutMode: "VERTICAL" }, [hero]), [{ id: "4:4", name: "Card", hasText: true, textProperties: 1 }]);
   assert.equal(r.counts["manual-line-breaks"], undefined);
+});
+
+test("flattenBoxes: visible nodes relative to the root, with depth", () => {
+  const root = L("FRAME", [100, 200, 400, 300], { name: "Screen" }, [
+    L("FRAME", [100, 200, 400, 60], { name: "Header" }, [text([120, 220, 80, 20], "logo")]),
+    L("FRAME", [100, 260, 400, 40], { name: "Hidden", visible: false }, [text([120, 270, 80, 20], "gone")]),
+  ]);
+  const boxes = flattenBoxes(root);
+  assert.deepEqual(
+    boxes.map((b) => [b.name, b.x, b.y, b.width, b.height, b.depth]),
+    [
+      ["Screen", 0, 0, 400, 300, 0],
+      ["Header", 0, 0, 400, 60, 1],
+      ["logo", 20, 20, 80, 20, 2],
+    ],
+  );
 });

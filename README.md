@@ -244,6 +244,17 @@ The plugin shows **Connected** once the server is running. Keep the plugin open 
 
 After pulling changes, run `npm run build` again. Figma picks up the rebuilt plugin the next time you run it.
 
+### 4. Score a screen from the command line
+
+`figma-mcp-go score` runs `score_layout` without an AI tool — for benchmarks and calibration. Figma has to be open with the plugin running; the command talks to the server already on port `1994` or becomes it.
+
+```bash
+bin/figma-mcp-go score --node 92:4788 --ref evals/layout/catalog/reference.png --out .claude/tmp/score
+bin/figma-mcp-go score --page "Catalog" --ref evals/layout/catalog/reference.png
+```
+
+`--node` is the root frame, or `--page` takes the largest top-level frame of that page other than `Components`. The report is printed as JSON; `--out` also saves `score.json` and `result.png` (the root rendered at the reference's width; a reference 2× or 3× wider than the root is a Retina picture and counts at 1×). Exit code 1 on an error, 2 on wrong flags.
+
 ---
 
 ## Available Tools
@@ -330,6 +341,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `get_screenshot` | Image export of a node (`nodeId`), several nodes or the selection, returned as images with a caption |
 | `save_screenshots` | Export images to disk (server-side, no API call) |
 | `inspect_image` | Measure a reference picture on disk: size, section bands, palette, text lines with line height; crop a part (with boxes painted over) to look at it or to import it as a photo |
+| `score_layout` | Score a built screen against its reference (a file or a node on the canvas): `total` 0–100 = structure (`lint_layout`) + similarity (sections, elements, sizes, colours, type, SSIM), and the differences to fix with the nodes they are in |
 
 ### MCP Prompts
 
