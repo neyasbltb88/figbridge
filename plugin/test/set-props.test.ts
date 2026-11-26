@@ -179,3 +179,26 @@ test("texts replace text layers by name, loading their fonts; instance TEXT prop
   assert.equal(label.characters, "new");
   assert.throws(() => applyProps(inst, { texts: { Nope: "x" } }, env), /no TEXT layer named "Nope".*Label/);
 });
+
+test("padding shorthand: one value, [vertical, horizontal], [top, right, bottom, left]", () => {
+  const { env } = makeEnv();
+  const a = sized("FRAME");
+  applyProps(a, { padding: 16 }, env);
+  assert.deepEqual([a.paddingTop, a.paddingRight, a.paddingBottom, a.paddingLeft], [16, 16, 16, 16]);
+  const b = sized("FRAME");
+  applyProps(b, { padding: [8, 24] }, env);
+  assert.deepEqual([b.paddingTop, b.paddingRight, b.paddingBottom, b.paddingLeft], [8, 24, 8, 24]);
+  const c = sized("FRAME");
+  applyProps(c, { padding: [1, 2, 3, 4] }, env);
+  assert.deepEqual([c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], [1, 2, 3, 4]);
+  assert.throws(() => applyProps(sized("FRAME"), { padding: [1, 2, 3] }, env), /padding expects/);
+});
+
+test("fillColor / strokeColor from the typed tools work in node.set too", () => {
+  const { env } = makeEnv();
+  const n = sized("FRAME");
+  applyProps(n, { fillColor: "#FF0000", strokeColor: "none" }, env);
+  assert.equal(n.fills[0].type, "SOLID");
+  assert.deepEqual(n.fills[0].color, { r: 1, g: 0, b: 0 });
+  assert.deepEqual(n.strokes, []);
+});

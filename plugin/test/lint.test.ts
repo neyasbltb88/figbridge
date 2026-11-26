@@ -119,3 +119,50 @@ test("clipped text: TRUNCATE or sticking out of a clipping frame; text inside it
   const clipped = r.findings.filter((f) => f.rule === "text-clipped").map((f) => f.nodeId);
   assert.deepEqual(clipped.sort(), [cut.id, out.id].sort());
 });
+
+test("not false positives: heading + counter, table cells, SVG icons, rotated cards over a photo", () => {
+  const titleRow = L("FRAME", [0, 0, 1000, 44], { name: "Title row", layoutMode: "HORIZONTAL", itemSpacing: 12 }, [
+    text([0, 0, 180, 44], "Наушники", { fontSize: 36, lineHeightPx: 44 }),
+    text([192, 14, 90, 18], "128 товаров", { fontSize: 15 }),
+  ]);
+  const cells = L("FRAME", [0, 60, 1000, 40], { name: "Table header", layoutMode: "HORIZONTAL" }, [
+    text([0, 70, 176, 16], "Заказ", { fontSize: 12, textAutoResize: "HEIGHT" }),
+    text([176, 70, 302, 16], "Клиент", { fontSize: 12, textAutoResize: "HEIGHT" }),
+    text([478, 70, 246, 16], "Дата", { fontSize: 12, textAutoResize: "HEIGHT" }),
+  ]);
+  const icon = L("FRAME", [0, 120, 18, 18], { name: "Icon", layoutMode: "NONE" }, [
+    L("ELLIPSE", [5, 121, 8, 8], { name: "Head" }),
+    L("VECTOR", [3, 131, 12, 6], { name: "Body" }),
+  ]);
+  const card = L("INSTANCE", [700, 200, 400, 250], { name: "Card / front", mainComponentId: "3:3", layoutPositioning: "ABSOLUTE", rotation: -12 }, [
+    text([720, 220, 100, 20], "NAME"),
+  ]);
+  const root = L("FRAME", [0, 0, 1280, 600], { name: "Screen", layoutMode: "VERTICAL" }, [titleRow, cells, icon, card]);
+  const r = lint(root, [{ id: "3:3", name: "Bank card", hasText: true, textProperties: 1 }]);
+  assert.deepEqual(rules(r), []);
+  // Still found: auto-width pieces of one line, and unrotated content floating ABSOLUTE.
+  const glued = L("FRAME", [0, 0, 300, 20], { name: "Logo", layoutMode: "HORIZONTAL" }, [
+    text([0, 0, 80, 20], "запятая", { fontStyle: "Bold" }),
+    text([80, 0, 6, 20], ",", { fontStyle: "Bold", fill: "#00b3a4" }),
+  ]);
+  const floating = text([400, 0, 100, 20], "Подпись", { layoutPositioning: "ABSOLUTE" });
+  const r2 = lint(L("FRAME", [0, 0, 1280, 100], { name: "Header", layoutMode: "HORIZONTAL" }, [glued, floating]));
+  assert.deepEqual(rules(r2), ["absolute-content", "split-line"]);
+});
+
+test("rows of instances (a card grid in two lines) are layout, not copies to componentize", () => {
+  const card = (x: number, y: number) => L("INSTANCE", [x, y, 200, 300], { name: "Card", mainComponentId: "4:4" }, [text([x, y, 100, 20], "T")]);
+  const row = (y: number) => L("FRAME", [0, y, 1000, 300], { name: "Row", layoutMode: "HORIZONTAL", itemSpacing: 24 }, [card(0, y), card(224, y), card(448, y)]);
+  const grid = L("FRAME", [0, 0, 1000, 624], { name: "Grid", layoutMode: "VERTICAL", itemSpacing: 24 }, [row(0), row(324)]);
+  const r = lint(grid, [{ id: "4:4", name: "Card", hasText: true, textProperties: 2 }]);
+  assert.equal(r.counts["repeated-not-component"], undefined);
+});
+
+test("a one-line text in a rotated card is not a hand-broken paragraph", () => {
+  // Rotated by -12°, a 20px line has a bounding box ~60px tall.
+  const name = text([0, 0, 240, 60], "NAME SURNAME", { rotation: -12 });
+  const card = L("FRAME", [0, 0, 420, 330], { name: "Card", rotation: -12, layoutPositioning: "ABSOLUTE" }, [name]);
+  const hero = L("FRAME", [0, 0, 1280, 800], { name: "Hero", layoutMode: "VERTICAL" }, [card, text([0, 600, 400, 20], "Title")]);
+  const r = lint(L("FRAME", [0, 0, 1280, 800], { name: "Screen", layoutMode: "VERTICAL" }, [hero]), [{ id: "4:4", name: "Card", hasText: true, textProperties: 1 }]);
+  assert.equal(r.counts["manual-line-breaks"], undefined);
+});

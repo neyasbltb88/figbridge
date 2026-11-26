@@ -38,7 +38,7 @@ const NODE_TYPE: Record<string, string> = {
 };
 
 const CONTAINERS = ["frame", "autoLayout", "component"];
-const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty"];
+const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty", "swapProperty"];
 const IMAGE_KEYS = ["imageData", "imageHash", "scaleMode", "filePath"];
 const SCALE_MODES = ["FILL", "FIT", "CROP", "TILE"];
 
@@ -50,6 +50,7 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
   const fills: PlanNode[] = [];
   // Instances of components defined later in the same tree resolve after the walk.
   const pendingInstances: { node: PlanNode; key: string; at: string }[] = [];
+  const instances: PlanNode[] = [];
 
   const walk = (input: TreeInput, path: string, nested: boolean, inComponent: boolean): PlanNode => {
     if (!input || typeof input !== "object" || Array.isArray(input))
@@ -122,24 +123,32 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
     let node: PlanNode;
     if (kind === "svg") node = builder.createSvg(svgSource!, props, false);
     else if (kind === "instance") {
-      if (input.componentId !== undefined) {
-        const id = String(input.componentId);
-        if (!isNodeId(id)) throw new Error(`${where}.componentId must be a node id like "12:34", got: ${id}`);
-        node = builder.createInstance(id, props);
-      } else if (typeof input.componentKey === "string") {
+      // A componentId that is not an id is taken as the key of a component in this tree.
+      const localKey =
+        typeof input.componentKey === "string" ? input.componentKey
+        : input.componentId !== undefined && !isNodeId(String(input.componentId)) ? String(input.componentId)
+        : null;
+      if (localKey !== null) {
         node = builder.createInstance("0:0", props);
-        pendingInstances.push({ node, key: input.componentKey, at: where });
+        pendingInstances.push({ node, key: localKey, at: where });
+      } else if (input.componentId !== undefined) {
+        node = builder.createInstance(String(input.componentId), props);
       } else throw new Error(`${where}: an instance needs componentId (an existing component) or componentKey (the key of a component in this tree)`);
     } else node = builder.create(kind === "image" ? "rectangle" : kind, [props]);
 
-    if (input.textProperty !== undefined || input.visibleProperty !== undefined) {
-      if (!inComponent) throw new Error(`${where}: textProperty/visibleProperty only work inside a component`);
+    if (input.textProperty !== undefined || input.visibleProperty !== undefined || input.swapProperty !== undefined) {
+      if (!inComponent) throw new Error(`${where}: textProperty/visibleProperty/swapProperty only work inside a component`);
       if (input.textProperty !== undefined) {
         if (kind !== "text") throw new Error(`${where}: textProperty goes on a text node`);
         node.textProp(String(input.textProperty));
       }
       if (input.visibleProperty !== undefined) node.booleanProp(String(input.visibleProperty));
+      if (input.swapProperty !== undefined) {
+        if (kind !== "instance") throw new Error(`${where}: swapProperty goes on an instance (e.g. the icon of a menu item)`);
+        node.instanceSwapProp(String(input.swapProperty));
+      }
     }
+    if (kind === "instance") instances.push(node);
     if (props.layoutSizingHorizontal === "FILL" || props.layoutSizingVertical === "FILL") fills.push(node);
     if (key) keys.set(key, node);
 
@@ -154,11 +163,22 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
   const root = walk(tree, "tree", opts.nested, false);
   for (const { node, key, at } of pendingInstances) {
     const comp = keys.get(key);
-    if (!comp) throw new Error(`${at}: componentKey "${key}" is not a key in this tree`);
+    if (!comp)
+      throw new Error(`${at}: "${key}" is neither a component id like "12:34" nor the key of a component in this tree`);
     if (comp.nodeType !== "COMPONENT") throw new Error(`${at}: componentKey "${key}" is a ${comp.nodeType}, not a component`);
     for (let p: PlanNode | null = node.parent; p; p = p.parent)
       if (p === comp) throw new Error(`${at}: an instance of "${key}" cannot sit inside "${key}" itself`);
     node.compRef = comp;
+  }
+  // A swap property may name a component of this tree by its key: {"props": {"Icon": "icon-cart"}}.
+  // The text stays alongside: a TEXT property whose value happens to be a key keeps it.
+  for (const node of instances) {
+    const values = node.opts.props;
+    if (!values || typeof values !== "object") continue;
+    for (const name of Object.keys(values)) {
+      const ref = typeof values[name] === "string" ? keys.get(values[name]) : undefined;
+      if (ref && ref.nodeType === "COMPONENT") values[name] = { _type: "componentRef", plan: ref, text: values[name] };
+    }
   }
   return { root, keys, fonts, fills };
 };

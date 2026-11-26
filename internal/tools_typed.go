@@ -252,13 +252,13 @@ Node: {"type": ..., "key": "unique-name", ...properties, "children": [...]}
 - image: filePath (PNG/JPG on disk) or imageData (base64) or imageHash, + scaleMode and size.
 - svg: svg markup or filePath (.svg) — icons and simple graphics, sized by width/height.
 - instance: componentId (an existing component) or componentKey (the key of a component in this tree); texts {"Layer name": "text"} and props {"Property": value} set its content.
-- inside a component: textProperty "Title" on a text node makes it a text property of the component, visibleProperty "Show icon" on any node a boolean property.
+- inside a component: textProperty "Title" on a text node makes it a text property of the component, visibleProperty "Show icon" on any node a boolean property, swapProperty "Icon" on an instance (the icon) a swap property — then each copy picks its icon with props {"Icon": "<icon component id or key in this tree>"}.
 
 Rules the tool follows for you: a given width/height is kept (FIXED), a missing one hugs the content (HUG); "layoutSizingHorizontal": "FILL" stretches a child across its auto-layout parent; a text with a width or FILL wraps (one node per paragraph — never one node per line); nested frames have no fill unless you give fillColor.
 
 Typical section: {"type":"autoLayout","layoutMode":"VERTICAL","width":1280,"padding":[80,120],"itemSpacing":32,"children":[{"type":"text","text":"Heading","fontSize":48,"fontStyle":"Bold","layoutSizingHorizontal":"FILL"},{"type":"autoLayout","itemSpacing":16,"layoutSizingHorizontal":"FILL","primaryAxisAlignItems":"SPACE_BETWEEN","children":[...]}]}
 
-Repeated items (list rows, cards): define one as {"type":"component","key":"item",...} with textProperty on its texts, then add {"type":"instance","componentKey":"item","props":{"Title":"..."}} for the others — or create the component first (create_component) and use create_instance with items.
+Repeated items (list rows, cards): build the component first — create_component, or a create_tree whose root is an autoLayout "Components" frame holding {"type":"component",...} nodes with textProperty on their texts — then place every copy in the layout as {"type":"instance","componentId":"…","props":{"Title":"…"}}. The layout holds only instances; the masters stay beside it.
 
 If anything fails, nothing is created: fix the tree and call again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size that came out different).`
 

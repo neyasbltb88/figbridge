@@ -37,7 +37,9 @@ in Figma, maintaining design consistency while reducing manual work.
 - Use scan_text_nodes(nodeId: "source-instance-id") to capture all text content
 
 ### 3. Apply Overrides to Targets
-- For text overrides: use set_text(nodeId: "target-text-node-id", text: "copied text")
+- Component properties first: set_instance_properties(nodeIds: [target ids], props: {...}, texts: {...}) — one call for all targets
+- Layers inside an instance have ids like "I12:34;56:78" (take them from get_design_context of the instance)
+- For other text overrides: use set_text(nodeId: "target-text-node-id", text: "copied text")
 - For fill overrides: use set_fills(nodeId: "target-node-id", color: "#hexcolor")
 - For stroke overrides: use set_strokes(nodeId: "target-node-id", color: "#hexcolor")
 - Process targets one at a time or identify patterns to apply systematically

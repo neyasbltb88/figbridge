@@ -49,7 +49,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 	})
 
 	s.AddTool(tool("import_image",
-		"Put a photo or picture into the design: into an existing node as its fill (nodeId — e.g. an image placeholder) or as a new rectangle. Give filePath to a PNG/JPG/GIF on disk — the server reads it, so the image never passes through your context; imageData (base64) only for small images you already have. Raster images are for photos only: UI (buttons, text, cards) is built from layers, icons from SVG (import_svg).",
+		"Put a photo or picture into the design: into an existing node as its fill (nodeId — e.g. an image placeholder) or as a new rectangle. Give filePath to a PNG/JPG/GIF on disk — the server reads it, so the image never passes through your context; imageData (base64) only for small images you already have. Raster images are for photos only: UI (buttons, text, cards) is built from layers, icons from SVG (import_svg). The result carries imageHash: reuse it in create_tree (image imageHash) or use_figma ({type: \"IMAGE\", imageHash}) without reading the file again.",
 		[]mcp.ToolOption{
 			mcp.WithString("filePath", mcp.Description("Path to a PNG/JPG/GIF (absolute, or relative to the server's working directory)")),
 			mcp.WithString("imageData", mcp.Description("Base64 PNG/JPG, instead of filePath")),

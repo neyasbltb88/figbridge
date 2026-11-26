@@ -1,0 +1,18 @@
+{
+  "name": "figma-mcp-go",
+  "version": "0.1.0",
+  "description": "Figma MCP server (no API key, no rate limits) plus skills for laying out screens from a picture: auto-layout, components and instances, use_figma, reading designs.",
+  "author": {
+    "name": "vkhanhqui"
+  },
+  "homepage": "https://github.com/vkhanhqui/figma-mcp-go#readme",
+  "repository": "https://github.com/vkhanhqui/figma-mcp-go",
+  "license": "MIT",
+  "keywords": ["figma", "mcp", "design", "layout", "skills"],
+  "mcpServers": {
+    "figma-mcp-go": {
+      "command": "npx",
+      "args": ["-y", "@vkhanhqui/figma-mcp-go@latest"]
+    }
+  }
+}

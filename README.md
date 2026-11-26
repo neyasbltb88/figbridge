@@ -103,6 +103,66 @@ opencode mcp add figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
 
 ---
 
+## Skills
+
+Skills teach the model how to use the tools well — above all, how to lay out a screen from a picture so that the result is editable: auto-layout instead of hand-set positions, one text node per paragraph, components and instances for everything that repeats.
+
+| Skill | Load it |
+|-------|---------|
+| `figma-layout` | before laying out a screen, a section or a card from a picture or a description |
+| `figma-components` | before building anything that repeats or has states |
+| `figma-plugin-api` | before the first `use_figma` call that changes the file |
+| `figma-read` | before inspecting or analysing a design |
+
+The skills live in [`skills/`](skills/). The server also serves them itself, so every client gets them:
+
+- **MCP resources** `skill://<name>/SKILL.md` and `skill://<name>/references/<file>`;
+- **MCP prompts** named after the skills;
+- the server's `instructions` (sent in `initialize`) tell the model which skill to read before which work.
+
+### Claude Code
+
+Install the plugin — the MCP server and the skills in one step (Claude Code 2.1.275 or later):
+
+```
+/plugin install figma-mcp-go --marketplace vkhanhqui/figma-mcp-go
+```
+
+Older versions: `/plugin marketplace add vkhanhqui/figma-mcp-go`, then `/plugin install figma-mcp-go@figma-mcp-go`. The plugin starts the server with `npx`; the first start downloads the package and can take longer than Claude Code's 30-second connect timeout — run `/mcp` to reconnect. If you already added the server with `claude mcp add`, remove it, or keep it and use the plugin for the skills only.
+
+### OpenCode
+
+OpenCode loads skills from `.claude/skills` of the project and of your home directory, and from the paths in its config. Point it at the skills of a checkout of this repository:
+
+**opencode.json**
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "skills": { "paths": ["/absolute/path/to/figma-mcp-go/skills"] }
+}
+```
+
+or copy the four `skills/figma-*` directories into `~/.claude/skills/`.
+
+### Other clients
+
+Clients without skill support read the `instructions` and fetch a skill as the resource `skill://figma-layout/SKILL.md` or the prompt `figma-layout`. Where a client shows neither, paste the skill into the conversation or the system prompt.
+
+### Results
+
+Three reference screens ([`evals/layout/`](evals/layout/)) laid out from a picture, scored by `lint_layout` (structure, out of 66):
+
+| Model | without skills | with skills |
+|-------|----------------|-------------|
+| Claude Sonnet 5.5 (Claude Code) | 47–51 | 64–66 |
+| DeepSeek V4.1 Flash (OpenCode) | 51–66 | 66 |
+| Kimi for Coding (OpenCode) | 51 | 66 |
+| Claude Haiku 5.5 (Claude Code subagent) | 44–51 | 62–66 |
+
+With the skills every finished run reused components and instances throughout and, but for two Haiku runs (catalog 1282 px tall instead of 1316, landing-bank 4979 instead of 4880), matched the reference's size; without them most runs built no components at all. Details, screenshots next to the references and what the runs cost: [`evals/layout/results/2026-11-25-summary.md`](evals/layout/results/2026-11-25-summary.md).
+
+---
+
 ## Running Locally (from source)
 
 Build the server and the plugin yourself instead of using the npm package and `plugin.zip`.
@@ -269,13 +329,13 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 |------|-------------|
 | `get_screenshot` | Image export of a node (`nodeId`), several nodes or the selection, returned as images with a caption |
 | `save_screenshots` | Export images to disk (server-side, no API call) |
+| `inspect_image` | Measure a reference picture on disk: size, section bands, palette, text lines with line height; crop a part (with boxes painted over) to look at it or to import it as a photo |
 
 ### MCP Prompts
 
 | Prompt | Description |
 |--------|-------------|
-| `read_design_strategy` | Best practices for reading Figma designs |
-| `design_strategy` | Best practices for creating and modifying designs |
+| `figma-layout`, `figma-components`, `figma-plugin-api`, `figma-read` | The [skills](#skills) |
 | `text_replacement_strategy` | Chunked approach for replacing text across a design |
 | `annotation_conversion_strategy` | Convert manual annotations to native Figma annotations |
 | `swap_overrides_instances` | Transfer overrides between component instances |

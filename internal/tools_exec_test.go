@@ -20,6 +20,17 @@ func texts(r *mcp.CallToolResult) []string {
 	return out
 }
 
+func TestUseFigmaDescriptionPointsAtSkillsOnlyWhenServed(t *testing.T) {
+	for _, ref := range []string{"skill://", "figma-plugin-api", "figma-layout"} {
+		if strings.Contains(useFigmaDescriptionFor(false), ref) {
+			t.Errorf("description without skills mentions %q", ref)
+		}
+		if !strings.Contains(useFigmaDescriptionFor(true), ref) {
+			t.Errorf("description with skills lacks %q", ref)
+		}
+	}
+}
+
 func images(r *mcp.CallToolResult) []mcp.ImageContent {
 	var out []mcp.ImageContent
 	for _, c := range r.Content {
@@ -115,6 +126,16 @@ func TestValidateRPCUseFigmaAndNodeIDs(t *testing.T) {
 	}
 	if got := NormalizeNodeID("34-58"); got != "34:58" {
 		t.Fatalf("NormalizeNodeID = %q", got)
+	}
+	for _, id := range []string{"I54:407;54:282", "I1:2;3:4;5:6"} {
+		if !ValidNodeID(id) {
+			t.Fatalf("instance layer id %q rejected", id)
+		}
+	}
+	for _, id := range []string{"I54:407", "54:407;54:282", "I54:407;"} {
+		if ValidNodeID(id) {
+			t.Fatalf("%q accepted", id)
+		}
 	}
 }
 

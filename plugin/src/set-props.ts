@@ -269,6 +269,16 @@ const applyOne = (node: any, key: string, value: any, env: SetEnv) => {
     return;
   }
   if (key === "props") return applyInstanceProps(node, value);
+  // CSS-like shorthand: 16, [vertical, horizontal] or [top, right, bottom, left].
+  if (key === "padding" && !isVariableHandle(value)) {
+    const v = typeof value === "number" ? [value] : value;
+    if (!Array.isArray(v) || !v.length || v.length === 3 || v.length > 4 || v.some((x: any) => typeof x !== "number"))
+      throw new Error("set(): padding expects a number, [vertical, horizontal] or [top, right, bottom, left]");
+    const [t, r = t, b = t, l = r] = v;
+    for (const [side, px] of [["paddingTop", t], ["paddingRight", r], ["paddingBottom", b], ["paddingLeft", l]] as [string, number][])
+      assign(node, side, px);
+    return;
+  }
   if (isVariableHandle(value)) {
     if (key === "cornerRadius") {
       for (const corner of CORNERS) bindVariable(node, corner, value, env);
@@ -277,6 +287,9 @@ const applyOne = (node: any, key: string, value: any, env: SetEnv) => {
     return bindVariable(node, key, value, env);
   }
   if (key === "fills" || key === "strokes") return applyPaints(node, key, value, env);
+  // The typed tools' names, often carried over into scripts: "#hex", or "none" for no paint.
+  if (key === "fillColor" || key === "strokeColor")
+    return applyPaints(node, key === "fillColor" ? "fills" : "strokes", value === "none" ? [] : value, env);
   if (key === "effects" && Array.isArray(value)) return applyBindableList(node, key, value, env, env.bindEffect);
   if (key === "layoutGrids" && Array.isArray(value)) return applyBindableList(node, key, value, env, env.bindGrid);
   assign(node, key, value);
