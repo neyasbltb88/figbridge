@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | без скиллов | **44** | absolute-content ×3, repeated-not-component ×8, split-line ×1 | 1280×1329 | 0 / 0 | Inter | 8 | 0 | 2 мин | [H1](assets/2026-11-26/H1.jpg) |
 | со скиллами | **66** | — | 1280×1282 | 8 / 24 | Arial | 23 | 1 | 3 мин | [H2](assets/2026-11-26/H2.jpg) |
+
 Скиллы, прочитанные в H2 (через Read): `figma-layout`, `figma-plugin-api`, `figma-components`, `figma-read`.
 
 ## Наблюдения

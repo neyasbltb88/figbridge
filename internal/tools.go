@@ -22,7 +22,7 @@ func RegisterTools(s *server.MCPServer, node *Node, opts RegisterOptions) {
 	registerLintTools(s, node)
 	registerImageTools(s)
 	if !opts.NoExec {
-		registerExecTools(s, node)
+		registerExecTools(s, node, opts.WithSkills)
 	}
 }
 

@@ -37,17 +37,29 @@ Extensions over the public Plugin API (as in Figma's runtime): figma.createAutoL
 
 Differences from Figma's own: only ids of nodes, styles and variables in this file — no library keys; images in the file can be imported with import_image.
 
-On error the result carries safeToRetryWithoutCanvasRead: true — nothing was changed, fix the script and run it again; false — the script may have changed the document before failing, read the canvas before retrying. Before the first call that changes the file, read the figma-plugin-api skill (resource skill://figma-plugin-api/SKILL.md): the $fig builder, ordering rules and common mistakes. For layouts, the typed tools (create_tree) come first — see the figma-layout skill.`
+On error the result carries safeToRetryWithoutCanvasRead: true — nothing was changed, fix the script and run it again; false — the script may have changed the document before failing, read the canvas before retrying.`
+
+// useFigmaSkillsHint ends the use_figma description only when the server serves the skills.
+const useFigmaSkillsHint = ` Before the first call that changes the file, read the figma-plugin-api skill (resource skill://figma-plugin-api/SKILL.md): the $fig builder, ordering rules and common mistakes. For layouts, the typed tools (create_tree) come first — see the figma-layout skill.`
 
 // RegisterOptions tunes which tools RegisterTools exposes.
 type RegisterOptions struct {
 	// NoExec leaves use_figma out (the --no-exec flag / FIGMA_MCP_NO_EXEC=1).
 	NoExec bool
+	// WithSkills means the skills are served; tool descriptions may then point at them.
+	WithSkills bool
 }
 
-func registerExecTools(s *server.MCPServer, node *Node) {
+func useFigmaDescriptionFor(withSkills bool) string {
+	if withSkills {
+		return useFigmaDescription + useFigmaSkillsHint
+	}
+	return useFigmaDescription
+}
+
+func registerExecTools(s *server.MCPServer, node *Node, withSkills bool) {
 	s.AddTool(mcp.NewTool("use_figma",
-		mcp.WithDescription(useFigmaDescription),
+		mcp.WithDescription(useFigmaDescriptionFor(withSkills)),
 		mcp.WithString("code",
 			mcp.Required(),
 			mcp.Description("JavaScript to run: top-level await and return allowed"),

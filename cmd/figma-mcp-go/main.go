@@ -33,7 +33,7 @@ func envFlag(name string) bool {
 
 func main() {
 	noExec := flag.Bool("no-exec", false, "do not expose use_figma (running JavaScript in the Figma plugin); also FIGMA_MCP_NO_EXEC=1")
-	noSkills := flag.Bool("no-skills", false, "do not serve the skills (resources, prompts, instructions) — for runs without them; also FIGMA_MCP_NO_SKILLS=1")
+	noSkills := flag.Bool("no-skills", false, "do not serve the skills (resources, prompts, instructions, pointers to them in tool descriptions) — for eval runs without them; also FIGMA_MCP_NO_SKILLS=1")
 	flag.Parse()
 	withSkills := !*noSkills && !envFlag("FIGMA_MCP_NO_SKILLS")
 
@@ -56,7 +56,7 @@ func main() {
 		logger.Printf("skills not served (--no-skills / FIGMA_MCP_NO_SKILLS)")
 	}
 	s := server.NewMCPServer("figma-mcp-go", version, serverOpts...)
-	opts := internal.RegisterOptions{NoExec: *noExec || envFlag("FIGMA_MCP_NO_EXEC")}
+	opts := internal.RegisterOptions{NoExec: *noExec || envFlag("FIGMA_MCP_NO_EXEC"), WithSkills: withSkills}
 	if opts.NoExec {
 		logger.Printf("use_figma disabled (--no-exec / FIGMA_MCP_NO_EXEC)")
 	}

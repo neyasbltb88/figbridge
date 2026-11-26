@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | без скиллов | **51** | image-placeholder ×2, repeated-not-component ×2 | 1280×4880 | 0 / 0 | Inter | 21 | 1 | 9 мин | [H5](assets/2026-11-26/H5.jpg) |
 | со скиллами | **62** | absolute-content ×2 | 1280×4979 | 2 / 6 | IBM Plex Sans | 30 | 1 | 11 мин | [H6](assets/2026-11-26/H6.jpg) |
+
 Скиллы, прочитанные в H6 (через Read): `figma-layout`, `figma-plugin-api`, `figma-components`, `figma-read`.
 
 ## Наблюдения

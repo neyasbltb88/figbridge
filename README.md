@@ -159,7 +159,7 @@ Three reference screens ([`evals/layout/`](evals/layout/)) laid out from a pictu
 | Kimi for Coding (OpenCode) | 51 | 66 |
 | Claude Haiku 5.5 (Claude Code subagent) | 44–51 | 62–66 |
 
-With the skills every finished run reused components and instances throughout and matched the reference's size; without them most runs built no components at all. Details, screenshots next to the references and what the runs cost: [`evals/layout/results/2026-11-25-summary.md`](evals/layout/results/2026-11-25-summary.md).
+With the skills every finished run reused components and instances throughout and, but for two Haiku runs (catalog 1282 px tall instead of 1316, landing-bank 4979 instead of 4880), matched the reference's size; without them most runs built no components at all. Details, screenshots next to the references and what the runs cost: [`evals/layout/results/2026-11-25-summary.md`](evals/layout/results/2026-11-25-summary.md).
 
 ---
 

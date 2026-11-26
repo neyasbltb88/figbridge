@@ -16,7 +16,7 @@ A Go MCP server (`cmd/`, `internal/`) that drives Figma through a plugin (`plugi
 - A new or changed tool parameter is validated in `internal/schema.go` and described in the tool's description; a tool whose behaviour changes is checked against the skills (`skills/`) and the tool descriptions for contradictions.
 - Editing `skills/`: follow the skills-writing rules; `name` in the frontmatter equals the directory name (`skills/skills_test.go` lists the skills).
 - A layout's structural quality is measured with `lint_layout` against `evals/layout/RUBRIC.md`; a false positive found in a run is fixed in `plugin/src/lint.ts` with a test, not worked around in a skill.
-- Temporary files go under `.claude/tmp/` in the repo, never the system Temp folder (`%TEMP%`, `/tmp`). The one exception is the model-run stand `%TEMP%/figma-runs/`: a run's working folder sits outside the repo so the model doesn't pick up this `AGENTS.md` and `.claude/`. It holds only the files it holds now — `with/`, `without/`, `run-claude.sh`, `run-opencode.sh`, `run-kimi.sh`, `run-rest.sh`, `mcp-*.json`, `stats.cjs`, `stats-oc.cjs`, `analyze-oc.cjs`, `analysis/`, `logs/`, `eval/`, `all-results.json` — and what runs write into them; any new file, including scripts that chain or evaluate runs, goes under `.claude/tmp/`.
+- Temporary files go under `.claude/tmp/` in the repo, never the system Temp folder (`%TEMP%`, `/tmp`). The one exception is the model-run stand `%TEMP%/figma-runs/`: a run's working folder sits outside the repo so the model doesn't pick up this `AGENTS.md` and `.claude/`. Any new file, including scripts that chain or evaluate runs, goes under `.claude/tmp/`.
 
 ## Build and test
 

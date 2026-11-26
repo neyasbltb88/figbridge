@@ -20,6 +20,17 @@ func texts(r *mcp.CallToolResult) []string {
 	return out
 }
 
+func TestUseFigmaDescriptionPointsAtSkillsOnlyWhenServed(t *testing.T) {
+	for _, ref := range []string{"skill://", "figma-plugin-api", "figma-layout"} {
+		if strings.Contains(useFigmaDescriptionFor(false), ref) {
+			t.Errorf("description without skills mentions %q", ref)
+		}
+		if !strings.Contains(useFigmaDescriptionFor(true), ref) {
+			t.Errorf("description with skills lacks %q", ref)
+		}
+	}
+}
+
 func images(r *mcp.CallToolResult) []mcp.ImageContent {
 	var out []mcp.ImageContent
 	for _, c := range r.Content {

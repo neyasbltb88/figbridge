@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | без скиллов | **51** | image-placeholder ×4, repeated-not-component ×6 | 1440×1158 | 0 / 0 | Inter | 9 | 0 | 4 мин | [H3](assets/2026-11-26/H3.jpg) |
 | со скиллами | **66** | — | 1440×1158 | 9 / 30 | Inter | 18 | 0 | 5 мин | [H4](assets/2026-11-26/H4.jpg) |
+
 Скиллы, прочитанные в H4 (через Read): `figma-layout`, `figma-plugin-api`, `figma-components`, `figma-read`.
 
 ## Наблюдения
