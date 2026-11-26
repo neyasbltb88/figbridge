@@ -135,3 +135,28 @@ func (n *Node) Stop() {
 	}
 	n.role = RoleUnknown
 }
+
+// WaitReady waits until requests can reach the plugin: a follower is ready at once (its leader
+// answers), a leader once the plugin has connected to it.
+func (n *Node) WaitReady(ctx context.Context, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		n.mu.RLock()
+		role, leader := n.role, n.leader
+		n.mu.RUnlock()
+		if role == RoleFollower || (role == RoleLeader && leader != nil && leader.GetBridge().IsConnected()) {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			if role == RoleLeader {
+				return fmt.Errorf("the Figma plugin did not connect within %v: open the file and run the figma-mcp-go plugin", timeout)
+			}
+			return fmt.Errorf("no figma-mcp-go server answers on port %d", n.port)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}

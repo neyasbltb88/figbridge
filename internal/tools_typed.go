@@ -104,7 +104,7 @@ func normalizeIDs(nodeIDs []string, params map[string]interface{}) {
 	for i, id := range nodeIDs {
 		nodeIDs[i] = NormalizeNodeID(id)
 	}
-	for _, key := range []string{"nodeId", "parentId", "componentId", "pageId"} {
+	for _, key := range []string{"nodeId", "parentId", "componentId", "pageId", "referenceNodeId"} {
 		if v, ok := params[key].(string); ok {
 			params[key] = NormalizeNodeID(v)
 		}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -32,6 +33,14 @@ func envFlag(name string) bool {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "score" {
+		os.Exit(runScore(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	flag.Usage = func() {
+		out := flag.CommandLine.Output()
+		fmt.Fprintf(out, "Usage: figma-mcp-go [flags]          — the MCP server (stdio)\n       figma-mcp-go score [flags]    — score a screen against its reference (figma-mcp-go score --help)\n\nFlags:\n")
+		flag.PrintDefaults()
+	}
 	noExec := flag.Bool("no-exec", false, "do not expose use_figma (running JavaScript in the Figma plugin); also FIGMA_MCP_NO_EXEC=1")
 	noSkills := flag.Bool("no-skills", false, "do not serve the skills (resources, prompts, instructions, pointers to them in tool descriptions) — for eval runs without them; also FIGMA_MCP_NO_SKILLS=1")
 	flag.Parse()

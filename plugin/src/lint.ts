@@ -518,3 +518,18 @@ export const loosePattern = (list: LNode[], shape: "column" | "row" | null) => {
   }
   return best;
 };
+
+export type Box = { id: string; name: string; type: string; x: number; y: number; width: number; height: number; depth: number };
+
+// flattenBoxes lists the visible nodes of a snapshot with boxes relative to the root, for
+// score_layout to name the node under a difference. The snapshot already stops at instances.
+export const flattenBoxes = (root: LNode): Box[] => {
+  const out: Box[] = [];
+  const walk = (n: LNode, depth: number) => {
+    if (!n.visible) return;
+    out.push({ id: n.id, name: n.name, type: n.type, x: n.x - root.x, y: n.y - root.y, width: n.width, height: n.height, depth });
+    for (const c of n.children || []) walk(c, depth + 1);
+  };
+  walk(root, 0);
+  return out;
+};

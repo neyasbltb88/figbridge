@@ -6,6 +6,7 @@
 - [use-figma-runtime.md](use-figma-runtime.md) — что должен уметь наш `use_figma`, чтобы код по скиллам Figma выполнялся без правок (ТЗ для [2]).
 - [skills-digest.md](skills-digest.md) — 70 идей скиллов Figma своими словами, с пометкой, как применить у нас.
 - [weak-model-landing-audit.md](weak-model-landing-audit.md) — разбор вёрстки слабой модели и базовый прогон текущими инструментами.
+- [score-layout-calibration.md](score-layout-calibration.md) — калибровка `score_layout` на 27 прошлых прогонах: ручная оценка сходства против инструмента, пороги 70 / 85 / 95 (2026-11-27).
 - [`evals/layout/`](../../evals/layout/README.md) — три эталона и [рубрика](../../evals/layout/RUBRIC.md).
 
 ## Выводы

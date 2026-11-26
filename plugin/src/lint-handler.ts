@@ -1,6 +1,6 @@
 // lint_layout — snapshots a subtree into plain objects and runs the rules of lint.ts on it.
 
-import { lint, type LNode, type LComponent } from "./lint";
+import { lint, flattenBoxes, type LNode, type LComponent } from "./lint";
 import { toHex } from "./serializers";
 
 const MAX_NODES = 5000;
@@ -144,5 +144,7 @@ export const handleLintRequest = async (request: any) => {
   };
   if (result.findings.length > max) data.findingsOmitted = result.findings.length - max;
   if (truncated) data.truncated = `only the first ${MAX_NODES} nodes were checked`;
+  // score_layout: every visible node's box relative to the root, to name the node under a difference.
+  if (p.withBoxes === true) data.boxes = flattenBoxes(tree);
   return { type: request.type, requestId: request.requestId, data };
 };

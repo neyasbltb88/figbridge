@@ -9,8 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-)
 
+	"github.com/vkhanhqui/figma-mcp-go/internal/imgmeasure"
+)
 
 func measure(t *testing.T, args map[string]interface{}) map[string]interface{} {
 	t.Helper()
@@ -67,7 +68,7 @@ func TestInspectImageLandingBands(t *testing.T) {
 			stats = true
 		}
 		// The hero photo is one mixed band, not dozens of sky colours.
-		if b["background"] == mixed && b["height"].(float64) > 700 {
+		if b["background"] == imgmeasure.Mixed && b["height"].(float64) > 700 {
 			photo = true
 		}
 	}
@@ -111,7 +112,7 @@ func TestInspectImageCropAndErase(t *testing.T) {
 	out, _ := png.Decode(f)
 	f.Close()
 	// Inside the erased box the colour runs between its edges instead of staying white.
-	if c := rgbaAt(out, 10, 10); c.R == 255 || c.G != 100 {
+	if c := imgmeasure.RGBAAt(out, 10, 10); c.R == 255 || c.G != 100 {
 		t.Fatalf("erased pixel %v", c)
 	}
 	if out.Bounds().Dx() != 30 {

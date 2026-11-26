@@ -456,6 +456,33 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if m, ok := params["maxFindings"].(float64); ok && m <= 0 {
 			return "maxFindings must be a positive number"
 		}
+		if v, ok := params["withBoxes"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "withBoxes must be true or false"
+			}
+		}
+
+	case "score_layout":
+		id, _ := params["nodeId"].(string)
+		if id == "" {
+			return "nodeId is required: the root frame of the built screen"
+		}
+		if !ValidNodeID(id) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", id)
+		}
+		p, _ := params["referencePath"].(string)
+		ref, _ := params["referenceNodeId"].(string)
+		if (p == "") == (ref == "") {
+			return "pass one of referencePath (the reference picture on disk) or referenceNodeId (the reference on the canvas)"
+		}
+		if msg := optionalID(params, "referenceNodeId"); msg != "" {
+			return msg
+		}
+		if v, ok := params["maxFindings"]; ok {
+			if m, isNum := v.(float64); !isNum || m <= 0 {
+				return "maxFindings must be a positive number"
+			}
+		}
 	}
 
 	return ""
