@@ -157,6 +157,7 @@ Three reference screens ([`evals/layout/`](evals/layout/)) laid out from a pictu
 | Claude Sonnet 5.5 (Claude Code) | 47–51 | 64–66 |
 | DeepSeek V4.1 Flash (OpenCode) | 51–66 | 66 |
 | Kimi for Coding (OpenCode) | 51 | 66 |
+| Claude Haiku 5.5 (Claude Code subagent) | 44–51 | 62–66 |
 
 With the skills every finished run reused components and instances throughout and matched the reference's size; without them most runs built no components at all. Details, screenshots next to the references and what the runs cost: [`evals/layout/results/2026-11-25-summary.md`](evals/layout/results/2026-11-25-summary.md).
 

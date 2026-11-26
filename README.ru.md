@@ -158,6 +158,7 @@ OpenCode загружает скиллы из `.claude/skills` проекта и
 | Claude Sonnet 5.5 (Claude Code) | 47–51 | 64–66 |
 | DeepSeek V4.1 Flash (OpenCode) | 51–66 | 66 |
 | Kimi for Coding (OpenCode) | 51 | 66 |
+| Claude Haiku 5.5 (субагент Claude Code) | 44–51 | 62–66 |
 
 Со скиллами каждый законченный прогон собрал повторяющиеся элементы на компонентах и инстансах и попал в размер эталона. Без скиллов большинство прогонов не создали ни одного компонента. Подробности, скриншоты рядом с эталонами и цена прогонов — в [`evals/layout/results/2026-11-25-summary.md`](evals/layout/results/2026-11-25-summary.md).
 
