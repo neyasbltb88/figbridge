@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tdewolff/font"
@@ -66,16 +67,78 @@ func (a *Assets) Write(ctx context.Context, res *Result, outDir string) error {
 			res.Warnings = append(res.Warnings, Warning{Key: firstKey(img.Nodes), Message: fmt.Sprintf("image %s: %v — a gray placeholder instead", truncate(img.Src, 80), err)})
 		}
 	}
-	fetched := map[string]string{} // source URL → saved file, shared across styles
+	// Google Fonts answers slowly (about a second a request, two requests a style) and the
+	// page's font files may be on the network too: everything is fetched at once, each file once.
+	google := map[*FontUse]fetchedFile{}
+	sources := map[string]fetchedFile{} // faceKey → bytes
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 8) // at most 8 fetches at a time
+	for _, f := range res.Fonts {
+		if !f.Web {
+			continue
+		}
+		wg.Add(1)
+		go func(f *FontUse) {
+			defer wg.Done()
+			slots <- struct{}{}
+			ttf, err := a.google(ctx, f)
+			<-slots
+			mu.Lock()
+			google[f] = fetchedFile{ttf, err}
+			mu.Unlock()
+		}(f)
+		for _, face := range a.facesOf(f) {
+			src := pickSource(face.Src)
+			key := faceKey(face, src)
+			mu.Lock()
+			_, started := sources[key]
+			if !started {
+				sources[key] = fetchedFile{}
+			}
+			mu.Unlock()
+			if src == "" || started {
+				continue
+			}
+			wg.Add(1)
+			go func(face *FontFace, src, key string) {
+				defer wg.Done()
+				slots <- struct{}{}
+				data, _, err := a.get(ctx, face.Doc, src, face.Base)
+				<-slots
+				mu.Lock()
+				sources[key] = fetchedFile{data, err}
+				mu.Unlock()
+			}(face, src, key)
+		}
+	}
+	wg.Wait()
+	saved := map[string]string{} // faceKey → saved file, shared across styles
 	for _, f := range res.Fonts {
 		if !f.Web {
 			f.Status = "system"
 			f.Note = "an installed font: Figma has it if this computer does"
 			continue
 		}
-		a.font(ctx, res, f, outDir, fetched)
+		a.font(res, f, outDir, sources, saved, google[f])
 	}
 	return nil
+}
+
+type fetchedFile struct {
+	data []byte
+	err  error
+}
+
+// faceKey names a font file to fetch once: a network or file URL by itself (every document of a
+// board links the same ones), a blob: or data: URL with the document it lives in.
+func faceKey(face *FontFace, src string) string {
+	if b, err := url.Parse(face.Base); err == nil && !strings.HasPrefix(src, "blob:") && !strings.HasPrefix(src, "data:") {
+		if u, err := b.Parse(src); err == nil && (u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "file") {
+			return u.String()
+		}
+	}
+	return fmt.Sprintf("%d|%s|%s", face.Doc, face.Base, src)
 }
 
 func firstKey(nodes []*Node) string {
@@ -225,31 +288,43 @@ func fontBase(f *FontUse) string {
 // font writes a TTF to install for one web font style and the page's own files beside it:
 // the full font from Google Fonts when the family is there, else the page's woff/woff2 turned
 // into TTF, their unicode-range pieces merged into one font.
-func (a *Assets) font(ctx context.Context, res *Result, f *FontUse, outDir string, fetched map[string]string) {
+func (a *Assets) font(res *Result, f *FontUse, outDir string, sources map[string]fetchedFile, saved map[string]string, g fetchedFile) {
 	base := fontBase(f)
-	faces := a.facesOf(f)
 	var pieces [][]byte
 	n := 0
-	for _, face := range faces {
+	seen := map[string]bool{}
+	for _, face := range a.facesOf(f) {
 		src := pickSource(face.Src)
 		if src == "" {
 			continue
 		}
-		data, _, err := a.get(ctx, face.Doc, src, face.Base)
-		if err != nil {
-			res.Warnings = append(res.Warnings, Warning{Message: fmt.Sprintf("font %s %s: %s: %v", f.Family, f.Style, truncate(src, 60), err)})
+		key := faceKey(face, src)
+		got := sources[key]
+		if got.err != nil {
+			if _, warned := saved["err|"+key]; !warned {
+				saved["err|"+key] = ""
+				res.Warnings = append(res.Warnings, Warning{Message: fmt.Sprintf("font %s %s: %s: %v", f.Family, f.Style, truncate(src, 60), got.err)})
+			}
 			continue
 		}
-		pieces = append(pieces, data)
-		key := face.Base + "|" + src
-		if name, ok := fetched[key]; ok {
+		if got.data == nil {
+			continue
+		}
+		// Every document of a board brings the same files under its own blob:/data: URLs.
+		key = "sha1|" + shortHash(string(got.data)) + fmt.Sprint(len(got.data))
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		pieces = append(pieces, got.data)
+		if name, ok := saved[key]; ok {
 			f.Files = appendUnique(f.Files, name)
 			continue
 		}
 		n++
-		name := fmt.Sprintf("fonts/%s.%d%s", base, n, sourceExt(data))
-		if err := os.WriteFile(filepath.Join(outDir, filepath.FromSlash(name)), data, 0644); err == nil {
-			fetched[key] = name
+		name := fmt.Sprintf("fonts/%s.%d%s", base, n, sourceExt(got.data))
+		if err := os.WriteFile(filepath.Join(outDir, filepath.FromSlash(name)), got.data, 0644); err == nil {
+			saved[key] = name
 			f.Files = append(f.Files, name)
 		}
 	}
@@ -258,7 +333,7 @@ func (a *Assets) font(ctx context.Context, res *Result, f *FontUse, outDir strin
 	// Google Fonts gives one whole static TTF per style when asked by a client that is not a
 	// browser: css2?family=Manrope:ital,wght@0,600 answers with a single
 	// src: url(…/xn7_….ttf) format('truetype') and no unicode-range slices.
-	if ttf, err := a.google(ctx, f); err == nil {
+	if ttf, err := g.data, g.err; err == nil {
 		if err := os.WriteFile(filepath.Join(outDir, filepath.FromSlash(ttfName)), ttf, 0644); err == nil {
 			f.Files = append([]string{ttfName}, f.Files...)
 			f.Status, f.Note = "install", "from Google Fonts"
@@ -272,7 +347,7 @@ func (a *Assets) font(ctx context.Context, res *Result, f *FontUse, outDir strin
 	}
 	ttf, note, err := mergePieces(pieces)
 	if err != nil {
-		f.Status, f.Note = "manual", err.Error()+" — the page's files are beside it"
+		f.Status, f.Note = "manual", err.Error()+" (Google Fonts: "+fmt.Sprint(g.err)+") — the page's files are beside it"
 		return
 	}
 	if err := os.WriteFile(filepath.Join(outDir, filepath.FromSlash(ttfName)), ttf, 0644); err != nil {
@@ -360,7 +435,25 @@ func sourceExt(b []byte) string {
 	return ".ttf"
 }
 
+// google asks Google Fonts, again after a network failure (a 4xx answer — the family is not
+// there — is final).
 func (a *Assets) google(ctx context.Context, f *FontUse) ([]byte, error) {
+	var err error
+	for attempt := 1; attempt <= 3; attempt++ {
+		var ttf []byte
+		if ttf, err = a.googleOnce(ctx, f); err == nil || strings.HasPrefix(err.Error(), "HTTP 4") {
+			return ttf, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(time.Duration(attempt) * 300 * time.Millisecond):
+		}
+	}
+	return nil, err
+}
+
+func (a *Assets) googleOnce(ctx context.Context, f *FontUse) ([]byte, error) {
 	api := a.GoogleCSS
 	if api == "" {
 		api = googleCSS

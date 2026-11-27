@@ -251,6 +251,13 @@ func (c *converter) board(name string, slides []*Box, pick []string) *Node {
 		root.Children = append(root.Children, n)
 		c.res.Frames = append(c.res.Frames, title)
 	}
+	for i, k := range root.Children {
+		root.w = math.Max(root.w, k.w)
+		root.h += k.h
+		if i > 0 {
+			root.h += 160
+		}
+	}
 	return root
 }
 

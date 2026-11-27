@@ -194,6 +194,9 @@ func (s *Summary) Text(w io.Writer) {
 				for _, t := range r.Texts {
 					paths = append(paths, t.Path)
 				}
+				if len(paths) > 6 {
+					paths = append(paths[:6], fmt.Sprintf("… (%d in all, summary.json lists them)", len(r.Texts)))
+				}
 				line += " — texts differ: " + strings.Join(paths, ", ")
 			}
 			if r.Icons {
