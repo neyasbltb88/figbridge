@@ -327,7 +327,7 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 	case "create_tree":
 		tree, ok := params["tree"].(map[string]interface{})
 		if !ok {
-			return `tree is required: one root node object like {"type": "autoLayout", "layoutMode": "VERTICAL", "children": [...]}`
+			return `tree or treePath is required: tree is one root node object like {"type": "autoLayout", "layoutMode": "VERTICAL", "children": [...]}, treePath a .json file holding one`
 		}
 		if t, _ := tree["type"].(string); t == "" {
 			return "tree.type is required (autoLayout, frame, component, text, rectangle, ellipse, image, svg or instance)"
