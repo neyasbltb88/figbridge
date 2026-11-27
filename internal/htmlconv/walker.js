@@ -198,7 +198,8 @@
     clone.setAttribute("height", r1(r.height) + "");
     if (!clone.getAttribute("xmlns")) clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     for (const a of Array.from(clone.attributes)) if (a.name === "class" || a.name === "style" || a.name.startsWith("data-")) clone.removeAttribute(a.name);
-    return new XMLSerializer().serializeToString(clone);
+    // currentColor left on the root or a group: the color the icon inherits on the page.
+    return new XMLSerializer().serializeToString(clone).replace(/currentColor/g, win.getComputedStyle(svg).color);
   };
 
   const pseudo = (el, which, win) => {
