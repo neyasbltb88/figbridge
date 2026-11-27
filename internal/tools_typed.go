@@ -3,6 +3,7 @@ package internal
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -202,9 +203,45 @@ func readAsset(path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
+// maxTreeBytes bounds a treePath file: a converted page with its texts is a few MiB.
+const maxTreeBytes = 64 * 1024 * 1024
+
+// readTreeFile reads a create_tree root node from a JSON file and returns it with the file's
+// folder, which relative filePath values inside the tree are taken from.
+func readTreeFile(path string) (map[string]interface{}, string, error) {
+	abs := path
+	if !filepath.IsAbs(abs) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return nil, "", err
+		}
+		abs = filepath.Join(wd, path)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return nil, "", fmt.Errorf("treePath: %v", err)
+	}
+	if info.IsDir() {
+		return nil, "", fmt.Errorf("treePath %s is a folder; give the tree.json inside it", path)
+	}
+	if info.Size() > maxTreeBytes {
+		return nil, "", fmt.Errorf("treePath %s is %d MiB, over the %d MiB limit", path, info.Size()/(1024*1024), maxTreeBytes/(1024*1024))
+	}
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		return nil, "", fmt.Errorf("treePath: %v", err)
+	}
+	var tree map[string]interface{}
+	if err := json.Unmarshal(data, &tree); err != nil {
+		return nil, "", fmt.Errorf("treePath %s is not a JSON node object: %v", path, err)
+	}
+	return tree, filepath.Dir(abs), nil
+}
+
 // resolveTreeFiles replaces filePath on image/svg nodes of a create_tree tree with their content
-// and fixes hyphen component ids.
-func resolveTreeFiles(n interface{}, path string) error {
+// and fixes hyphen component ids. A relative filePath is taken from baseDir when one is given
+// (the folder of a treePath file), else from the working directory.
+func resolveTreeFiles(n interface{}, path, baseDir string) error {
 	m, ok := n.(map[string]interface{})
 	if !ok {
 		return nil
@@ -213,6 +250,9 @@ func resolveTreeFiles(n interface{}, path string) error {
 		m["componentId"] = NormalizeNodeID(id)
 	}
 	if fp, ok := m["filePath"].(string); ok && fp != "" {
+		if baseDir != "" && !filepath.IsAbs(fp) {
+			fp = filepath.Join(baseDir, filepath.FromSlash(fp))
+		}
 		switch m["type"] {
 		case "image":
 			b64, err := readImageFile(fp)
@@ -233,7 +273,7 @@ func resolveTreeFiles(n interface{}, path string) error {
 	}
 	if children, ok := m["children"].([]interface{}); ok {
 		for i, c := range children {
-			if err := resolveTreeFiles(c, fmt.Sprintf("%s.children[%d]", path, i)); err != nil {
+			if err := resolveTreeFiles(c, fmt.Sprintf("%s.children[%d]", path, i), baseDir); err != nil {
 				return err
 			}
 		}
@@ -260,6 +300,8 @@ Typical section: {"type":"autoLayout","layoutMode":"VERTICAL","width":1280,"padd
 
 Repeated items (list rows, cards): build the component first — create_component, or a create_tree whose root is an autoLayout "Components" frame holding {"type":"component",...} nodes with textProperty on their texts — then place every copy in the layout as {"type":"instance","componentId":"…","props":{"Title":"…"}}. The layout holds only instances; the masters stay beside it.
 
+A tree too large to send — a whole page converted by figma-mcp-go html-to-tree — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first.
+
 If anything fails, nothing is created: fix the tree and call again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size that came out different).`
 
 // ── Registration ─────────────────────────────────────────────────────────────
@@ -267,12 +309,26 @@ If anything fails, nothing is created: fix the tree and call again. Check the re
 func registerTypedTools(s *server.MCPServer, node *Node) {
 	s.AddTool(tool("create_tree", createTreeDescription,
 		[]mcp.ToolOption{
-			mcp.WithObject("tree", mcp.Required(), mcp.Description("Root node: {\"type\": \"autoLayout\", \"key\": \"section\", ..., \"children\": [...]}")),
+			mcp.WithObject("tree", mcp.Description("Root node: {\"type\": \"autoLayout\", \"key\": \"section\", ..., \"children\": [...]}. Give tree or treePath")),
+			mcp.WithString("treePath", mcp.Description("Instead of tree: a .json file on disk holding the root node (absolute, or relative to the working directory), e.g. the tree.json that figma-mcp-go html-to-tree writes; relative filePath values inside it are taken from the file's folder")),
 		},
 		placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
-		if err := resolveTreeFiles(args["tree"], "tree"); err != nil {
+		baseDir := ""
+		if p, _ := args["treePath"].(string); p != "" {
+			if args["tree"] != nil {
+				return mcp.NewToolResultError("give tree or treePath, not both"), nil
+			}
+			tree, dir, err := readTreeFile(p)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			args = without(args, "treePath")
+			args["tree"], baseDir = tree, dir
+		}
+		delete(args, "treePath")
+		if err := resolveTreeFiles(args["tree"], "tree", baseDir); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 		return sendTyped(ctx, node, "create_tree", nil, args)
@@ -336,7 +392,7 @@ Then place copies with create_instance (items: one entry per copy, each with its
 		placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
-		if err := resolveTreeFiles(args["tree"], "tree"); err != nil {
+		if err := resolveTreeFiles(args["tree"], "tree", ""); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 		return sendTyped(ctx, node, "create_component", nil, args)
