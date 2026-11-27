@@ -183,6 +183,7 @@ func Convert(doc *Doc, opts Options) *Result {
 	}
 	if len(slides) > 0 && onlyFrames(doc.Root) {
 		c.res.Root = c.board(name, slides, opts.Frames)
+		c.warn(c.res.Root, fmt.Sprintf("a board: only the %d iframes are built, one frame each; the page around them (titles, captions) is left out", len(slides)))
 	} else {
 		c.res.Root = c.page(doc, name)
 	}
@@ -198,10 +199,13 @@ func Convert(doc *Doc, opts Options) *Result {
 // and wrappers (no images, icons or long texts of its own).
 func onlyFrames(root *Box) bool {
 	ok := true
+	frames, area := 0, 0.0
 	var visit func(b *Box)
 	visit = func(b *Box) {
 		switch b.T {
 		case "iframe":
+			frames++
+			area += b.W * b.H
 			return
 		case "img", "svg":
 			ok = false
@@ -215,7 +219,18 @@ func onlyFrames(root *Box) bool {
 		}
 	}
 	visit(root)
-	return ok
+	// One iframe makes a board only when it is most of the page (a slide in a viewer), not an
+	// embed in an ordinary page.
+	return ok && (frames >= 2 || root.W*root.H > 0 && area >= 0.7*root.W*root.H)
+}
+
+func hasWarning(n *Node, msg string) bool {
+	for _, w := range n.warns {
+		if w == msg {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *converter) page(doc *Doc, name string) *Node {
@@ -489,6 +504,11 @@ func (c *converter) applyItem(n *Node, s map[string]string) {
 	}
 	if deg, other := rotationOf(s["transform"]); deg != 0 || other {
 		n.abs = true
+		// Icons and images turn (rotate); a frame stays upright at its on-screen bounds.
+		msg := fmt.Sprintf("rotated %g° on the page — built upright at its on-screen bounds", round2(deg))
+		if deg != 0 && n.Type != "svg" && n.Type != "image" && !hasWarning(n, msg) {
+			c.warn(n, msg)
+		}
 	}
 	if z := s["zIndex"]; z != "" && strings.HasPrefix(z, "-") {
 		n.z = -1

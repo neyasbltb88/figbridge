@@ -3,6 +3,7 @@ package htmlconv
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -127,6 +128,35 @@ func TestUnequalGrowKeepsWidths(t *testing.T) {
 		if k.Props["layoutSizingHorizontal"] != "FILL" {
 			t.Errorf("%s: %v, want FILL", k.Key, k.Props)
 		}
+	}
+}
+
+func TestRotatedFrameWarns(t *testing.T) {
+	tilted := el("tag", 20, 20, 60, 30, map[string]string{"backgroundColor": "rgb(255, 0, 0)", "position": "absolute",
+		"transform": "matrix(0.866025, 0.5, -0.5, 0.866025, 0, 0)"})
+	res := Convert(page(el("", 0, 0, 200, 100, map[string]string{"backgroundColor": "rgb(0, 0, 0)"}, tilted)), Options{})
+	found := 0
+	for _, w := range res.Warnings {
+		if strings.Contains(w.Message, "rotated 30°") {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Errorf("want one rotation warning, got %v", res.Warnings)
+	}
+}
+
+func TestOneSmallIframeIsPartOfThePage(t *testing.T) {
+	inner := &Doc{Index: 1, Root: &Box{T: "el", Tag: "body", W: 300, H: 150, PageBg: "rgb(250, 250, 250)", S: map[string]string{},
+		Kids: []*Box{txt("Map", 10, 10, 40, 20, 1)}}}
+	embed := &Box{T: "iframe", Tag: "iframe", Title: "Map", X: 0, Y: 40, W: 300, H: 150, S: map[string]string{}, Inner: inner}
+	heading := &Box{T: "el", Tag: "h1", X: 0, Y: 0, W: 800, H: 30, S: map[string]string{}, Kids: []*Box{txt("Contacts", 0, 0, 90, 30, 1)}}
+	res := Convert(page(el("", 0, 0, 800, 600, nil, heading, embed)), Options{})
+	if len(res.Frames) != 0 {
+		t.Fatalf("a page with one small iframe became a board: %v", res.Frames)
+	}
+	if find(res.Root, "h1") == nil {
+		t.Errorf("the heading outside the iframe is lost")
 	}
 }
 
@@ -259,5 +289,8 @@ func TestBoardOfIframes(t *testing.T) {
 	s := res.Root.Children[0]
 	if s.Props["width"] != 800.0 || s.Props["height"] != 450.0 || s.Props["fillColor"] != "#FAFAFA" {
 		t.Errorf("slide = %v", s.Props)
+	}
+	if len(res.Warnings) == 0 || !strings.Contains(res.Warnings[0].Message, "left out") {
+		t.Errorf("a board should say the page around the iframes is left out: %v", res.Warnings)
 	}
 }

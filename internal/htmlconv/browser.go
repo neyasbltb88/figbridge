@@ -94,6 +94,8 @@ type cdpMessage struct {
 // Launch starts the browser headless with a fresh profile in profileDir (removed by Close) and
 // connects to its page.
 func Launch(ctx context.Context, exe, profileDir string) (*Browser, error) {
+	// A profile left by a killed run holds a stale DevToolsActivePort that connect would read.
+	os.RemoveAll(profileDir)
 	if err := os.MkdirAll(profileDir, 0755); err != nil {
 		return nil, err
 	}
