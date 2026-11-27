@@ -10,6 +10,9 @@ import (
 // layers inside instances, "I<instance id>;<layer id>" e.g. "I54:407;54:282".
 var nodeIDPattern = regexp.MustCompile(`^(\d+:\d+|I\d+:\d+(;\d+:\d+)+)$`)
 
+// opaqueHexPattern matches an opaque hex colour: "#rgb" or "#rrggbb", the "#" optional.
+var opaqueHexPattern = regexp.MustCompile(`^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+
 // NormalizeNodeID converts hyphen-format node IDs (LLM output artifact) to colon format.
 // "4029-12345" → "4029:12345". No-ops for already-valid or unrecognized strings.
 func NormalizeNodeID(s string) string {
@@ -423,6 +426,13 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			return "svg (markup with an <svg> element) or filePath (an .svg file) is required"
 		}
 		return placementErrors(params)
+
+	case "create_page":
+		if bg, ok := params["background"]; ok {
+			if s, _ := bg.(string); !opaqueHexPattern.MatchString(s) {
+				return "background must be an opaque hex colour like \"#1E1E1E\""
+			}
+		}
 
 	case "set_current_page":
 		pid, _ := params["pageId"].(string)

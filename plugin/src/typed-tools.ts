@@ -613,6 +613,10 @@ const cloneNode = async (p: any, nodeId: string) => {
 const createPage = async (p: any) => {
   const page = figma.createPage();
   if (p.name) page.name = p.name;
+  if (p.background) {
+    const { r, g, b } = hexToRgba(p.background);
+    page.backgrounds = [{ type: "SOLID", color: { r, g, b } }];
+  }
   if (p.switchTo !== false) await figma.setCurrentPageAsync(page);
   figma.commitUndo();
   return { id: page.id, name: page.name, current: figma.currentPage.id === page.id };

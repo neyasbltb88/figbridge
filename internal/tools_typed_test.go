@@ -33,6 +33,8 @@ func TestValidateTypedTools(t *testing.T) {
 		{"combine_as_variants", []string{"1:2", "1:3"}, map[string]interface{}{"variantNames": []interface{}{"State=A"}}, "variantNames has 1 names for 2"},
 		{"import_svg", nil, map[string]interface{}{"svg": "<path/>"}, "svg (markup"},
 		{"import_image", nil, map[string]interface{}{}, "filePath (a PNG/JPG on disk) or imageData"},
+		{"create_page", nil, map[string]interface{}{"background": "#1E1E1E80"}, "background must be an opaque hex"},
+		{"create_page", nil, map[string]interface{}{"background": "#1E1E1E"}, ""},
 		{"set_current_page", nil, map[string]interface{}{}, "pageId or name is required"},
 		{"set_effects", []string{"1:2"}, map[string]interface{}{}, "effects must be a list"},
 		{"create_style", nil, map[string]interface{}{"styleType": "GRID", "name": "x"}, "styleType must be PAINT, TEXT or EFFECT"},

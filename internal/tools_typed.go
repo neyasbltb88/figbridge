@@ -422,6 +422,7 @@ Then place copies with create_instance (items: one entry per copy, each with its
 		"Create a page (and switch to it unless switchTo is false). Use a new page for a new layout instead of putting it next to existing work.",
 		[]mcp.ToolOption{
 			mcp.WithString("name", mcp.Description("Page name")),
+			mcp.WithString("background", mcp.Description("Canvas background, an opaque hex colour like \"#1E1E1E\"; omitted → Figma's default")),
 			mcp.WithBoolean("switchTo", mcp.Description("Make it the current page (default true) — new nodes go to the current page")),
 		},
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
