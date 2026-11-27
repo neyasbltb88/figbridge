@@ -150,7 +150,7 @@ Clients without skill support read the `instructions` and fetch a skill as the r
 
 ### Results
 
-Three reference screens ([`evals/layout/`](evals/layout/)) laid out from a picture, scored by `lint_layout` (structure, out of 66):
+Three reference screens ([`benchmark/`](benchmark/)) laid out from a picture, scored by `lint_layout` (structure, out of 66):
 
 | Model | without skills | with skills |
 |-------|----------------|-------------|
@@ -159,7 +159,7 @@ Three reference screens ([`evals/layout/`](evals/layout/)) laid out from a pictu
 | Kimi for Coding (OpenCode) | 51 | 66 |
 | Claude Haiku 5.5 (Claude Code subagent) | 44–51 | 62–66 |
 
-With the skills every finished run reused components and instances throughout and, but for two Haiku runs (catalog 1282 px tall instead of 1316, landing-bank 4979 instead of 4880), matched the reference's size; without them most runs built no components at all. Details, screenshots next to the references and what the runs cost: [`evals/layout/results/2026-11-25-summary.md`](evals/layout/results/2026-11-25-summary.md).
+With the skills every finished run reused components and instances throughout and, but for two Haiku runs (catalog 1282 px tall instead of 1316, landing-bank 4979 instead of 4880), matched the reference's size; without them most runs built no components at all. Details, screenshots next to the references and what the runs cost: [`benchmark/results/legacy/2026-11-25-summary.md`](benchmark/results/legacy/2026-11-25-summary.md).
 
 ---
 
@@ -249,8 +249,8 @@ After pulling changes, run `npm run build` again. Figma picks up the rebuilt plu
 `figma-mcp-go score` runs `score_layout` without an AI tool — for benchmarks and calibration. Figma has to be open with the plugin running; the command talks to the server already on port `1994` or becomes it.
 
 ```bash
-bin/figma-mcp-go score --node 92:4788 --ref evals/layout/catalog/reference.png --out .claude/tmp/score
-bin/figma-mcp-go score --page "Catalog" --ref evals/layout/catalog/reference.png
+bin/figma-mcp-go score --node 92:4788 --ref benchmark/sources/catalog.png --out .claude/tmp/score
+bin/figma-mcp-go score --page "Catalog" --ref benchmark/sources/catalog.png
 ```
 
 `--node` is the root frame, or `--page` takes the largest top-level frame of that page other than `Components`. The report is printed as JSON; `--out` also saves `score.json` and `result.png` (the root rendered at the reference's width; a reference 2× or 3× wider than the root is a Retina picture and counts at 1×). Exit code 1 on an error, 2 on wrong flags.

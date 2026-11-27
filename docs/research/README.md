@@ -7,7 +7,7 @@
 - [skills-digest.md](skills-digest.md) — 70 идей скиллов Figma своими словами, с пометкой, как применить у нас.
 - [weak-model-landing-audit.md](weak-model-landing-audit.md) — разбор вёрстки слабой модели и базовый прогон текущими инструментами.
 - [score-layout-calibration.md](score-layout-calibration.md) — калибровка `score_layout` на 27 прошлых прогонах: ручная оценка сходства против инструмента, пороги 70 / 85 / 95 (2026-11-27).
-- [`evals/layout/`](../../evals/layout/README.md) — три эталона и [рубрика](../../evals/layout/RUBRIC.md).
+- [`benchmark/`](../../benchmark/README.md) — три эталона, бенчмарк прогонов и [рубрика](../../benchmark/RUBRIC.md).
 
 ## Выводы
 
@@ -34,4 +34,4 @@
   - `import_image` из файла;
   - импорт SVG;
   - описание `delete_nodes` про откат Ctrl+Z.
-- **[4]** без изменений по составу. Прогоны — по `evals/layout/README.md`, оценка — по рубрике.
+- **[4]** без изменений по составу. Прогоны — по `benchmark/README.md`, оценка — по рубрике.

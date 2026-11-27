@@ -40,7 +40,7 @@ Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_
 ## Check and stop
 
 1. `lint_layout` on the root; fix every finding with the tool its `fix` names — except `image-placeholder` on a photo frame you could not fill; repeat until `structuralFindings` is 0.
-2. `score_layout` on the root with `referencePath` = the reference file. `total` below the threshold → fix what its `findings` and `lintFindings` name — several nodes with one change in one `update_node` (`nodeIds`) — and score again; at most 3 scorings. Fix findings, not the number: never nudge layers to raise it, never write image comparisons of your own.
+2. `score_layout` on the root with `referencePath` = the reference file. `total` below the threshold → fix what its `findings` and `lintFindings` name — several nodes with one change in one `update_node` (`nodeIds`) — and score again; at most 3 scorings. `total` at or above the threshold → stop: go to step 3, no further `score_layout`. Fix findings, not the number: never nudge layers to raise it, never write image comparisons of your own.
 3. One `get_screenshot` of the root after the last scoring, with `scale` so its longer side is at most 1600px (0.5 for a 1280-wide screen; a page taller than 3200px — one screenshot per half), checked for what the score does not see: wrong, cut-off or overlapping text, placeholders. The font family is checked with `get_fonts`, not by eye. A layout from a description → this screenshot is the whole check: missing or extra elements, sizes and gaps; fix with `update_node` and take one more.
 4. Answer with what was built (page, root id, components), the score (`total`, the threshold, reached or not), the findings left and the font substitutions.
 

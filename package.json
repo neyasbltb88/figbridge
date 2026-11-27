@@ -6,6 +6,7 @@
     "install:plugin": "cd plugin && bun install",
     "build": "npm run build:server && npm run build:plugin",
     "build:server": "go build -o bin/ ./cmd/figma-mcp-go && node scripts/make-wrappers.cjs",
-    "build:plugin": "cd plugin && bun run build"
+    "build:plugin": "cd plugin && bun run build",
+    "bench": "node scripts/bench/run.mjs"
   }
 }
