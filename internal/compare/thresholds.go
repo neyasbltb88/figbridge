@@ -1,7 +1,7 @@
 package compare
 
 // Every threshold and weight of the comparison lives here. Pixel values are in pixels of the
-// reference at 1× (1 CSS px = 1 px, as evals/layout draws them; a Retina reference is scaled down first).
+// reference at 1× (1 CSS px = 1 px, as benchmark/sources draws them; a Retina reference is scaled down first).
 
 const (
 	// Weights of the four parts in Similarity (plan score-layout-1: 25 each before calibration).

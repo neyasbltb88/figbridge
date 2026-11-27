@@ -27,7 +27,7 @@ func measure(t *testing.T, args map[string]interface{}) map[string]interface{} {
 }
 
 func TestInspectImageOnReference(t *testing.T) {
-	ref, _ := filepath.Abs("../evals/layout/catalog/reference.png")
+	ref, _ := filepath.Abs("imgmeasure/testdata/catalog-reference.png")
 	full := measure(t, map[string]interface{}{"filePath": ref})
 	if full["width"].(float64) != 1280 || full["height"].(float64) != 1316 {
 		t.Fatalf("size %v x %v", full["width"], full["height"])
@@ -58,7 +58,7 @@ func TestInspectImageOnReference(t *testing.T) {
 }
 
 func TestInspectImageLandingBands(t *testing.T) {
-	ref, _ := filepath.Abs("../evals/layout/landing-bank/reference.png")
+	ref, _ := filepath.Abs("imgmeasure/testdata/landing-bank-reference.png")
 	full := measure(t, map[string]interface{}{"filePath": ref})
 	var stats, photo bool
 	for _, raw := range full["bands"].([]interface{}) {

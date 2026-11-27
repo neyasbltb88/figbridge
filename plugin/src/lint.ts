@@ -1,4 +1,4 @@
-// lint_layout rules — a structural audit of a subtree against evals/layout/RUBRIC.md (part A).
+// lint_layout rules — a structural audit of a subtree against benchmark/RUBRIC.md (part A).
 // Pure module: works on a plain snapshot (lint-handler.ts takes it from Figma), unit-tested
 // with hand-made trees. Boxes are absolute, so siblings compare directly.
 

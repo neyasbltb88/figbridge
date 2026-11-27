@@ -1,0 +1,7 @@
+{
+  "defaults": { "threshold": 85, "timeoutMin": 60 },
+  "runs": [
+    { "agent": "claude", "model": "sonnet", "effort": "medium", "threshold": 90, "source": ["catalog.png", "dashboard.png"] },
+    { "agent": "opencode", "model": "deepseek/deepseek-v4.1-flash", "effort": "max", "source": "landing-bank.png" }
+  ]
+}

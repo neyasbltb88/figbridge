@@ -9,7 +9,7 @@ import (
 
 const lintLayoutDescription = `Audit the structure of a frame (or the one selected node): what makes it a "picture made of layers" instead of an editable layout. Read-only. Run it after building a section and fix what it finds before moving on; run it again until structuralFindings is 0.
 
-Rules (code = evals/layout/RUBRIC.md):
+Rules (code = benchmark/RUBRIC.md):
 - no-auto-layout (A1): children lined up in a row/column by hand-set x/y → wrap_in_auto_layout;
 - divider-rectangles (A1): thin rectangles separating stacked content → stroke sides or an auto-layout stack;
 - absolute-content (A2): text/content floating ABSOLUTE inside auto-layout;

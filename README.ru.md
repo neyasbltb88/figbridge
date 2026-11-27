@@ -151,7 +151,7 @@ OpenCode загружает скиллы из `.claude/skills` проекта и
 
 ### Результаты
 
-Три эталонных экрана ([`evals/layout/`](evals/layout/)), сверстанных по картинке; оценка — `lint_layout` (структура, из 66):
+Три эталонных экрана ([`benchmark/`](benchmark/)), сверстанных по картинке; оценка — `lint_layout` (структура, из 66):
 
 | Модель | без скиллов | со скиллами |
 |--------|-------------|-------------|
@@ -160,7 +160,7 @@ OpenCode загружает скиллы из `.claude/skills` проекта и
 | Kimi for Coding (OpenCode) | 51 | 66 |
 | Claude Haiku 5.5 (субагент Claude Code) | 44–51 | 62–66 |
 
-Со скиллами каждый законченный прогон собрал повторяющиеся элементы на компонентах и инстансах и, кроме двух прогонов Haiku (catalog — 1282 px в высоту вместо 1316, landing-bank — 4979 вместо 4880), попал в размер эталона. Без скиллов большинство прогонов не создали ни одного компонента. Подробности, скриншоты рядом с эталонами и цена прогонов — в [`evals/layout/results/2026-11-25-summary.md`](evals/layout/results/2026-11-25-summary.md).
+Со скиллами каждый законченный прогон собрал повторяющиеся элементы на компонентах и инстансах и, кроме двух прогонов Haiku (catalog — 1282 px в высоту вместо 1316, landing-bank — 4979 вместо 4880), попал в размер эталона. Без скиллов большинство прогонов не создали ни одного компонента. Подробности, скриншоты рядом с эталонами и цена прогонов — в [`benchmark/results/legacy/2026-11-25-summary.md`](benchmark/results/legacy/2026-11-25-summary.md).
 
 ---
 
@@ -250,8 +250,8 @@ opencode mcp add --global figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/fig
 `figma-mcp-go score` запускает `score_layout` без AI-инструмента — для бенчмарков и калибровки. Figma должна быть открыта с запущенным плагином; команда обращается к серверу, который уже слушает порт `1994`, или сама становится им.
 
 ```bash
-bin/figma-mcp-go score --node 92:4788 --ref evals/layout/catalog/reference.png --out .claude/tmp/score
-bin/figma-mcp-go score --page "Catalog" --ref evals/layout/catalog/reference.png
+bin/figma-mcp-go score --node 92:4788 --ref benchmark/sources/catalog.png --out .claude/tmp/score
+bin/figma-mcp-go score --page "Catalog" --ref benchmark/sources/catalog.png
 ```
 
 `--node` — корневой фрейм, или `--page` — самый большой фрейм верхнего уровня этой страницы, кроме `Components`. Отчёт печатается как JSON; `--out` ещё сохраняет `score.json` и `result.png` (корень, отрисованный в ширину эталона; эталон в 2 или 3 раза шире корня считается Retina-снимком и сравнивается в 1×). Код выхода 1 при ошибке, 2 при неверных флагах.

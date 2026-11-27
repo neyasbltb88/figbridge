@@ -19,6 +19,11 @@ plugin/dist/
 # OS
 .DS_Store
 
+# Layout benchmark
+benchmark/config.json
+benchmark/sources/*
+!benchmark/sources/.gitkeep
+
 output/
 example/
 .vscode/
