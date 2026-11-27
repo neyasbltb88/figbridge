@@ -1,0 +1,58 @@
+package htmlconv
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func catalogLike() *Result {
+	row := el("list", 0, 0, 640, 50, map[string]string{"display": "flex", "columnGap": "20px"},
+		card(0, "One", "10 ₽", true), card(1, "Two", "20 ₽", false), card(2, "Three", "30 ₽", false))
+	return Convert(page(el("", 0, 0, 640, 50, nil, row)), Options{Name: "Catalog"})
+}
+
+func TestSummaryOutlineAndCounts(t *testing.T) {
+	res := catalogLike()
+	res.Fonts[0].Status, res.Fonts[0].Files = "install", []string{"fonts/Arial-400-normal.ttf"}
+	s := Summarize(res, "page.html", "page.figma/tree.json", 1)
+	if s.Root.Name != "Catalog" || s.Counts.Texts == 0 || s.Counts.AutoLayout == 0 {
+		t.Fatalf("summary = %+v", s)
+	}
+	for _, o := range s.Outline {
+		if o.Depth > 1 {
+			t.Errorf("outline goes below depth 1: %+v", o)
+		}
+	}
+	last := s.Outline[len(s.Outline)-1]
+	if last.Hidden == 0 {
+		t.Errorf("a card at the depth limit should count its children: %+v", last)
+	}
+	var out bytes.Buffer
+	s.Text(&out)
+	text := out.String()
+	for _, want := range []string{"tree: page.figma/tree.json", "outline (depth 1", "card-2 autoLayout V", `"Card" ×3, 2 variants`, "install  Arial Regular — fonts/Arial-400-normal.ttf"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("text lacks %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestSubtreeByKey(t *testing.T) {
+	res := catalogLike()
+	tree, _ := json.Marshal(res.Root)
+	sub, err := Subtree(tree, "card-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(sub, []byte("{\n  \"type\": \"autoLayout\",\n  \"key\": \"card-2\"")) {
+		t.Errorf("subtree starts with:\n%s", sub[:80])
+	}
+	if !bytes.Contains(sub, []byte(`"Two"`)) || bytes.Contains(sub, []byte(`"Three"`)) {
+		t.Errorf("subtree is not the second card:\n%s", sub)
+	}
+	if _, err := Subtree(tree, "nope"); err == nil {
+		t.Error("an unknown key should fail")
+	}
+}
