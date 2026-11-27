@@ -30,6 +30,9 @@ func TestDumpTree(t *testing.T) {
 	for _, f := range res.Fonts {
 		t.Logf("font %s %s web=%v", f.Family, f.Style, f.Web)
 	}
+	for _, r := range FindRepeats(res.Root) {
+		t.Logf("repeat %q ×%d variants=%d inside=%q texts=%d icons=%v", r.Name, len(r.Keys), r.Variants, r.Inside, len(r.Texts), r.Icons)
+	}
 }
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
