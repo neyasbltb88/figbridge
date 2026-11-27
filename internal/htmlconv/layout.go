@@ -258,6 +258,23 @@ func (c *converter) stackOf(n *Node, flow []*Node, pad [4]float64, s map[string]
 			anyGrow = true
 		}
 	}
+	// Figma's FILL shares the free space equally: growing children of different sizes (flex: 2
+	// beside flex: 1, different bases) keep their widths instead.
+	var grown []float64
+	for i := range flow {
+		if st.fillMain[i] {
+			grown = append(grown, spans[i].a1-spans[i].a0)
+		}
+	}
+	for _, g := range grown {
+		if math.Abs(g-grown[0]) > tol {
+			for i := range st.fillMain {
+				st.fillMain[i] = false
+			}
+			anyGrow = false
+			break
+		}
+	}
 
 	// Main axis.
 	justify := s["justifyContent"]

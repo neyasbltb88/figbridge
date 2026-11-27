@@ -103,6 +103,33 @@ func TestAutoMarginBecomesGrowingSpacer(t *testing.T) {
 	}
 }
 
+func TestUnequalGrowKeepsWidths(t *testing.T) {
+	grow := func(g string) map[string]string {
+		return map[string]string{"flexGrow": g, "backgroundColor": "rgb(0, 0, 0)", "paddingTop": "10px"}
+	}
+	row := el("mid", 0, 0, 500, 100, map[string]string{"display": "flex", "columnGap": "20px"},
+		el("chart", 0, 0, 310, 100, grow("1.8"), el("x", 0, 10, 310, 20, map[string]string{"backgroundColor": "rgb(1, 1, 1)"})),
+		el("top", 330, 0, 170, 100, grow("1"), el("y", 330, 10, 170, 20, map[string]string{"backgroundColor": "rgb(1, 1, 1)"})),
+	)
+	res := Convert(page(el("", 0, 0, 500, 100, nil, row)), Options{})
+	for _, k := range res.Root.Children {
+		if k.Props["layoutSizingHorizontal"] == "FILL" || k.Props["width"] == nil {
+			t.Errorf("%s: %v — FILL would make both the same width", k.Key, k.Props)
+		}
+	}
+	// Equal growing children still fill.
+	row = el("mid", 0, 0, 500, 100, map[string]string{"display": "flex", "columnGap": "20px"},
+		el("a", 0, 0, 240, 100, grow("1"), el("x", 0, 10, 240, 20, map[string]string{"backgroundColor": "rgb(1, 1, 1)"})),
+		el("b", 260, 0, 240, 100, grow("1"), el("y", 260, 10, 240, 20, map[string]string{"backgroundColor": "rgb(1, 1, 1)"})),
+	)
+	res = Convert(page(el("", 0, 0, 500, 100, nil, row)), Options{})
+	for _, k := range res.Root.Children {
+		if k.Props["layoutSizingHorizontal"] != "FILL" {
+			t.Errorf("%s: %v, want FILL", k.Key, k.Props)
+		}
+	}
+}
+
 func TestOverlapFallsBackToCoordinates(t *testing.T) {
 	box := el("stage", 0, 0, 200, 200, map[string]string{"backgroundColor": "rgb(0, 0, 0)"},
 		el("a", 10, 10, 100, 100, map[string]string{"backgroundColor": "rgb(255, 0, 0)"}),
