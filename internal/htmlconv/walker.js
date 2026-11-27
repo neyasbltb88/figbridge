@@ -217,6 +217,32 @@
     return box;
   };
 
+  // The text a form field shows — its value, the selected option or the placeholder — as a text
+  // box over the field's content area.
+  const fieldText = (el, cs, win) => {
+    const type = (el.getAttribute("type") || "text").toLowerCase();
+    if (el.tagName === "INPUT" && ["checkbox", "radio", "range", "color", "file", "hidden", "image"].indexOf(type) >= 0) return null;
+    let text = "", s = pick(cs, RUN_PROPS);
+    if (el.tagName === "SELECT") text = el.selectedOptions && el.selectedOptions[0] ? el.selectedOptions[0].text : "";
+    else if (el.value) text = type === "password" ? "•".repeat(el.value.length) : el.value;
+    else if (el.placeholder) {
+      text = el.placeholder;
+      s = pick(win.getComputedStyle(el, "::placeholder"), RUN_PROPS);
+    }
+    if (!text) return null;
+    if (!el.hasAttribute("data-h2t")) el.setAttribute("data-h2t", String(++mark));
+    const r = rectOf(el, win);
+    const px = (p) => parseFloat(cs[p]) || 0;
+    const left = px("borderLeftWidth") + px("paddingLeft"), right = px("borderRightWidth") + px("paddingRight");
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+    const y = el.tagName === "TEXTAREA" ? r.y + px("borderTopWidth") + px("paddingTop") : r.y + (r.h - lh) / 2;
+    return {
+      t: "text", x: r.x + left, y: r1(y), w: r1(r.w - left - right), h: r1(lh), lines: 1, text,
+      runs: [{ start: 0, end: text.length, n: +el.getAttribute("data-h2t"), s }],
+      s: pick(cs, ["textAlign", "lineHeight", "whiteSpace"]), field: true,
+    };
+  };
+
   const walkEl = (el, win, docIndex) => {
     const cs = win.getComputedStyle(el);
     if (cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse") return null;
@@ -230,6 +256,11 @@
     if (role) base.role = role;
     const lab = label(el);
     if (lab) base.label = lab;
+    // The untransformed size, for rotated boxes (the rectangle above is the rotated bounds).
+    if (cs.transform !== "none" && el.offsetWidth !== undefined) {
+      base.ow = el.offsetWidth;
+      base.oh = el.offsetHeight;
+    }
 
     if (el.namespaceURI === "http://www.w3.org/2000/svg") {
       if (tag !== "svg" || base.w === 0 || base.h === 0) return null;
@@ -254,6 +285,13 @@
       } catch (e) {}
       if (!inner) return null;
       return { t: "iframe", ...base, title: el.getAttribute("title") || el.contentDocument.title || "", doc: inner, s: pick(cs, PROPS) };
+    }
+
+    if (tag === "input" || tag === "textarea" || tag === "select") {
+      const box = { t: "el", ...base, s: pick(cs, PROPS) };
+      const field = fieldText(el, cs, win);
+      if (field) box.kids = [field];
+      return box;
     }
 
     const kids = [];

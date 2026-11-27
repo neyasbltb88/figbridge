@@ -25,11 +25,16 @@ type Box struct {
 	H     float64           `json:"h"`
 	S     map[string]string `json:"s,omitempty"`
 	Kids  []*Box            `json:"kids,omitempty"`
+	// The untransformed size of a box with a transform.
+	OW float64 `json:"ow,omitempty"`
+	OH float64 `json:"oh,omitempty"`
 
 	// text, pseudo with content
 	Text  string `json:"text,omitempty"`
 	Lines int    `json:"lines,omitempty"`
 	Runs  []*Run `json:"runs,omitempty"`
+	// The text of a form field (value or placeholder), laid over its content area.
+	Field bool `json:"field,omitempty"`
 	// svg
 	SVG string `json:"svg,omitempty"`
 	// img: the document it lives in (for blob: URLs), its source and natural size
@@ -105,9 +110,9 @@ func collect(ctx context.Context, b *Browser) (*Doc, error) {
 	if err := b.Call(ctx, "DOM.getDocument", map[string]interface{}{"depth": -1, "pierce": true}, &tree); err != nil {
 		return nil, err
 	}
-	marks := map[int]int{}           // data-h2t → nodeId
-	hosts := map[int]int{}           // data-h2t-p → host nodeId
-	pseudos := map[string]int{}      // "<host mark>:before" → nodeId
+	marks := map[int]int{}      // data-h2t → nodeId
+	hosts := map[int]int{}      // data-h2t-p → host nodeId
+	pseudos := map[string]int{} // "<host mark>:before" → nodeId
 	var visit func(n *domNode)
 	visit = func(n *domNode) {
 		if v, ok := n.attr("data-h2t"); ok {
