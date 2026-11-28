@@ -483,6 +483,24 @@ export const handleReadRequest = async (request: any) => {
         },
       };
 
+    case "get_available_fonts": {
+      // Every font Figma can use (installed or from the organization), optionally filtered to
+      // the given families — the html_to_tree tool checks the page's fonts against it.
+      const wanted =
+        request.params && Array.isArray(request.params.families)
+          ? request.params.families.map((f: any) => String(f).toLowerCase())
+          : null;
+      const fonts = await figma.listAvailableFontsAsync();
+      const list = fonts
+        .map((f) => ({ family: f.fontName.family, style: f.fontName.style }))
+        .filter((f) => !wanted || wanted.indexOf(f.family.toLowerCase()) >= 0);
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: { count: list.length, fonts: list },
+      };
+    }
+
     case "get_fonts": {
       const fontMap = new Map<string, any>();
       const collectFonts = (n: any) => {

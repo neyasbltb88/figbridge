@@ -107,6 +107,9 @@ type FontUse struct {
 	Files  []string `json:"files,omitempty"`
 	Status string   `json:"status,omitempty"`
 	Note   string   `json:"note,omitempty"`
+	// Figma is the check against the fonts Figma has: "yes", "no", or "" when not checked
+	// (no plugin connected).
+	Figma string `json:"figma,omitempty"`
 }
 
 // Icon is one distinct SVG; nodes refer to it by Path.
@@ -133,6 +136,13 @@ type Result struct {
 	Icons    []*Icon
 	Images   []*ImageRef
 	Frames   []string // board mode: the slides converted
+	// Screen is the key of the frame to check and screenshot (the tree root, or the layout
+	// frame when a Components frame wraps it); ComponentsKey is that frame's key.
+	Screen        string
+	ComponentsKey string
+	// Filled in by BuildComponents.
+	Components []ComponentInfo
+	Skipped    []SkippedGroup
 }
 
 // Options control a conversion.
@@ -151,6 +161,9 @@ type converter struct {
 	icons  map[string]*Icon
 	images map[string]*ImageRef
 	doc    int
+	// Icon components of the swap properties (BuildComponents), by icon file.
+	iconComps    map[string]*Node
+	iconCompList []*Node
 }
 
 const tol = 2.0
@@ -1165,15 +1178,49 @@ func firstText(n *Node) string {
 	return ""
 }
 
+// contentName names a frame that holds no text: after an only picture or icon, or "Bars" for a
+// chart column of same-width rectangles.
+func contentName(n *Node) string {
+	var flow []*Node
+	for _, k := range n.Children {
+		if !k.abs && !k.spacer {
+			flow = append(flow, k)
+		}
+	}
+	if len(flow) == 1 {
+		switch flow[0].Type {
+		case "image", "svg":
+			return flow[0].Name
+		}
+		return ""
+	}
+	if len(flow) >= 3 {
+		bars := true
+		for _, k := range flow {
+			if k.Type != "rectangle" || math.Abs(k.w-flow[0].w) > tol {
+				bars = false
+				break
+			}
+		}
+		if bars {
+			return "Bars"
+		}
+	}
+	return ""
+}
+
 // finish gives every node a key and collects the warnings of the nodes that made it into the tree.
 func (c *converter) finish(n *Node) {
 	if n.Key == "" {
 		c.applyItem(n, nil)
 	}
-	// A frame with no name of its own is named after the first text inside.
-	if (n.Name == "Frame" || n.Name == "Span") && (n.Type == "autoLayout" || n.Type == "frame") {
+	// A frame with no name of its own is named after what is inside: the first text, an only
+	// picture, a row of bars.
+	if (n.Name == "Frame" || n.Name == "Span" || n.Name == "Group") && (n.Type == "autoLayout" || n.Type == "frame") {
 		if t := firstText(n); t != "" {
 			n.Name = truncate(t, 30)
+		} else if name := contentName(n); name != "" {
+			n.Name = name
 		}
 	}
 	// Not clipping is only worth saying when something sticks out.

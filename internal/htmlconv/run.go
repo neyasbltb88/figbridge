@@ -23,7 +23,12 @@ type RunOptions struct {
 	Out string
 	// AssetsOnly stops after the resources: no tree.json.
 	AssetsOnly bool
-	Timeout    time.Duration
+	// ExcludeComponents keeps the repeat groups with these copy keys plain (no components).
+	ExcludeComponents []string
+	// AvailableFonts is the set of htmlconv.FontKey values Figma has; nil → fonts are not
+	// checked against Figma.
+	AvailableFonts map[string]bool
+	Timeout        time.Duration
 }
 
 // OutDir is the output folder for a file: <name>.figma next to it, unless given.
@@ -83,13 +88,27 @@ func ConvertFile(ctx context.Context, o RunOptions) (*Summary, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The reference picture of the conversion: score_layout and the screenshot check compare
+	// against it. A failure costs the picture, not the run.
+	reference := ""
+	if w, h := int(doc.Root.W), int(doc.Root.H+0.5); w > 0 && h > 0 {
+		if h > 16000 {
+			h = 16000 // Chrome's capture limit
+		}
+		if shot, err := b.Screenshot(ctx, w, h); err == nil {
+			if err := os.WriteFile(filepath.Join(out, "reference.png"), shot, 0644); err == nil {
+				reference = filepath.Join(out, "reference.png")
+			}
+		}
+	}
 	res := Convert(doc, Options{Frames: o.Frames})
 	if len(o.Frames) > 0 && len(res.Frames) == 0 {
 		return nil, fmt.Errorf("--frames %s matched no frame of the page", strings.Join(o.Frames, ","))
 	}
+	res.BuildComponents(o.ExcludeComponents)
 	var faces []*FontFace
 	forEachDoc(doc, func(d *Doc) { faces = append(faces, d.Fonts...) })
-	assets := &Assets{Fetch: &pageFetcher{b}, Faces: faces}
+	assets := &Assets{Fetch: &pageFetcher{b}, Faces: faces, Available: o.AvailableFonts}
 	if err := assets.Write(ctx, res, out); err != nil {
 		return nil, err
 	}
@@ -106,6 +125,7 @@ func ConvertFile(ctx context.Context, o RunOptions) (*Summary, error) {
 		}
 	}
 	s := Summarize(res, abs, treePath, o.Depth)
+	s.Reference = reference
 	data, err := json.MarshalIndent(s, "", " ")
 	if err != nil {
 		return nil, err

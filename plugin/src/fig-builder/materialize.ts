@@ -348,6 +348,8 @@ const hugUnsizedAxes = (real: any, opts: Record<string, any>) => {
 };
 
 const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boolean): Promise<any> => {
+  // An instance earlier in the tree may have built this node already (buildFromTop): reuse it.
+  if (n.materialized) return realOf(flush, n);
   const env = flushEnv(flush);
   const opts = Object.assign({}, n.opts);
   const instanceProps = opts.props;

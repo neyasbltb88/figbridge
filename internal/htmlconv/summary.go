@@ -16,14 +16,23 @@ import (
 type Summary struct {
 	Source   string        `json:"source"`
 	Tree     string        `json:"tree,omitempty"`
+	// Reference is the browser screenshot of the page (reference.png) — the picture to import
+	// as Reference and to score against.
+	Reference string        `json:"reference,omitempty"`
 	Root     OutlineNode   `json:"root"`
 	Outline  []OutlineNode `json:"outline"`
 	Depth    int           `json:"depth"`
 	Warnings []Warning     `json:"warnings,omitempty"`
 	Fonts    []*FontUse    `json:"fonts,omitempty"`
-	Repeats  []Repeat      `json:"repeats,omitempty"`
-	Frames   []string      `json:"frames,omitempty"`
-	Counts   Counts        `json:"counts"`
+	// Components built from the repeats, and the repeat groups left as plain copies.
+	Components []ComponentInfo `json:"components,omitempty"`
+	Skipped    []SkippedGroup  `json:"skipped,omitempty"`
+	// Screen is the key of the frame to check and screenshot (differs from the root key when a
+	// Components frame wraps the layout); ComponentsKey is that frame's key.
+	Screen        string `json:"screen,omitempty"`
+	ComponentsKey string `json:"componentsKey,omitempty"`
+	Frames        []string `json:"frames,omitempty"`
+	Counts        Counts   `json:"counts"`
 }
 
 // OutlineNode is one line of the outline.
@@ -58,7 +67,7 @@ type Counts struct {
 // Summarize builds the summary of a converted page, the outline down to depth.
 func Summarize(res *Result, source, treePath string, depth int) *Summary {
 	s := &Summary{Source: source, Tree: treePath, Depth: depth, Warnings: res.Warnings, Fonts: res.Fonts,
-		Repeats: FindRepeats(res.Root), Frames: res.Frames}
+		Components: res.Components, Skipped: res.Skipped, Frames: res.Frames, Screen: res.Screen, ComponentsKey: res.ComponentsKey}
 	s.Root = outlineOf(res.Root, 0)
 	var walk func(n *Node, d int)
 	walk = func(n *Node, d int) {
@@ -122,10 +131,16 @@ func (s *Summary) Text(w io.Writer) {
 	} else {
 		fmt.Fprintf(w, "tree: not written (--assets-only)\n")
 	}
+	if s.Reference != "" {
+		fmt.Fprintf(w, "reference: %s (the browser's screenshot — import it as Reference and score against it)\n", s.Reference)
+	}
 	fmt.Fprintf(w, "root: %s %q %s — %d nodes: %d auto-layout, %d frames, %d absolute, %d texts, %d icons (%d files), %d images (%d files), %d shapes, %d spacers\n",
 		s.Root.Key, s.Root.Name, size(s.Root.W, s.Root.H), c.Nodes, c.AutoLayout, c.Frames, c.Absolute, c.Texts, c.Icons, c.IconFiles, c.Images, c.ImageFiles, c.Shapes, c.Spacers)
 	if len(s.Frames) > 0 {
 		fmt.Fprintf(w, "frames (%d): %s\n", len(s.Frames), strings.Join(s.Frames, "; "))
+	}
+	if s.Screen != "" {
+		fmt.Fprintf(w, "screen: %s (lint_layout, score_layout and screenshots go to this frame, not the root)\n", s.Screen)
 	}
 
 	fmt.Fprintf(w, "\noutline (depth %d; key type layout \"name\" size):\n", s.Depth)
@@ -169,40 +184,48 @@ func (s *Summary) Text(w io.Writer) {
 			if f.Note != "" {
 				line += " — " + f.Note
 			}
+			switch f.Figma {
+			case "yes":
+				line += " — in Figma"
+			case "no":
+				if f.Status == "install" && len(f.Files) > 0 {
+					line += " — NOT in Figma: install " + f.Files[0] + " and restart Figma"
+				} else {
+					line += " — NOT in Figma"
+				}
+			default:
+				line += " — Figma not checked"
+			}
 			fmt.Fprintln(w, line)
 		}
 	}
 
-	if len(s.Repeats) > 0 {
-		fmt.Fprintf(w, "\nrepeats (component candidates):\n")
-		for _, r := range s.Repeats {
-			keys := r.Keys
+	if len(s.Components) > 0 {
+		fmt.Fprintf(w, "\ncomponents (masters in the Components frame; copies are instances):\n")
+		for _, cp := range s.Components {
+			line := fmt.Sprintf("  %q ×%d (key %s)", truncate(cp.Name, 30), cp.Copies, cp.Key)
+			if len(cp.Texts) > 0 {
+				line += " — texts: " + strings.Join(cp.Texts, ", ")
+			}
+			if len(cp.Visible) > 0 {
+				line += " — visible: " + strings.Join(cp.Visible, ", ")
+			}
+			if len(cp.Swap) > 0 {
+				line += " — swap: " + strings.Join(cp.Swap, ", ")
+			}
+			fmt.Fprintln(w, line)
+		}
+	}
+
+	if len(s.Skipped) > 0 {
+		fmt.Fprintf(w, "\nrepeats left as copies:\n")
+		for _, sk := range s.Skipped {
+			keys := sk.Keys
 			list := strings.Join(keys, ", ")
 			if len(keys) > 4 {
 				list = strings.Join(keys[:3], ", ") + ", …, " + keys[len(keys)-1]
 			}
-			line := fmt.Sprintf("  %q ×%d", truncate(r.Name, 30), len(keys))
-			if r.Variants > 1 {
-				line += fmt.Sprintf(", %d variants", r.Variants)
-			}
-			if r.Inside != "" {
-				line += fmt.Sprintf(", inside %q", truncate(r.Inside, 30))
-			}
-			line += ": " + list
-			if len(r.Texts) > 0 {
-				var paths []string
-				for _, t := range r.Texts {
-					paths = append(paths, t.Path)
-				}
-				if len(paths) > 6 {
-					paths = append(paths[:6], fmt.Sprintf("… (%d in all, summary.json lists them)", len(r.Texts)))
-				}
-				line += " — texts differ: " + strings.Join(paths, ", ")
-			}
-			if r.Icons {
-				line += " — icons differ"
-			}
-			fmt.Fprintln(w, line)
+			fmt.Fprintf(w, "  %q ×%d (%s): %s\n", truncate(sk.Name, 30), len(keys), list, sk.Reason)
 		}
 	}
 }

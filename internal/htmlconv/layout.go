@@ -96,7 +96,7 @@ func (c *converter) layout(n *Node, b *Box, pad [4]float64) {
 			continue
 		}
 		if len(st.spacers) > 0 && !t.wrap && !st.spacers[0].grow {
-			if f2, st2 := c.regroup(n, flow, pad, s, t.horizontal, flex); st2 != nil {
+			if f2, st2 := c.regroup(n, flow, pad, s, t.horizontal, flex, len(st.spacers)); st2 != nil {
 				flow, st = f2, st2
 			}
 		}
@@ -122,9 +122,10 @@ func (c *converter) layout(n *Node, b *Box, pad [4]float64) {
 	n.warns = append(n.warns, "no auto-layout ("+why+") — children placed by coordinates")
 }
 
-// regroup removes spacers when only the first or the last gap differs (a heading over a list,
-// a list over a button): the run of evenly spaced children becomes a nested stack.
-func (c *converter) regroup(n *Node, flow []*Node, pad [4]float64, s map[string]string, horizontal, flex bool) ([]*Node, *stack) {
+// regroup removes spacers by wrapping the longest run of evenly spaced children (a list between
+// a heading and a button) in a nested stack of their own, when the outer stack then needs no
+// more spacers than before.
+func (c *converter) regroup(n *Node, flow []*Node, pad [4]float64, s map[string]string, horizontal, flex bool, spacers int) ([]*Node, *stack) {
 	if len(flow) < 3 {
 		return nil, nil
 	}
@@ -141,36 +142,51 @@ func (c *converter) regroup(n *Node, flow []*Node, pad [4]float64, s map[string]
 		}
 		return false
 	}
-	try := func(head, tail []*Node, groupHead bool) ([]*Node, *stack) {
-		inner := tail
-		if groupHead {
-			inner = head
+	// Maximal runs of even gaps, longest first; a run of gaps [a, b) groups children [a, b].
+	// Runs of one gap (a pair) go last and the narrower gap first: a pair is worth grouping
+	// only when it is the tight one and the grouping really removes a spacer.
+	type run struct{ a, b int } // gap indexes [a, b): children a…b
+	var runs []run
+	for i := 0; i < len(gaps); {
+		if !even(gaps[i : i+1]) {
+			i++
+			continue
 		}
-		g := c.group(inner, horizontal, s, flex)
+		j := i + 1
+		for j < len(gaps) && even(gaps[i:j+1]) {
+			j++
+		}
+		if j < len(gaps) || i > 0 { // a run of every gap means no spacers to remove
+			runs = append(runs, run{i, j})
+		}
+		i = j
+	}
+	sort.SliceStable(runs, func(x, y int) bool {
+		lx, ly := runs[x].b-runs[x].a, runs[y].b-runs[y].a
+		if lx != ly {
+			return lx > ly
+		}
+		return gaps[runs[x].a] < gaps[runs[y].a]
+	})
+	for _, r := range runs {
+		g := c.group(flow[r.a:r.b+1], horizontal, s, flex)
 		if g == nil {
-			return nil, nil
+			continue
 		}
-		var f2 []*Node
-		if groupHead {
-			f2 = []*Node{g, tail[0]}
-		} else {
-			f2 = []*Node{head[0], g}
-		}
+		f2 := append(append([]*Node{}, flow[:r.a]...), g)
+		f2 = append(f2, flow[r.b+1:]...)
 		st, _ := c.stackOf(n, f2, pad, s, horizontal, flex)
-		if st == nil || len(st.spacers) > 0 {
-			return nil, nil
+		if st == nil {
+			continue
+		}
+		if r.b-r.a >= 2 {
+			if len(st.spacers) > spacers {
+				continue
+			}
+		} else if len(st.spacers) >= spacers {
+			continue
 		}
 		return f2, st
-	}
-	if even(gaps[1:]) {
-		if f2, st := try(flow[:1], flow[1:], false); st != nil {
-			return f2, st
-		}
-	}
-	if even(gaps[:len(gaps)-1]) {
-		if f2, st := try(flow[:len(flow)-1], flow[len(flow)-1:], true); st != nil {
-			return f2, st
-		}
 	}
 	return nil, nil
 }

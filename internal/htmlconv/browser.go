@@ -6,6 +6,7 @@ package htmlconv
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -360,6 +361,23 @@ func (b *Browser) settle(ctx context.Context) error {
 		case <-time.After(150 * time.Millisecond):
 		}
 	}
+}
+
+// Screenshot captures the document as PNG at the given size — the whole page, beyond the
+// viewport when it is taller (the reference picture of a conversion).
+func (b *Browser) Screenshot(ctx context.Context, width, height int) ([]byte, error) {
+	var res struct {
+		Data string `json:"data"`
+	}
+	err := b.Call(ctx, "Page.captureScreenshot", map[string]interface{}{
+		"format":                "png",
+		"clip":                  map[string]interface{}{"x": 0, "y": 0, "width": width, "height": height, "scale": 1},
+		"captureBeyondViewport": true,
+	}, &res)
+	if err != nil {
+		return nil, err
+	}
+	return base64.StdEncoding.DecodeString(res.Data)
 }
 
 // fileURL turns a path on disk into a file:// URL the browser opens.
