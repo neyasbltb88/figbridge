@@ -232,6 +232,122 @@ func TestAbsoluteChild(t *testing.T) {
 	}
 }
 
+func TestMiddleRunRegroups(t *testing.T) {
+	// A heading, a list of three with even gaps, a button: the uneven gaps around the list
+	// become spacers, but the list itself is one nested stack.
+	item := func(y float64, text string) *Box {
+		return el("item", 0, y, 200, 20, nil, txt(text, 0, y, 100, 20, 1))
+	}
+	col := el("col", 0, 0, 200, 200, map[string]string{"display": "flex", "flexDirection": "column"},
+		item(0, "Heading"),
+		item(28, "One"),
+		item(60, "Two"),
+		item(92, "Three"),
+		el("button", 0, 152, 200, 48, map[string]string{"backgroundColor": "rgb(0, 0, 0)", "paddingTop": "14px"},
+			txt("Buy", 80, 166, 40, 20, 1)),
+	)
+	res := Convert(page(el("", 0, 0, 200, 200, nil, col)), Options{})
+	n := find(res.Root, "col")
+	if n == nil || n.Type != "autoLayout" {
+		t.Fatalf("col = %+v", n)
+	}
+	var group *Node
+	for _, k := range n.Children {
+		if k.Name == "Group" || (k.Type == "autoLayout" && len(k.Children) == 3) {
+			group = k
+		}
+	}
+	if group == nil || len(group.Children) != 3 {
+		t.Fatalf("the even run of three items is not grouped: %v", names(n))
+	}
+	spacers := 0
+	for _, k := range n.Children {
+		if k.spacer {
+			spacers++
+		}
+	}
+	if spacers > 2 {
+		t.Errorf("spacers = %d, want at most 2: %v", spacers, names(n))
+	}
+}
+
+func TestRegroupPairsTheTightGap(t *testing.T) {
+	// Gaps 50, 10, 50: no even run. The tight pair is grouped (the outer stack then has even
+	// gaps and no spacers), not the leftmost wide one.
+	item := func(y float64, h float64, name string) *Box {
+		return el(name, 0, y, 200, h, map[string]string{"backgroundColor": "rgb(240, 240, 240)"},
+			txt(name, 0, y+2, 60, 16, 1))
+	}
+	col := el("col", 0, 0, 200, 200, map[string]string{"display": "flex", "flexDirection": "column"},
+		item(0, 20, "A"), item(70, 20, "B"), item(100, 20, "C"), item(170, 20, "D"))
+	res := Convert(page(el("", 0, 0, 200, 200, nil, col)), Options{})
+	n := find(res.Root, "col")
+	if n == nil || n.Type != "autoLayout" {
+		t.Fatalf("col = %+v", n)
+	}
+	for _, k := range n.Children {
+		if k.spacer {
+			t.Fatalf("spacer left: %v", names(n))
+		}
+	}
+	var group *Node
+	for _, k := range n.Children {
+		if k.Type == "autoLayout" && len(k.Children) == 2 {
+			group = k
+		}
+	}
+	if group == nil {
+		t.Fatalf("the tight pair is not grouped: %v", names(n))
+	}
+	got := names(group)
+	if len(got) != 2 || got[0] != "B" || got[1] != "C" {
+		t.Errorf("grouped %v, want the tight pair [B C]", got)
+	}
+}
+
+func names(n *Node) []string {
+	var out []string
+	for _, k := range n.Children {
+		out = append(out, k.Name)
+	}
+	return out
+}
+
+func TestContentNames(t *testing.T) {
+	// A frame of same-width rectangles is "Bars", a frame around one icon takes its name.
+	bars := el("", 0, 0, 120, 100, map[string]string{"display": "flex", "columnGap": "10px", "alignItems": "flex-end"},
+		el("", 0, 40, 20, 60, map[string]string{"backgroundColor": "rgb(1, 1, 1)"}),
+		el("", 30, 20, 20, 80, map[string]string{"backgroundColor": "rgb(1, 1, 1)"}),
+		el("", 60, 60, 20, 40, map[string]string{"backgroundColor": "rgb(1, 1, 1)"}),
+	)
+	icon := &Box{T: "svg", Label: "Search", X: 0, Y: 0, W: 20, H: 20, S: map[string]string{},
+		SVG: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0h20v20H0z"/></svg>`}
+	wrap := el("", 0, 0, 20, 20, map[string]string{"display": "flex", "paddingTop": "0px", "backgroundColor": "rgb(2, 2, 2)"}, icon)
+	res := Convert(page(el("", 0, 0, 400, 300, nil, bars, wrap)), Options{})
+	if b := find(res.Root, "frame"); b == nil || b.Name != "Bars" {
+		t.Errorf("bars = %+v", b)
+	}
+	var iconWrap *Node
+	forEachNode(res.Root, func(n *Node) {
+		if (n.Type == "autoLayout" || n.Type == "frame") && (n.Name == "Frame" || n.Name == "Group") {
+			t.Errorf("unnamed container left: %s %v", n.Key, n.Props)
+		}
+		if len(n.Children) == 1 && n.Children[0].Type == "svg" {
+			iconWrap = n
+		}
+	})
+	if iconWrap == nil || iconWrap.Name != "Search" {
+		t.Errorf("a frame around one icon takes its name: %+v", iconWrap)
+	}
+}
+
+func forEachNode(n *Node, fn func(*Node)) {
+	fn(n)
+	for _, k := range n.Children {
+		forEachNode(k, fn)
+	}
+}
+
 func TestTextRangesAndFonts(t *testing.T) {
 	b := txt("Hello bold world", 0, 0, 120, 16, 1)
 	run := func(start, end int, weight, ps string) *Run {

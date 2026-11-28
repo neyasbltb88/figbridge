@@ -42,6 +42,18 @@ type Assets struct {
 	HTTP      *http.Client
 	// Faces are the @font-face rules of all documents.
 	Faces []*FontFace
+	// Available is the set of FontKey(family, style) Figma has; nil → the check did not run
+	// (no plugin connected) and fonts stay "not checked".
+	Available map[string]bool
+}
+
+// FontKey names a family + style for the Figma availability check, ignoring case and spaces
+// ("Semi Bold" and "SemiBold" are one style).
+func FontKey(family, style string) string {
+	squash := func(s string) string {
+		return strings.ToLower(strings.ReplaceAll(s, " ", ""))
+	}
+	return squash(family) + "|" + squash(style)
 }
 
 const googleCSS = "https://fonts.googleapis.com/css2"
@@ -118,9 +130,16 @@ func (a *Assets) Write(ctx context.Context, res *Result, outDir string) error {
 		if !f.Web {
 			f.Status = "system"
 			f.Note = "an installed font: Figma has it if this computer does"
-			continue
+		} else {
+			a.font(res, f, outDir, sources, saved, google[f])
 		}
-		a.font(res, f, outDir, sources, saved, google[f])
+		if a.Available != nil {
+			if a.Available[FontKey(f.Family, f.Style)] {
+				f.Figma = "yes"
+			} else {
+				f.Figma = "no"
+			}
+		}
 	}
 	return nil
 }

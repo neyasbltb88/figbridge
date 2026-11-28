@@ -19,9 +19,11 @@ const htmlToTreeUsage = `Usage: figma-mcp-go html-to-tree <file.html> [flags]
 
 Renders an HTML page in the installed Chrome or Edge (headless; FIGMA_MCP_BROWSER points at
 another browser) and writes <file>.figma/ beside it: tree.json for create_tree (pass it as
-treePath), summary.json, and the resources the tree refers to — icons/, images/, fonts/ (a TTF
-per web font style to install before building, the page's woff/woff2 beside it). Prints the
-summary: the outline of the tree, warnings by key, fonts and their status, repeated blocks.
+treePath), summary.json, reference.png (the browser's screenshot — the reference picture), and
+the resources the tree refers to — icons/, images/, fonts/ (a TTF per web font style to install
+before building, the page's woff/woff2 beside it). Repeated blocks become components (masters
+in a Components frame, copies as instances). Prints the summary: the outline of the tree,
+warnings by key, fonts and their status, the components and the repeats left as copies.
 A page made of iframes (a board of slides) gives one frame per iframe.
 
 --key prints one node of the tree.json already written, without rendering again.
@@ -38,6 +40,7 @@ func runHTMLToTree(args []string, stdout, stderr io.Writer) int {
 	depth := fs.Int("depth", 3, "depth of the outline printed")
 	key := fs.String("key", "", "print the node with this key from the tree.json already written, and stop")
 	assetsOnly := fs.Bool("assets-only", false, "write the resources (fonts, icons, images) and the summary, not tree.json")
+	exclude := fs.String("exclude-components", "", "repeat groups to keep as plain copies, by copy key, comma-separated (the summary lists the groups)")
 	out := fs.String("out", "", "output folder (default: <file>.figma beside the file)")
 	timeout := fs.Duration("timeout", 2*time.Minute, "time limit for the whole run")
 	fs.Usage = func() {
@@ -80,21 +83,30 @@ func runHTMLToTree(args []string, stdout, stderr io.Writer) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	var pick []string
-	for _, f := range strings.Split(*frames, ",") {
-		if f = strings.TrimSpace(f); f != "" {
-			pick = append(pick, f)
-		}
-	}
+	pick := splitList(*frames)
 	s, err := htmlconv.ConvertFile(ctx, htmlconv.RunOptions{File: file, Width: *width, Height: *height, Frames: pick,
-		Depth: *depth, Out: *out, AssetsOnly: *assetsOnly, Timeout: *timeout})
+		Depth: *depth, Out: *out, AssetsOnly: *assetsOnly, ExcludeComponents: splitList(*exclude), Timeout: *timeout})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 	s.Text(stdout)
 	if s.Tree != "" {
-		fmt.Fprintf(stdout, "\nnext: install the fonts marked install (then restart Figma), build with create_tree {\"treePath\": %q}; one node in full: figma-mcp-go html-to-tree %q --key <key>\n", s.Tree, file)
+		keys := `"` + s.Root.Key + `"`
+		if s.Screen != "" {
+			keys = `"` + s.Screen + `", "` + s.ComponentsKey + `"`
+		}
+		fmt.Fprintf(stdout, "\nnext: install the fonts marked NOT in Figma (then restart Figma), build with create_tree {\"treePath\": %q, \"keys\": [%s]}; one node in full: figma-mcp-go html-to-tree %q --key <key>\n", s.Tree, keys, file)
 	}
 	return 0
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, f := range strings.Split(s, ",") {
+		if f = strings.TrimSpace(f); f != "" {
+			out = append(out, f)
+		}
+	}
+	return out
 }

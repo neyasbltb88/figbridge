@@ -255,6 +255,19 @@ bin/figma-mcp-go score --page "Catalog" --ref benchmark/sources/catalog.png
 
 `--node` is the root frame, or `--page` takes the largest top-level frame of that page other than `Components`. The report is printed as JSON; `--out` also saves `score.json` and `result.png` (the root rendered at the reference's width; a reference 2× or 3× wider than the root is a Retina picture and counts at 1×). Exit code 1 on an error, 2 on wrong flags.
 
+### 5. Lay out a page from HTML
+
+An HTML file becomes a Figma layout in one converter pass — the `html_to_tree` tool in the AI tool, or the same converter from the command line:
+
+```bash
+bin/figma-mcp-go html-to-tree page.html            # writes page.figma/ beside the file
+bin/figma-mcp-go html-to-tree deck.html --width 1920 --height 1080 --frames 1,2
+```
+
+The converter renders the file in the installed Chrome or Edge (headless; `FIGMA_MCP_BROWSER` points at another browser) and writes `page.figma/`: `tree.json` (built in Figma with `create_tree`'s `treePath`), `reference.png` (the browser's screenshot — the reference picture to import and to `score_layout` against), `summary.json` and the `icons/`, `images/`, `fonts/` the tree uses. The summary lists the outline of the tree with node keys, the fonts with their status in Figma (install the TTF of every face marked missing, then restart Figma), the components built from repeated blocks — masters in a `Components` frame, copies as instances with text, boolean and icon-swap properties — and the repeats left as plain copies, with the reason.
+
+Supported: auto-layout from flex/grid/flow geometry (uneven gaps become spacers or nested stacks), text with mixed styling as ranges, backgrounds, borders, shadows, corner radii, icons as SVG, pictures, a board of iframes as one frame per slide. The summary's warnings name what did not convert: rotated blocks are built upright, blend modes and SVG text on a path are dropped, geometry that does not line up falls back to coordinates. Copies that differ in more than texts, optional children and icons (a photo, a style) stay plain nodes.
+
 ---
 
 ## Available Tools
@@ -283,6 +296,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 
 | Tool | Description |
 |------|-------------|
+| `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (the HTML converter's), with a short answer and `keys` picking the ids to return; repeated items as components and instances |
 | `create_frame` | Create a frame with optional auto-layout, fill, and parent |
 | `create_rectangle` | Create a rectangle with optional fill and corner radius |
 | `create_ellipse` | Create an ellipse or circle |
@@ -341,6 +355,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `get_screenshot` | Image export of a node (`nodeId`), several nodes or the selection, returned as images with a caption |
 | `save_screenshots` | Export images to disk (server-side, no API call) |
 | `inspect_image` | Measure a reference picture on disk: size, section bands, palette, text lines with line height; crop a part (with boxes painted over) to look at it or to import it as a photo |
+| `html_to_tree` | Convert an HTML file into a create_tree tree on disk — tree.json, reference.png (the browser's screenshot), icons, images, fonts to install — and return the summary: outline with keys, fonts with their Figma status, components built from repeats |
 | `score_layout` | Score a built screen against its reference (a file or a node on the canvas): `total` 0–100 = structure (`lint_layout`) + similarity (sections, elements, sizes, colours, type, SSIM), and the differences to fix with the nodes they are in |
 
 ### MCP Prompts

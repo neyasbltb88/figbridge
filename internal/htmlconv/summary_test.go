@@ -10,7 +10,9 @@ import (
 func catalogLike() *Result {
 	row := el("list", 0, 0, 640, 50, map[string]string{"display": "flex", "columnGap": "20px"},
 		card(0, "One", "10 ₽", true), card(1, "Two", "20 ₽", false), card(2, "Three", "30 ₽", false))
-	return Convert(page(el("", 0, 0, 640, 50, nil, row)), Options{Name: "Catalog"})
+	res := Convert(page(el("", 0, 0, 640, 50, nil, row)), Options{Name: "Catalog"})
+	res.BuildComponents(nil)
+	return res
 }
 
 func TestSummaryOutlineAndCounts(t *testing.T) {
@@ -32,7 +34,7 @@ func TestSummaryOutlineAndCounts(t *testing.T) {
 	var out bytes.Buffer
 	s.Text(&out)
 	text := out.String()
-	for _, want := range []string{"tree: page.figma/tree.json", "outline (depth 1", "card-2 autoLayout V", `"Card" ×3, 2 variants`, "install  Arial Regular — fonts/Arial-400-normal.ttf"} {
+	for _, want := range []string{"tree: page.figma/tree.json", "outline (depth 1", "components autoLayout V", `"Card" ×3 (key card-master) — texts: Title, Price — visible: Badge`, "install  Arial Regular — fonts/Arial-400-normal.ttf"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("text lacks %q:\n%s", want, text)
 		}
@@ -46,7 +48,7 @@ func TestSubtreeByKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(sub, []byte("{\n  \"type\": \"autoLayout\",\n  \"key\": \"card-2\"")) {
+	if !bytes.HasPrefix(sub, []byte("{\n  \"type\": \"instance\",\n  \"key\": \"card-2\"")) {
 		t.Errorf("subtree starts with:\n%s", sub[:80])
 	}
 	if !bytes.Contains(sub, []byte(`"Two"`)) || bytes.Contains(sub, []byte(`"Three"`)) {

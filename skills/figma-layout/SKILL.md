@@ -1,9 +1,9 @@
 ---
 name: figma-layout
-description: Process for laying out a screen in Figma with figma-mcp-go from a picture, a screenshot or a description — splitting it into sections and components, measuring, building with auto-layout and instances, then checking with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
+description: Process for laying out a screen in Figma with figma-mcp-go from a picture, a screenshot, an HTML file or a description — an HTML file converts with html_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
 ---
 
-# Layout from a picture or a description
+# Layout from a picture, an HTML file or a description
 
 The result must be editable, not a picture made of layers: sections are auto-layout frames, a paragraph is one text node, everything repeated is an instance of one component, layers have meaningful names and follow reading order.
 
@@ -22,9 +22,19 @@ The result must be editable, not a picture made of layers: sections are auto-lay
 7. Name the font and check it exists: in `create_tree`/`create_text` a missing family fails with the nearest available names; in `use_figma`, filter `figma.listAvailableFontsAsync()` by a regex. A plain sans-serif you cannot name is Arial on a web page and Segoe UI in a Windows-style app — not Inter, Manrope, Golos or Roboto. Not available → the nearest one, and say so in the answer.
 8. Photos: `inspect_image` with `mode: "crop"`, the photo's `region`, `outputPath`, and `erase` boxes over everything the reference draws on top of it (text, logos, cards, badges) — those are built as layers. Import the file with `import_image` (`filePath`), or `imageHash` from its result in `create_tree`. Never use the whole reference, or a piece containing UI, as an image. A layout from a description → leave the photo frame with a neutral fill named `Photo / <what>` and list it in the answer.
 
+## From an HTML file
+
+A layout whose source is an HTML file on disk is converted, not measured: never read the HTML or the tree.json — the converter's summary carries the outline with keys, fonts, components and warnings.
+
+1. "Before the first call" as usual; the Reference import of its step 2 uses the summary's reference.png — the browser's screenshot of the page.
+2. `html_to_tree` with the file's path; a fixed-size page (a 1920×1080 deck) needs its `width`/`height`.
+3. Fonts: install every face the summary marks NOT in Figma (a TTF in fonts/ beside the tree) and restart Figma, or agree on a substitute with the user. "Figma not checked" → go on: a missing font fails `create_tree` with the nearest real names.
+4. Build with one `create_tree`: `treePath` from the summary, `keys` = the screen and Components keys it names. Repeated blocks are already components with instances — no `create_component` pass.
+5. "Check and stop" on the screen frame (its id from the `keys` answer), `score_layout` with `referencePath` = reference.png. Fix with `update_node` by id; a node's full subtree comes from `html_to_tree` with `key`. A repeat the summary left as copies stays copies.
+
 ## Path
 
-Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `inspect_image`, `import_image`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
+Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `html_to_tree`, `inspect_image`, `import_image`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
 
 ## Build
 

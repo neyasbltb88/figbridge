@@ -498,6 +498,44 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 	return ""
 }
 
+// ValidateHTMLToTree checks the arguments of the html_to_tree tool. It is a server-side tool
+// (no plugin call), so the check runs in its handler rather than in ValidateRPC.
+func ValidateHTMLToTree(params map[string]interface{}) string {
+	path, _ := params["filePath"].(string)
+	if path == "" {
+		return "filePath is required: an HTML file on disk (absolute, or relative to the working directory)"
+	}
+	if lower := strings.ToLower(path); !strings.HasSuffix(lower, ".html") && !strings.HasSuffix(lower, ".htm") {
+		return fmt.Sprintf("filePath must be an .html file, got: %s", path)
+	}
+	for _, k := range []string{"width", "height", "depth"} {
+		if v, ok := params[k]; ok {
+			if f, isNum := v.(float64); !isNum || f <= 0 {
+				return fmt.Sprintf("%s must be a positive number, got: %v", k, v)
+			}
+		}
+	}
+	for _, k := range []string{"frames", "excludeComponents"} {
+		if v, ok := params[k]; ok {
+			list, isList := v.([]interface{})
+			if !isList || len(toStringSlice(list)) != len(list) {
+				return fmt.Sprintf("%s must be a list of strings, got: %v", k, v)
+			}
+		}
+	}
+	if v, ok := params["assetsOnly"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			return "assetsOnly must be true or false"
+		}
+	}
+	if key, _ := params["key"].(string); key != "" {
+		if v, _ := params["assetsOnly"].(bool); v {
+			return "key reads the tree.json of an earlier run — drop assetsOnly"
+		}
+	}
+	return ""
+}
+
 func idsRequired(ids []string, what string) string {
 	if len(ids) == 0 {
 		return what + " is required"

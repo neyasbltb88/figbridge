@@ -150,6 +150,37 @@ test("not false positives: heading + counter, table cells, SVG icons, rotated ca
   assert.deepEqual(rules(r2), ["absolute-content", "split-line"]);
 });
 
+test("alike-looking neighbours with nothing in common are not copies; SVG illustration lines are not dividers", () => {
+  // Rating and Prices in a card: both FRAME(TEXT, TEXT) of alike size, but no shared text.
+  const row = (y: number, name: string, a: string, b: string) =>
+    L("FRAME", [0, y, 200, 24], { name, layoutMode: "HORIZONTAL", itemSpacing: 8 }, [
+      text([0, y, 90, 20], a),
+      text([100, y, 90, 20], b),
+    ]);
+  const card = L("FRAME", [0, 0, 240, 200], { name: "Card", layoutMode: "VERTICAL", itemSpacing: 12 }, [
+    row(0, "Rating", "4.8", "512 оценок"),
+    row(36, "Prices", "1 299 ₽", "1 999 ₽"),
+  ]);
+  const r = lint(card);
+  assert.equal(r.counts["repeated-not-component"], undefined);
+  // The same pair sharing a text (a static label) is still copies.
+  const copy = (y: number, v: string) =>
+    L("FRAME", [0, y, 200, 24], { name: "Line", layoutMode: "HORIZONTAL", itemSpacing: 8 }, [
+      text([0, y, 90, 20], "Итого"),
+      text([100, y, 90, 20], v),
+    ]);
+  const list = L("FRAME", [0, 0, 240, 100], { name: "Totals", layoutMode: "VERTICAL", itemSpacing: 12 }, [copy(0, "100 ₽"), copy(36, "200 ₽")]);
+  assert.equal(lint(list).counts["repeated-not-component"], 1);
+  // Thin lines inside an imported SVG illustration are its drawing, not dividers.
+  const drawing = L("FRAME", [0, 0, 200, 150], { name: "Иллюстрация", layoutMode: "NONE" }, [
+    L("VECTOR", [10, 20, 180, 1], { name: "Line 1" }),
+    L("VECTOR", [10, 60, 180, 1], { name: "Line 2" }),
+    L("VECTOR", [10, 100, 1, 40], { name: "Line 3" }),
+  ]);
+  const rr = lint(drawing);
+  assert.equal(rr.counts["divider-rectangles"], undefined);
+});
+
 test("rows of instances (a card grid in two lines) are layout, not copies to componentize", () => {
   const card = (x: number, y: number) => L("INSTANCE", [x, y, 200, 300], { name: "Card", mainComponentId: "4:4" }, [text([x, y, 100, 20], "T")]);
   const row = (y: number) => L("FRAME", [0, y, 1000, 300], { name: "Row", layoutMode: "HORIZONTAL", itemSpacing: 24 }, [card(0, y), card(224, y), card(448, y)]);

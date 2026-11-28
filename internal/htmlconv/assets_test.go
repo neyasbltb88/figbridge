@@ -167,6 +167,33 @@ func TestFontFromPageWhenNotOnGoogle(t *testing.T) {
 	}
 }
 
+func TestFontsCheckedAgainstFigma(t *testing.T) {
+	res, f := fontResult("Go", "Regular", 400)
+	system := &FontUse{Family: "Arial", Style: "Regular", Weight: 400}
+	res.Fonts = append(res.Fonts, system)
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	a := &Assets{GoogleCSS: srv.URL + "/css2", Available: map[string]bool{FontKey("arial", "Regular"): true}}
+	if err := a.Write(context.Background(), res, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if f.Figma != "no" {
+		t.Errorf("Go Regular is not in Figma: %+v", f)
+	}
+	if system.Figma != "yes" {
+		t.Errorf("Arial Regular is in Figma (space- and case-blind): %+v", system)
+	}
+	// No plugin connected: the check does not run.
+	res2, f2 := fontResult("Go", "Regular", 400)
+	a2 := &Assets{GoogleCSS: srv.URL + "/css2"}
+	if err := a2.Write(context.Background(), res2, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if f2.Figma != "" {
+		t.Errorf("not checked → no verdict: %+v", f2)
+	}
+}
+
 func TestImagesWrittenConvertedOrReplaced(t *testing.T) {
 	png := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}
 	webp := []byte("RIFF....WEBP")

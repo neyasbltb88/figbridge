@@ -386,6 +386,9 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
     }
     bySig.forEach((list, sig) => {
       if (list.length < 2) return;
+      // A pair of alike siblings with nothing in common in their texts (a rating row and a
+      // price row) is a coincidence of structure, not copies of one element.
+      if (list.length === 2 && sig.indexOf("INSTANCE:") !== 0 && !shareText(list[0], list[1])) return;
       if (sig.indexOf("INSTANCE:") === 0) groupsGood += 1;
       else {
         groupsBad += 1;
@@ -412,9 +415,10 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
       );
     }
 
-    // Thin rectangles used as dividers between stacked content.
+    // Thin rectangles used as dividers between stacked content. The thin lines of an imported
+    // SVG illustration are its drawing, not dividers.
     const thin = flow.filter(isThin);
-    if (!isAuto && thin.length >= 2)
+    if (!isAuto && thin.length >= 2 && !isGraphic(n))
       add(
         "divider-rectangles",
         "A1",
@@ -474,6 +478,22 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
 };
 
 const hasText = (n: LNode): boolean => n.type === "TEXT" || (n.children || []).some(hasText);
+
+// The trimmed texts of a subtree, for "are these two really copies" checks.
+const textsOf = (n: LNode, into: Set<string> = new Set()): Set<string> => {
+  if (n.type === "TEXT" && n.characters) {
+    const t = n.characters.trim();
+    if (t) into.add(t);
+  }
+  (n.children || []).forEach((c) => textsOf(c, into));
+  return into;
+};
+
+const shareText = (a: LNode, b: LNode): boolean => {
+  const ta = textsOf(a);
+  for (const t of textsOf(b)) if (ta.has(t)) return true;
+  return false;
+};
 
 // Structure of a subtree: types and nesting, not content. Instances by their main component.
 export const signature = (n: LNode): string => {

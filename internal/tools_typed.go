@@ -281,6 +281,59 @@ func resolveTreeFiles(n interface{}, path, baseDir string) error {
 	return nil
 }
 
+// treeKeys reads and checks the keys param of create_tree before the handler strips it from
+// the args (the ValidateRPC case never sees it).
+func treeKeys(args map[string]interface{}, short bool) ([]string, string) {
+	v, ok := args["keys"]
+	if !ok {
+		return nil, ""
+	}
+	list, isList := v.([]interface{})
+	if !isList || len(toStringSlice(list)) != len(list) {
+		return nil, "keys must be a list of tree key strings"
+	}
+	if !short {
+		return nil, "keys works with treePath only — an inline tree answers with every key's id anyway"
+	}
+	return toStringSlice(list), ""
+}
+
+// renderShortTreeAnswer trims a create_tree answer that came from a treePath file: the full
+// key→id map of a converted page is tens of KB, so only the keys the caller asked for are
+// returned, beside the root, the count and the warnings.
+func renderShortTreeAnswer(data interface{}, keys []string) (*mcp.CallToolResult, error) {
+	m, ok := data.(map[string]interface{})
+	if !ok {
+		return renderResponse(BridgeResponse{Data: data}, nil)
+	}
+	out := map[string]interface{}{}
+	for _, k := range []string{"root", "createdCount", "warnings"} {
+		if v, exists := m[k]; exists {
+			out[k] = v
+		}
+	}
+	if len(keys) > 0 {
+		for _, field := range []string{"ids", "nodes"} {
+			all, ok := m[field].(map[string]interface{})
+			if !ok {
+				continue
+			}
+			picked := map[string]interface{}{}
+			for _, k := range keys {
+				if v, exists := all[k]; exists {
+					picked[k] = v
+				}
+			}
+			out[field] = picked
+		}
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("marshal response: %v", err)), nil
+	}
+	return mcp.NewToolResultText(string(b)), nil
+}
+
 // ── Descriptions ─────────────────────────────────────────────────────────────
 
 const createTreeDescription = `Build a whole section — or a whole screen — in ONE call: a JSON tree of nodes created in the right order (fonts loaded first, auto-layout set before sizes, FILL applied after the child is inside its parent). The preferred way to lay out anything with more than one or two layers.
@@ -300,7 +353,7 @@ Typical section: {"type":"autoLayout","layoutMode":"VERTICAL","width":1280,"padd
 
 Repeated items (list rows, cards): build the component first — create_component, or a create_tree whose root is an autoLayout "Components" frame holding {"type":"component",...} nodes with textProperty on their texts — then place every copy in the layout as {"type":"instance","componentId":"…","props":{"Title":"…"}}. The layout holds only instances; the masters stay beside it.
 
-A tree too large to send — a whole page converted by figma-mcp-go html-to-tree — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first.
+A tree too large to send — a whole page converted by the html_to_tree tool (the figma-mcp-go html-to-tree command) — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first. With treePath the answer is short — root, createdCount, warnings — because the full key→id map of a converted page is tens of KB; list the keys you need the new node ids of (the screen frame, the Components frame) in keys.
 
 If anything fails, nothing is created: fix the tree and call again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size that came out different).`
 
@@ -311,11 +364,13 @@ func registerTypedTools(s *server.MCPServer, node *Node) {
 		[]mcp.ToolOption{
 			mcp.WithObject("tree", mcp.Description("Root node: {\"type\": \"autoLayout\", \"key\": \"section\", ..., \"children\": [...]}. Give tree or treePath")),
 			mcp.WithString("treePath", mcp.Description("Instead of tree: a .json file on disk holding the root node (absolute, or relative to the working directory), e.g. the tree.json that figma-mcp-go html-to-tree writes; relative filePath values inside it are taken from the file's folder")),
+			mcp.WithArray("keys", mcp.Description("With treePath: also return the new node ids of these keys of the tree (the answer is short otherwise — root, createdCount, warnings)"), mcp.WithStringItems()),
 		},
 		placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
 		baseDir := ""
+		short := false
 		if p, _ := args["treePath"].(string); p != "" {
 			if args["tree"] != nil {
 				return mcp.NewToolResultError("give tree or treePath, not both"), nil
@@ -326,12 +381,32 @@ func registerTypedTools(s *server.MCPServer, node *Node) {
 			}
 			args = without(args, "treePath")
 			args["tree"], baseDir = tree, dir
+			short = true
 		}
 		delete(args, "treePath")
 		if err := resolveTreeFiles(args["tree"], "tree", baseDir); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
-		return sendTyped(ctx, node, "create_tree", nil, args)
+		keys, msg := treeKeys(args, short)
+		if msg != "" {
+			return mcp.NewToolResultError(msg), nil
+		}
+		args = without(args, "keys")
+		if !short {
+			return sendTyped(ctx, node, "create_tree", nil, args)
+		}
+		normalizeIDs(nil, args)
+		if msg := ValidateRPC("create_tree", nil, args); msg != "" {
+			return mcp.NewToolResultError(msg), nil
+		}
+		resp, err := node.Send(ctx, "create_tree", nil, args)
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		if resp.Error != "" {
+			return mcp.NewToolResultError(resp.Error), nil
+		}
+		return renderShortTreeAnswer(resp.Data, keys)
 	})
 
 	s.AddTool(tool("update_node",
