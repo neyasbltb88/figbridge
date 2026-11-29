@@ -111,6 +111,23 @@ func TestPlatformStyle(t *testing.T) {
 	}
 }
 
+func TestStripStyleWords(t *testing.T) {
+	avail := map[string]bool{FontKey("Manrope", "Regular"): true, FontKey("Cormorant Garamond", "Regular"): true}
+	if got := stripStyleWords("Manrope ExtraLight", "Regular", avail); got != "Manrope" {
+		t.Errorf("stripStyleWords = %q, want Manrope", got)
+	}
+	if got := stripStyleWords("Cormorant Garamond Light", "Regular", avail); got != "Cormorant Garamond" {
+		t.Errorf("stripStyleWords = %q, want Cormorant Garamond", got)
+	}
+	// Nothing to strip, or the stripped name is not in Figma either → "".
+	if got := stripStyleWords("Manrope", "Regular", avail); got != "" {
+		t.Errorf("one word stays: %q", got)
+	}
+	if got := stripStyleWords("Manrope Light", "Bold", avail); got != "" {
+		t.Errorf("Manrope Bold is not available: %q", got)
+	}
+}
+
 func TestStyleName(t *testing.T) {
 	if s := styleName(600, false); s != "SemiBold" {
 		t.Error(s)

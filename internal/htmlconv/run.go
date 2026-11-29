@@ -5,6 +5,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -101,9 +105,29 @@ func ConvertFile(ctx context.Context, o RunOptions) (*Summary, error) {
 			}
 		}
 	}
-	res := Convert(doc, Options{Frames: o.Frames})
+	res := Convert(doc, Options{Frames: o.Frames, Available: o.AvailableFonts})
 	if len(o.Frames) > 0 && len(res.Frames) == 0 {
 		return nil, fmt.Errorf("--frames %s matched no frame of the page", strings.Join(o.Frames, ","))
+	}
+	// A board: one reference screenshot per frame, for score_layout of that frame. A failed
+	// shot costs the picture, not the run.
+	for i := range res.FrameRefs {
+		fr := &res.FrameRefs[i]
+		w, h := int(fr.W+0.5), int(fr.H+0.5)
+		if w <= 0 || h <= 0 {
+			continue
+		}
+		shot, err := b.ScreenshotAt(ctx, int(fr.X+0.5), int(fr.Y+0.5), w, h)
+		if err != nil {
+			continue
+		}
+		name := fmt.Sprintf("frames/%02d-%s.png", i+1, slug(fr.Title, "frame"))
+		if err := os.MkdirAll(filepath.Join(out, "frames"), 0755); err != nil {
+			break
+		}
+		if err := os.WriteFile(filepath.Join(out, filepath.FromSlash(name)), shot, 0644); err == nil {
+			fr.File = name
+		}
 	}
 	res.BuildComponents(o.ExcludeComponents)
 	var faces []*FontFace
@@ -126,6 +150,14 @@ func ConvertFile(ctx context.Context, o RunOptions) (*Summary, error) {
 	}
 	s := Summarize(res, abs, treePath, o.Depth)
 	s.Reference = reference
+	if reference != "" {
+		if f, err := os.Open(reference); err == nil {
+			if cfg, _, err := image.DecodeConfig(f); err == nil {
+				s.ReferenceW, s.ReferenceH = cfg.Width, cfg.Height
+			}
+			f.Close()
+		}
+	}
 	data, err := json.MarshalIndent(s, "", " ")
 	if err != nil {
 		return nil, err

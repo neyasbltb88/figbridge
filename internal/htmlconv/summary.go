@@ -14,25 +14,29 @@ import (
 
 // Summary is summary.json; Text renders it for the terminal.
 type Summary struct {
-	Source   string        `json:"source"`
-	Tree     string        `json:"tree,omitempty"`
+	Source string `json:"source"`
+	Tree   string `json:"tree,omitempty"`
 	// Reference is the browser screenshot of the page (reference.png) — the picture to import
-	// as Reference and to score against.
-	Reference string        `json:"reference,omitempty"`
-	Root     OutlineNode   `json:"root"`
-	Outline  []OutlineNode `json:"outline"`
-	Depth    int           `json:"depth"`
-	Warnings []Warning     `json:"warnings,omitempty"`
-	Fonts    []*FontUse    `json:"fonts,omitempty"`
+	// as Reference and to score against. ReferenceW/H are its pixel size.
+	Reference  string        `json:"reference,omitempty"`
+	ReferenceW int           `json:"referenceW,omitempty"`
+	ReferenceH int           `json:"referenceH,omitempty"`
+	Root       OutlineNode   `json:"root"`
+	Outline    []OutlineNode `json:"outline"`
+	Depth      int           `json:"depth"`
+	Warnings   []Warning     `json:"warnings,omitempty"`
+	Fonts      []*FontUse    `json:"fonts,omitempty"`
 	// Components built from the repeats, and the repeat groups left as plain copies.
 	Components []ComponentInfo `json:"components,omitempty"`
 	Skipped    []SkippedGroup  `json:"skipped,omitempty"`
 	// Screen is the key of the frame to check and screenshot (differs from the root key when a
 	// Components frame wraps the layout); ComponentsKey is that frame's key.
-	Screen        string `json:"screen,omitempty"`
-	ComponentsKey string `json:"componentsKey,omitempty"`
+	Screen        string   `json:"screen,omitempty"`
+	ComponentsKey string   `json:"componentsKey,omitempty"`
 	Frames        []string `json:"frames,omitempty"`
-	Counts        Counts   `json:"counts"`
+	// FrameRefs are the board's frames with their reference screenshots (frames/NN-<slug>.png).
+	FrameRefs []FrameRef `json:"frameRefs,omitempty"`
+	Counts    Counts     `json:"counts"`
 }
 
 // OutlineNode is one line of the outline.
@@ -67,7 +71,7 @@ type Counts struct {
 // Summarize builds the summary of a converted page, the outline down to depth.
 func Summarize(res *Result, source, treePath string, depth int) *Summary {
 	s := &Summary{Source: source, Tree: treePath, Depth: depth, Warnings: res.Warnings, Fonts: res.Fonts,
-		Components: res.Components, Skipped: res.Skipped, Frames: res.Frames, Screen: res.Screen, ComponentsKey: res.ComponentsKey}
+		Components: res.Components, Skipped: res.Skipped, Frames: res.Frames, FrameRefs: res.FrameRefs, Screen: res.Screen, ComponentsKey: res.ComponentsKey}
 	s.Root = outlineOf(res.Root, 0)
 	var walk func(n *Node, d int)
 	walk = func(n *Node, d int) {
@@ -132,11 +136,29 @@ func (s *Summary) Text(w io.Writer) {
 		fmt.Fprintf(w, "tree: not written (--assets-only)\n")
 	}
 	if s.Reference != "" {
-		fmt.Fprintf(w, "reference: %s (the browser's screenshot — import it as Reference and score against it)\n", s.Reference)
+		dim := ""
+		if s.ReferenceW > 0 && s.ReferenceH > 0 {
+			dim = fmt.Sprintf(" (%d×%d)", s.ReferenceW, s.ReferenceH)
+		}
+		// Placing the references is html_to_tree's part: it places them or prints the calls.
+		what := "the browser's screenshot — the reference to score against"
+		if len(s.FrameRefs) > 0 {
+			what = "the browser's screenshot of the whole board — each frame is scored against its own frames/ file"
+		}
+		fmt.Fprintf(w, "reference: %s%s (%s)\n", s.Reference, dim, what)
 	}
 	fmt.Fprintf(w, "root: %s %q %s — %d nodes: %d auto-layout, %d frames, %d absolute, %d texts, %d icons (%d files), %d images (%d files), %d shapes, %d spacers\n",
 		s.Root.Key, s.Root.Name, size(s.Root.W, s.Root.H), c.Nodes, c.AutoLayout, c.Frames, c.Absolute, c.Texts, c.Icons, c.IconFiles, c.Images, c.ImageFiles, c.Shapes, c.Spacers)
-	if len(s.Frames) > 0 {
+	if len(s.FrameRefs) > 0 {
+		fmt.Fprintf(w, "frames (%d) — each is scored against its own reference:\n", len(s.FrameRefs))
+		for _, fr := range s.FrameRefs {
+			line := fmt.Sprintf("  %s %q %s", fr.Key, truncate(fr.Title, 40), size(fr.W, fr.H))
+			if fr.File != "" {
+				line += " → " + fr.File
+			}
+			fmt.Fprintln(w, line)
+		}
+	} else if len(s.Frames) > 0 {
 		fmt.Fprintf(w, "frames (%d): %s\n", len(s.Frames), strings.Join(s.Frames, "; "))
 	}
 	if s.Screen != "" {

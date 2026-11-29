@@ -303,8 +303,34 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		}
 
 	case "import_image":
-		if imageData, _ := params["imageData"].(string); imageData == "" {
+		if tiles, ok := params["tiles"].([]interface{}); ok {
+			// An oversized image the server cut up: each tile is an image with its canvas rect.
+			if len(tiles) == 0 {
+				return "tiles must not be empty"
+			}
+			for i, raw := range tiles {
+				t, ok := raw.(map[string]interface{})
+				if !ok {
+					return fmt.Sprintf("tiles[%d] must be an object", i)
+				}
+				if d, _ := t["imageData"].(string); d == "" {
+					return fmt.Sprintf("tiles[%d].imageData is required", i)
+				}
+				for _, k := range []string{"x", "y", "width", "height"} {
+					if v, ok := t[k].(float64); !ok || v < 0 {
+						return fmt.Sprintf("tiles[%d].%s must be a non-negative number", i, k)
+					}
+				}
+			}
+		} else if imageData, _ := params["imageData"].(string); imageData == "" {
 			return "filePath (a PNG/JPG on disk) or imageData (base64) is required"
+		}
+		for _, k := range []string{"locked", "replace"} {
+			if v, ok := params[k]; ok {
+				if _, isBool := v.(bool); !isBool {
+					return fmt.Sprintf("%s must be true or false", k)
+				}
+			}
 		}
 		if msg := optionalID(params, "nodeId"); msg != "" {
 			return msg
@@ -526,6 +552,11 @@ func ValidateHTMLToTree(params map[string]interface{}) string {
 	if v, ok := params["assetsOnly"]; ok {
 		if _, isBool := v.(bool); !isBool {
 			return "assetsOnly must be true or false"
+		}
+	}
+	if v, ok := params["placeReference"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			return "placeReference must be true or false"
 		}
 	}
 	if key, _ := params["key"].(string); key != "" {

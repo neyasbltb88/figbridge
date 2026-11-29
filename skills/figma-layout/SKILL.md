@@ -26,11 +26,11 @@ The result must be editable, not a picture made of layers: sections are auto-lay
 
 A layout whose source is an HTML file on disk is converted, not measured: never read the HTML or the tree.json — the converter's summary carries the outline with keys, fonts, components and warnings.
 
-1. "Before the first call" as usual; the Reference import of its step 2 uses the summary's reference.png — the browser's screenshot of the page.
-2. `html_to_tree` with the file's path; a fixed-size page (a 1920×1080 deck) needs its `width`/`height`.
-3. Fonts: install every face the summary marks NOT in Figma (a TTF in fonts/ beside the tree) and restart Figma, or agree on a substitute with the user. "Figma not checked" → go on: a missing font fails `create_tree` with the nearest real names.
+1. "Before the first call" as usual, but its step 2 ends at `create_page`: the converter places the references itself.
+2. `html_to_tree` with the file's path; a fixed-size page (a 1920×1080 deck) needs its `width`/`height`. It puts the references on the page, locked and left of the layout — one `Reference` the size of reference.png (the summary prints the size: no `inspect_image` of the whole picture), for a board one `Reference / <frame>` per frame — and names their ids. No plugin or `placeReference: false` → place them with the `import_image` calls the summary prints.
+3. Fonts: install every face the summary marks NOT in Figma (a TTF in fonts/ beside the tree) and restart Figma, or agree on a substitute with the user. NOT in Figma with no file → look the family up in `figma.listAvailableFontsAsync()` (`use_figma`, filtered by a regex) first, then ask the user. "Figma not checked" → go on: a missing font fails `create_tree` with the nearest real names.
 4. Build with one `create_tree`: `treePath` from the summary, `keys` = the screen and Components keys it names. Repeated blocks are already components with instances — no `create_component` pass.
-5. "Check and stop" on the screen frame (its id from the `keys` answer), `score_layout` with `referencePath` = reference.png. Fix with `update_node` by id; a node's full subtree comes from `html_to_tree` with `key`. A repeat the summary left as copies stays copies.
+5. "Check and stop" on the screen frame (its id from the `keys` answer), `score_layout` with `referencePath` = reference.png; a board is scored frame by frame — each frame against its own `frames/NN.png` from the summary, the threshold holding on every one. Fix with `update_node` by id; a node's full subtree comes from `html_to_tree` with `key`. A repeat the summary left as copies stays copies.
 
 ## Path
 

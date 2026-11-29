@@ -563,6 +563,28 @@ func styleName(weight int, italic bool) string {
 	return name
 }
 
+// squashName lowercases a font name and drops its spaces, for name comparisons.
+func squashName(s string) string { return strings.ToLower(strings.ReplaceAll(s, " ", "")) }
+
+// styleWords: words a family name may end with instead of Figma carrying them as the style.
+var styleWords = map[string]bool{
+	"thin": true, "extralight": true, "light": true, "regular": true, "medium": true,
+	"semibold": true, "bold": true, "extrabold": true, "black": true, "italic": true,
+}
+
+// stripStyleWords drops the style words at the end of a family name until Figma lists the
+// result ("Manrope ExtraLight" → "Manrope"); "" when no stripped name is available.
+func stripStyleWords(family, style string, avail map[string]bool) string {
+	words := strings.Fields(family)
+	for len(words) > 1 && styleWords[squashName(words[len(words)-1])] {
+		words = words[:len(words)-1]
+		if avail[FontKey(strings.Join(words, " "), style)] {
+			return strings.Join(words, " ")
+		}
+	}
+	return ""
+}
+
 // cssFamilies lists the families of a font-family value, unquoted.
 func cssFamilies(s string) []string {
 	var out []string

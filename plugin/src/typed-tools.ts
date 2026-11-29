@@ -543,17 +543,42 @@ const combineAsVariants = async (p: any, ids: string[]) => {
 // ── Images and SVG ──────────────────────────────────────────────────────────
 
 const importImage = async (p: any) => {
-  if (!p.imageData) throw new Error("imageData (base64) or filePath is required");
   const scaleMode = p.scaleMode ? String(p.scaleMode).toUpperCase() : "FILL";
   if (p.nodeId) {
+    if (!p.imageData) throw new Error("imageData (base64) or filePath is required");
     const node = await nodeById(p.nodeId);
     if (!("fills" in node)) throw new Error(`${node.type} "${node.name}" has no fills to put an image in`);
     const hash = imageHash(p.imageData);
     node.fills = [{ type: "IMAGE", imageHash: hash, scaleMode }];
+    if (p.locked !== undefined) node.locked = !!p.locked;
     figma.commitUndo();
     return Object.assign(info(node), { imageHash: hash });
   }
-  const tree = Object.assign({ type: "image", width: 200, height: 200 }, omit(p, PLACEMENT.concat(["nodeId", "filePath"])));
+  // Re-importing a named picture (a Reference) replaces the page's node with that name.
+  if (p.replace && p.name) {
+    for (const n of figma.currentPage.children.slice()) if (n.name === p.name) n.remove();
+  }
+  // An image over Figma's 4096px limit arrives cut into tiles: one frame with a rectangle
+  // per tile, each with its own image hash.
+  if (Array.isArray(p.tiles) && p.tiles.length) {
+    const kids = p.tiles.map((t: any, i: number) =>
+      Object.assign({ type: "image", name: `Tile ${i + 1}`, x: t.x, y: t.y, width: t.width, height: t.height, imageData: t.imageData },
+        p.scaleMode ? { scaleMode } : {}),
+    );
+    const tree = Object.assign(
+      { type: "frame", name: p.name || "Image", width: p.width || 200, height: p.height || 200, clipsContent: true, children: kids },
+      omit(p, PLACEMENT.concat(["nodeId", "filePath", "tiles", "width", "height", "scaleMode", "replace"])),
+    );
+    const { builds, warnings } = await runTrees({ trees: [tree], parentId: p.parentId, index: p.index, flat: true });
+    const node = builds[0].root.node;
+    const tiles = (node.children || []).map((c: any) => {
+      const paint = (c.fills || []).find((f: any) => f.type === "IMAGE");
+      return { id: c.id, imageHash: paint ? paint.imageHash : undefined };
+    });
+    return withWarnings(Object.assign(info(node), { tiles }), warnings);
+  }
+  if (!p.imageData) throw new Error("imageData (base64) or filePath is required");
+  const tree = Object.assign({ type: "image", width: 200, height: 200 }, omit(p, PLACEMENT.concat(["nodeId", "filePath", "replace"])));
   const { builds, warnings } = await runTrees({ trees: [tree], parentId: p.parentId, index: p.index, flat: true });
   const node = builds[0].root.node;
   // The hash lets use_figma scripts and create_tree (imageHash) reuse the image without re-reading the file.

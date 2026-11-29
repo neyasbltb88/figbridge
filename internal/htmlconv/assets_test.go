@@ -146,6 +146,32 @@ func TestFontFromGoogleWithPageSources(t *testing.T) {
 	}
 }
 
+// A web font whose @font-face rules were not readable (a cross-origin Google Fonts link):
+// no page files, the TTF comes from Google Fonts alone.
+func TestWebFontWithoutFacesFromGoogle(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/css2":
+			if r.URL.Query().Get("family") != "Manrope:ital,wght@0,400" {
+				http.NotFound(w, r)
+				return
+			}
+			fmt.Fprintf(w, "@font-face { src: url(http://%s/m.ttf) format('truetype'); }", r.Host)
+		case "/m.ttf":
+			w.Write(goregular.TTF)
+		}
+	}))
+	defer srv.Close()
+	res, f := fontResult("Manrope", "Regular", 400)
+	a := &Assets{GoogleCSS: srv.URL + "/css2"} // no Faces at all
+	if err := a.Write(context.Background(), res, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if f.Status != "install" || len(f.Files) != 1 || f.Files[0] != "fonts/Manrope-400-normal.ttf" {
+		t.Fatalf("font = %+v", f)
+	}
+}
+
 func TestFontFromPageWhenNotOnGoogle(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()

@@ -136,6 +136,9 @@ type Result struct {
 	Icons    []*Icon
 	Images   []*ImageRef
 	Frames   []string // board mode: the slides converted
+	// FrameRefs are the board's frames with their rectangles on the HTML page — ConvertFile
+	// screenshots each into frames/ and the references are placed from them.
+	FrameRefs []FrameRef
 	// Screen is the key of the frame to check and screenshot (the tree root, or the layout
 	// frame when a Components frame wraps it); ComponentsKey is that frame's key.
 	Screen        string
@@ -145,22 +148,39 @@ type Result struct {
 	Skipped    []SkippedGroup
 }
 
+// FrameRef is one frame of a board: its node key, title and rectangle on the HTML page.
+// File is the frame's reference screenshot, filled in by ConvertFile.
+type FrameRef struct {
+	Key   string  `json:"key"`
+	Title string  `json:"title"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	W     float64 `json:"w"`
+	H     float64 `json:"h"`
+	File  string  `json:"file,omitempty"`
+}
+
 // Options control a conversion.
 type Options struct {
 	// Name of the root frame (the page title when empty).
 	Name string
 	// Frames picks iframes (slides) by 1-based index or a part of the title; empty → all.
 	Frames []string
+	// Available is the set of FontKey(family, style) values Figma has; nil → not checked.
+	// fontOf uses it to trade a platform family Figma does not know ("Manrope ExtraLight")
+	// for the family it does ("Manrope").
+	Available map[string]bool
 }
 
 type converter struct {
 	res    *Result
 	keys   map[string]int
-	faces  map[int]map[string]bool // doc → lower-case @font-face families
+	faces  map[int]map[string]bool // doc → lower-case font families (loaded or @font-face)
 	fonts  map[string]*FontUse
 	icons  map[string]*Icon
 	images map[string]*ImageRef
 	doc    int
+	avail  map[string]bool // FontKey set of the fonts Figma has; nil → not checked
 	// Icon components of the swap properties (BuildComponents), by icon file.
 	iconComps    map[string]*Node
 	iconCompList []*Node
@@ -172,11 +192,14 @@ const tol = 2.0
 // iframes (a board of slides) becomes one frame per iframe.
 func Convert(doc *Doc, opts Options) *Result {
 	c := &converter{res: &Result{}, keys: map[string]int{}, faces: map[int]map[string]bool{},
-		fonts: map[string]*FontUse{}, icons: map[string]*Icon{}, images: map[string]*ImageRef{}}
+		fonts: map[string]*FontUse{}, icons: map[string]*Icon{}, images: map[string]*ImageRef{}, avail: opts.Available}
 	forEachDoc(doc, func(d *Doc) {
 		set := map[string]bool{}
 		for _, f := range d.Fonts {
 			set[strings.ToLower(f.Family)] = true
+		}
+		for _, f := range d.Families {
+			set[strings.ToLower(f)] = true
 		}
 		c.faces[d.Index] = set
 	})
@@ -278,6 +301,7 @@ func (c *converter) board(name string, slides []*Box, pick []string) *Node {
 		n.Props["clipsContent"] = true
 		root.Children = append(root.Children, n)
 		c.res.Frames = append(c.res.Frames, title)
+		c.res.FrameRefs = append(c.res.FrameRefs, FrameRef{Key: n.Key, Title: title, X: s.X, Y: s.Y, W: s.W, H: s.H})
 	}
 	for i, k := range root.Children {
 		root.w = math.Max(root.w, k.w)
@@ -966,6 +990,18 @@ func (c *converter) fontOf(r *Run) (string, string, *FontUse) {
 				break
 			}
 		}
+		// A custom font whose @font-face rules could not be read (a cross-origin
+		// fonts.googleapis.com link): the family is the first CSS family the platform
+		// family's name starts with, the style comes from the CSS weight — the variable
+		// file's platform name ("Manrope ExtraLight" at weight 400) lies about both.
+		if family == "" && r.Custom && r.Font != "" {
+			for _, f := range cssFamilies(s["fontFamily"]) {
+				if strings.HasPrefix(squashName(r.Font), squashName(f)) {
+					family, web = f, true
+					break
+				}
+			}
+		}
 	}
 	if family != "" {
 		style = styleName(weight, italic)
@@ -985,6 +1021,14 @@ func (c *converter) fontOf(r *Run) (string, string, *FontUse) {
 			family = fams[0]
 		}
 		style = styleName(weight, italic)
+	}
+	// A platform family Figma does not list, ending in style words ("Manrope ExtraLight"): the
+	// family without them may be the one Figma has. A web family is the page's own name
+	// ("Archivo Black") — it stays, and the summary offers its TTF.
+	if family != "" && !web && c.avail != nil && !c.avail[FontKey(family, style)] {
+		if fam := stripStyleWords(family, style, c.avail); fam != "" {
+			family = fam
+		}
 	}
 	key := family + "|" + style
 	fu, ok := c.fonts[key]

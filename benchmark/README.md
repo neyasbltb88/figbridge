@@ -16,6 +16,9 @@
 | [`landing-bank.png`](sources/landing-bank.png) | 1280×4880 | гротеск (в оригинале не Inter) | Длинная страница из 6 секций: абзацы с переносом, текст в два цвета, кнопки, нумерованный список с разделителями, растровые фото рядом с UI-элементами (банковские карты в герое — UI, а не фото), промо-блок с двумя одинаковыми показателями |
 | [`catalog.png`](sources/catalog.png) | 1280×1316 | Arial | Компонентизация: 8 карточек товара одной структуры (картинка, необязательный бейдж скидки, название в 1–2 строки, рейтинг, цена и необязательная старая цена, кнопка), группы чекбоксов, пагинация. Иконки — SVG |
 | [`dashboard.png`](sources/dashboard.png) | 1440×1158 | Segoe UI | Вложенный auto-layout и FILL: боковое меню на всю высоту с пользователем внизу, ряд из 4 KPI-карточек равной ширины, две карточки 2:1, таблица из 6 строк со статусами трёх видов, сегментированный переключатель |
+| [`slides/Promo.dc.html`](sources/coffe-html/slides/Promo.dc.html) | 1920×1080 | Manrope, Cormorant Garamond (Google Fonts через `<link>`) | HTML-прогон: веб-шрифты с чужого origin (вариативный файл, начертания по весу), Reference ставит конвертер |
+| [`slides/SlideGraphics.dc.html`](sources/coffe-html/slides/SlideGraphics.dc.html) | 1920×1080 | Manrope, Cormorant Garamond | HTML-прогон: Reference 1920×1080 без растяжения и обрезки |
+| [`slides/SlideLogo.dc.html`](sources/coffe-html/slides/SlideLogo.dc.html) | 1920×1080 | Cormorant Garamond | HTML-прогон: крупный логотип, веб-шрифты |
 
 Для `catalog` и `dashboard` HTML-источник лежит рядом (`sources/catalog.html`, `sources/dashboard.html`): по нему видна задуманная структура — какие элементы повторяются, что относится к одному компоненту. В прогоне по картинке модели отдаётся **только PNG**; HTML — для того, кто оценивает, и для прогона «HTML-источник» (ниже).
 

@@ -264,7 +264,7 @@ bin/figma-mcp-go html-to-tree page.html            # writes page.figma/ beside t
 bin/figma-mcp-go html-to-tree deck.html --width 1920 --height 1080 --frames 1,2
 ```
 
-The converter renders the file in the installed Chrome or Edge (headless; `FIGMA_MCP_BROWSER` points at another browser) and writes `page.figma/`: `tree.json` (built in Figma with `create_tree`'s `treePath`), `reference.png` (the browser's screenshot — the reference picture to import and to `score_layout` against), `summary.json` and the `icons/`, `images/`, `fonts/` the tree uses. The summary lists the outline of the tree with node keys, the fonts with their status in Figma (install the TTF of every face marked missing, then restart Figma), the components built from repeated blocks — masters in a `Components` frame, copies as instances with text, boolean and icon-swap properties — and the repeats left as plain copies, with the reason.
+The converter renders the file in the installed Chrome or Edge (headless; `FIGMA_MCP_BROWSER` points at another browser) and writes `page.figma/`: `tree.json` (built in Figma with `create_tree`'s `treePath`), `reference.png` (the browser's screenshot — the reference picture `score_layout` compares against), `summary.json` and the `icons/`, `images/`, `fonts/` the tree uses. With the plugin connected `html_to_tree` also places the references on the current page itself, locked and left of the layout: one `Reference` the size of reference.png, or — for a board of slides — one `Reference / <frame>` per frame, each with its own screenshot in `frames/`; a node with the same name is replaced, and `placeReference: false` turns the placement off. The summary lists the outline of the tree with node keys, the fonts with their status in Figma (install the TTF of every face marked missing, then restart Figma), the components built from repeated blocks — masters in a `Components` frame, copies as instances with text, boolean and icon-swap properties — and the repeats left as plain copies, with the reason.
 
 Supported: auto-layout from flex/grid/flow geometry (uneven gaps become spacers or nested stacks), text with mixed styling as ranges, backgrounds, borders, shadows, corner radii, icons as SVG, pictures, a board of iframes as one frame per slide. The summary's warnings name what did not convert: rotated blocks are built upright, blend modes and SVG text on a path are dropped, geometry that does not line up falls back to coordinates. Copies that differ in more than texts, optional children and icons (a photo, a style) stay plain nodes.
 
@@ -301,7 +301,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `create_rectangle` | Create a rectangle with optional fill and corner radius |
 | `create_ellipse` | Create an ellipse or circle |
 | `create_text` | Create a text node (font loaded automatically) |
-| `import_image` | Decode base64 image and place it as a rectangle fill |
+| `import_image` | Import a PNG/JPG/GIF from disk or base64 as a rectangle or a node's fill; a picture over Figma's 4096px limit comes in as a frame of tiles (a fill is scaled down); `locked` and `replace` for reference pictures |
 
 ### Write — Modify
 
@@ -355,7 +355,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `get_screenshot` | Image export of a node (`nodeId`), several nodes or the selection, returned as images with a caption |
 | `save_screenshots` | Export images to disk (server-side, no API call) |
 | `inspect_image` | Measure a reference picture on disk: size, section bands, palette, text lines with line height; crop a part (with boxes painted over) to look at it or to import it as a photo |
-| `html_to_tree` | Convert an HTML file into a create_tree tree on disk — tree.json, reference.png (the browser's screenshot), icons, images, fonts to install — and return the summary: outline with keys, fonts with their Figma status, components built from repeats |
+| `html_to_tree` | Convert an HTML file into a create_tree tree on disk — tree.json, reference.png (the browser's screenshot), icons, images, fonts to install — place the references on the current page, and return the summary: outline with keys, fonts with their Figma status, components built from repeats |
 | `score_layout` | Score a built screen against its reference (a file or a node on the canvas): `total` 0–100 = structure (`lint_layout`) + similarity (sections, elements, sizes, colours, type, SSIM), and the differences to fix with the nodes they are in |
 
 ### MCP Prompts
