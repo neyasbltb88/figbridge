@@ -41,6 +41,38 @@ func TestSummaryOutlineAndCounts(t *testing.T) {
 	}
 }
 
+func TestSummaryReferenceAndFrameRefs(t *testing.T) {
+	res := catalogLike()
+	res.FrameRefs = []FrameRef{
+		{Key: "frame-1", Title: "01 — A", X: 0, Y: 30, W: 800, H: 450, File: "frames/01-01-a.png"},
+		{Key: "frame-2", Title: "02 — B", X: 0, Y: 500, W: 800, H: 450},
+	}
+	s := Summarize(res, "page.html", "page.figma/tree.json", 1)
+	s.Reference, s.ReferenceW, s.ReferenceH = "page.figma/reference.png", 1920, 1080
+	if len(s.FrameRefs) != 2 {
+		t.Fatalf("frame refs = %+v", s.FrameRefs)
+	}
+	var out bytes.Buffer
+	s.Text(&out)
+	text := out.String()
+	for _, want := range []string{
+		"reference: page.figma/reference.png (1920×1080",
+		`frame-1 "01 — A" 800×450 → frames/01-01-a.png`,
+		`frame-2 "02 — B" 800×450`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("text lacks %q:\n%s", want, text)
+		}
+	}
+	// The pairs land in summary.json too.
+	data, _ := json.Marshal(s)
+	for _, want := range []string{`"referenceW":1920`, `"frameRefs"`, `"file":"frames/01-01-a.png"`} {
+		if !bytes.Contains(data, []byte(want)) {
+			t.Errorf("summary.json lacks %s: %s", want, data)
+		}
+	}
+}
+
 func TestSubtreeByKey(t *testing.T) {
 	res := catalogLike()
 	tree, _ := json.Marshal(res.Root)

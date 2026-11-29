@@ -358,6 +358,20 @@
     return out;
   };
 
+  // Families the document has loaded, from the FontFaceSet: it is readable even when the
+  // stylesheet that brought the fonts is cross-origin (fonts.googleapis.com) and its
+  // @font-face rules are not.
+  const loadedFamilies = (doc) => {
+    const out = [];
+    try {
+      doc.fonts.forEach((ff) => {
+        const fam = (ff.family || "").replace(/^["']|["']$/g, "");
+        if (fam && out.indexOf(fam) < 0) out.push(fam);
+      });
+    } catch (e) {}
+    return out;
+  };
+
   const walkDoc = (doc) => {
     const win = doc.defaultView;
     const index = docs.length;
@@ -374,7 +388,7 @@
     const htmlBg = win.getComputedStyle(de).backgroundColor;
     const clear = "rgba(0, 0, 0, 0)";
     root.pageBg = bodyBg !== clear ? bodyBg : htmlBg !== clear ? htmlBg : "rgb(255, 255, 255)";
-    return { index, title: doc.title || "", root, fonts: fontFaces(doc) };
+    return { index, title: doc.title || "", root, fonts: fontFaces(doc), families: loadedFamilies(doc) };
   };
 
   const toBase64 = (buf) => {

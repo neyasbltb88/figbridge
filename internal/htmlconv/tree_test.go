@@ -382,6 +382,65 @@ func TestWebFontByCSSFamily(t *testing.T) {
 	}
 }
 
+// A custom font whose @font-face rules are unreadable (a cross-origin Google Fonts link):
+// the family comes from the CSS list, the style from the CSS weight.
+func TestCustomFontWithoutFaces(t *testing.T) {
+	convert := func(weight string) *Node {
+		b := txt("Шесть чашек", 0, 0, 120, 20, 1)
+		b.Runs[0] = &Run{Start: 0, End: 11, S: map[string]string{"fontFamily": `Manrope, sans-serif`, "fontWeight": weight, "fontSize": "16px"},
+			Font: "Manrope ExtraLight", PostScript: "Manrope-ExtraLight", Custom: true}
+		res := Convert(page(el("", 0, 0, 200, 40, nil, b)), Options{})
+		if !res.Fonts[0].Web {
+			t.Errorf("a custom font is a web font: %+v", res.Fonts[0])
+		}
+		return res.Root.Children[0]
+	}
+	if n := convert("700"); n.Props["fontFamily"] != "Manrope" || n.Props["fontStyle"] != "Bold" {
+		t.Errorf("weight 700 = %v %v, want Manrope Bold", n.Props["fontFamily"], n.Props["fontStyle"])
+	}
+	if n := convert("400"); n.Props["fontFamily"] != "Manrope" || n.Props["fontStyle"] != "Regular" {
+		t.Errorf("weight 400 = %v %v, want Manrope Regular", n.Props["fontFamily"], n.Props["fontStyle"])
+	}
+}
+
+// A platform family Figma does not list, ending in style words, falls back to the family
+// Figma has — only when the fonts were checked (Options.Available).
+func TestPlatformFamilyStyleWords(t *testing.T) {
+	b := txt("Text", 0, 0, 60, 20, 1)
+	b.Runs[0] = &Run{Start: 0, End: 4, S: map[string]string{"fontFamily": "Manrope", "fontWeight": "400", "fontSize": "14px"},
+		Font: "Manrope ExtraLight", PostScript: ""}
+	avail := map[string]bool{FontKey("Manrope", "Regular"): true}
+	res := Convert(page(el("", 0, 0, 200, 40, nil, b)), Options{Available: avail})
+	if n := res.Root.Children[0]; n.Props["fontFamily"] != "Manrope" || n.Props["fontStyle"] != "Regular" {
+		t.Errorf("fallback = %v %v, want Manrope Regular", n.Props["fontFamily"], n.Props["fontStyle"])
+	}
+	// Without the check the platform name stays as it is.
+	res = Convert(page(el("", 0, 0, 200, 40, nil, b)), Options{})
+	if n := res.Root.Children[0]; n.Props["fontFamily"] != "Manrope ExtraLight" {
+		t.Errorf("no Available → no fallback: %v", n.Props["fontFamily"])
+	}
+	// A system font Figma has is left alone.
+	b2 := txt("Text", 0, 0, 60, 20, 1)
+	res = Convert(page(el("", 0, 0, 200, 40, nil, b2)), Options{Available: map[string]bool{FontKey("Arial", "Regular"): true}})
+	if n := res.Root.Children[0]; n.Props["fontFamily"] != "Arial" {
+		t.Errorf("Arial stays Arial: %v", n.Props["fontFamily"])
+	}
+}
+
+// A web family whose name ends in a style word is the page's own family ("Archivo Black"):
+// it is not traded for a family Figma has, so the summary offers its TTF.
+func TestWebFamilyStyleWordsStay(t *testing.T) {
+	b := txt("Text", 0, 0, 60, 20, 1)
+	b.Runs[0] = &Run{Start: 0, End: 4, S: map[string]string{"fontFamily": `"Archivo Black", sans-serif`, "fontWeight": "400", "fontSize": "14px"},
+		Font: "Archivo Black", Custom: true}
+	doc := page(el("", 0, 0, 200, 40, nil, b))
+	doc.Families = []string{"Archivo Black"}
+	res := Convert(doc, Options{Available: map[string]bool{FontKey("Archivo", "Regular"): true}})
+	if n := res.Root.Children[0]; n.Props["fontFamily"] != "Archivo Black" || !res.Fonts[0].Web {
+		t.Errorf("web family = %v (web %v), want Archivo Black", n.Props["fontFamily"], res.Fonts[0].Web)
+	}
+}
+
 func TestWrapperCollapses(t *testing.T) {
 	inner := el("inner", 10, 10, 50, 50, map[string]string{"backgroundColor": "rgb(0, 0, 0)"})
 	wrap := el("wrap", 10, 10, 50, 50, nil, inner)

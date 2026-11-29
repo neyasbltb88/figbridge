@@ -158,16 +158,25 @@ var imageMagic = map[string][]byte{
 // readImageFile reads a PNG/JPG/GIF from disk (absolute, or relative to the working directory)
 // as base64, so the model never pushes image bytes through its own context.
 func readImageFile(path string) (string, error) {
-	data, err := readAsset(path)
+	data, err := readImageBytes(path)
 	if err != nil {
 		return "", err
 	}
+	return base64.StdEncoding.EncodeToString(data), nil
+}
+
+// readImageBytes reads a PNG/JPG/GIF from disk and checks its magic bytes.
+func readImageBytes(path string) ([]byte, error) {
+	data, err := readAsset(path)
+	if err != nil {
+		return nil, err
+	}
 	for _, magic := range imageMagic {
 		if len(data) >= len(magic) && string(data[:len(magic)]) == string(magic) {
-			return base64.StdEncoding.EncodeToString(data), nil
+			return data, nil
 		}
 	}
-	return "", fmt.Errorf("filePath %s is not a PNG, JPG or GIF image (Figma imports only these; convert WebP/SVG first, or use import_svg for SVG)", path)
+	return nil, fmt.Errorf("filePath %s is not a PNG, JPG or GIF image (Figma imports only these; convert WebP/SVG first, or use import_svg for SVG)", path)
 }
 
 func readSvgFile(path string) (string, error) {

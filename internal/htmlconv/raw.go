@@ -70,6 +70,9 @@ type Doc struct {
 	Title string      `json:"title"`
 	Root  *Box        `json:"root"`
 	Fonts []*FontFace `json:"fonts,omitempty"`
+	// Families the document loaded (document.fonts) — readable even for cross-origin
+	// stylesheets whose @font-face rules are not.
+	Families []string `json:"families,omitempty"`
 }
 
 // FontFace is an @font-face rule as the walker found it.
