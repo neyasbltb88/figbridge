@@ -1,4 +1,4 @@
-{"type":"system","subtype":"init","cwd":"C:\\Temp\\bench\\claude","tools":["mcp__figma-mcp-go__create_page","mcp__figma-mcp-go__create_tree"]}
+{"type":"system","subtype":"init","cwd":"C:\\Temp\\bench\\claude","session_id":"sess-claude-fixture","tools":["mcp__figma-mcp-go__create_page","mcp__figma-mcp-go__create_tree"]}
 {"type":"assistant","message":{"model":"claude-sonnet-5-5","id":"msg_01","content":[{"type":"tool_use","id":"tu01","name":"mcp__figma-mcp-go__create_page","input":{"name":"Bench test"}}],"usage":{"input_tokens":2,"output_tokens":7,"cache_creation_input_tokens":100,"cache_read_input_tokens":200}}}
 {"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu01","content":[{"type":"text","text":"{\"id\":\"66:1\",\"name\":\"Bench test\"}"}]}]}}
 {"type":"assistant","message":{"model":"claude-sonnet-5-5","id":"msg_02","content":[{"type":"tool_use","id":"tu02","name":"mcp__figma-mcp-go__create_tree","input":{"parentId":"66:1","tree":{"type":"frame"}}}],"usage":{"input_tokens":2,"output_tokens":9,"cache_creation_input_tokens":100,"cache_read_input_tokens":300}}}

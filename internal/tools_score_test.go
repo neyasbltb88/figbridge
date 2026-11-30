@@ -143,6 +143,83 @@ func TestRootOfPage(t *testing.T) {
 	}
 }
 
+type frameLookupPlugin struct{}
+
+func (frameLookupPlugin) Send(_ context.Context, tool string, _ []string, params map[string]interface{}) (BridgeResponse, error) {
+	switch tool {
+	case "get_pages":
+		return BridgeResponse{Data: map[string]interface{}{"pages": []interface{}{
+			map[string]interface{}{"id": "10:1", "name": "Catalog"},
+			map[string]interface{}{"id": "20:1", "name": "Nitro"},
+		}}}, nil
+	case "get_metadata":
+		if params["nodeId"] == nil {
+			return BridgeResponse{Data: map[string]interface{}{
+				"currentPageId":   "10:1",
+				"currentPageName": "Catalog",
+			}}, nil
+		}
+		switch params["nodeId"] {
+		case "10:1":
+			return BridgeResponse{Data: map[string]interface{}{"xml": `<page id="10:1" name="Catalog">
+  <frame id="10:2" name="Каталог — эталон" width="1920" height="2383">
+    <frame id="10:3" name="Каталог — эталон" width="1440" height="2383">
+      <frame id="10:4" name="Header" width="1280" height="80" />
+    </frame>
+    <frame id="10:5" name="Components" width="440" height="800" />
+  </frame>
+</page>`}}, nil
+		case "20:1":
+			return BridgeResponse{Data: map[string]interface{}{"xml": `<page id="20:1" name="Nitro">
+  <frame id="20:2" name="Nitro Coffee — айдентика" width="3856" height="9760">
+    <frame id="20:3" name="Nitro Coffee — айдентика" width="1920" height="9760">
+      <frame id="20:10" name="01 — Логотип" width="1920" height="1080">
+        <instance id="20:11" name="01 — Логотип" />
+      </frame>
+      <frame id="20:20" name="05 — Упаковка" width="1920" height="1080">
+        <frame id="20:21" name="05 — Упаковка" width="1696" height="64" />
+      </frame>
+      <frame id="20:30" name="Дубль" width="1920" height="1080" />
+      <frame id="20:31" name="Дубль" width="1920" height="1080" />
+    </frame>
+    <frame id="20:4" name="Components" width="1776" height="3892">
+      <component id="20:5" name="01 — Логотип" width="1696" height="64" />
+    </frame>
+  </frame>
+</page>`}}, nil
+		}
+	}
+	return BridgeResponse{Error: "unexpected " + tool}, nil
+}
+
+func TestFrameOfPage(t *testing.T) {
+	ctx := context.Background()
+	p := frameLookupPlugin{}
+	// Unwraps html_to_tree's [screen, Components] wrapper and picks the inner screen frame.
+	if id, err := FrameOfPage(ctx, p, "Catalog", "Каталог — эталон"); err != nil || id != "10:3" {
+		t.Fatalf("catalog screen: id=%q err=%v", id, err)
+	}
+	// Empty page uses Figma's current page.
+	if id, err := FrameOfPage(ctx, p, "", "Каталог — эталон"); err != nil || id != "10:3" {
+		t.Fatalf("current page: id=%q err=%v", id, err)
+	}
+	// Board slides ignore Components masters and inner header frames of the same name.
+	if id, err := FrameOfPage(ctx, p, "Nitro", "01 — Логотип"); err != nil || id != "20:10" {
+		t.Fatalf("slide 01: id=%q err=%v", id, err)
+	}
+	if id, err := FrameOfPage(ctx, p, "Nitro", "05 — Упаковка"); err != nil || id != "20:20" {
+		t.Fatalf("slide 05: id=%q err=%v", id, err)
+	}
+	// Several sibling frames with the same name fail with the list of ids.
+	if _, err := FrameOfPage(ctx, p, "Nitro", "Дубль"); err == nil || !strings.Contains(err.Error(), "20:30") || !strings.Contains(err.Error(), "20:31") {
+		t.Fatalf("duplicate frames: %v", err)
+	}
+	// Missing frame lists the page's frames.
+	if _, err := FrameOfPage(ctx, p, "Nitro", "Нет такого"); err == nil || !strings.Contains(err.Error(), "01 — Логотип") {
+		t.Fatalf("missing frame: %v", err)
+	}
+}
+
 func TestScoreLayoutReferenceOnCanvas(t *testing.T) {
 	p := &fakePlugin{shot: screenPNG(t, 800, 400)}
 	r, _, err := scoreLayout(context.Background(), p, map[string]interface{}{"nodeId": "5:1", "referenceNodeId": "5-9"})

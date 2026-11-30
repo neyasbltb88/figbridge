@@ -23,6 +23,7 @@ plugin/dist/
 benchmark/config.json
 benchmark/sources/*
 !benchmark/sources/.gitkeep
+benchmark/results/sessions/
 
 output/
 example/

@@ -8,6 +8,7 @@ const MCP_PREFIX = 'mcp__figma-mcp-go__';
 function emptyStats(agent) {
   return {
     agent,
+    sessionId: null,
     calls: {},
     mcpCalls: 0,
     otherCalls: 0,
@@ -187,6 +188,9 @@ export function parseClaudeLog(text) {
     if (!line.trim()) continue;
     const message = tryJSON(line);
     if (!message || typeof message !== 'object') continue;
+    if (!stats.sessionId && typeof message.session_id === 'string' && message.session_id) {
+      stats.sessionId = message.session_id;
+    }
 
     if (message.type === 'assistant' && message.message) {
       const usage = usageOf(message.message);
@@ -317,6 +321,10 @@ export function parseOpenCodeLog(text) {
     const message = tryJSON(line);
     if (!message || typeof message !== 'object') continue;
     const part = message.part || {};
+    const sid = message.sessionID || part.sessionID;
+    if (!stats.sessionId && typeof sid === 'string' && sid) {
+      stats.sessionId = sid;
+    }
 
     if (message.type === 'step_finish') {
       steps++;
@@ -383,6 +391,22 @@ export function parseOpenCodeLog(text) {
   }
   stats.turns = steps || null;
   return stats;
+}
+
+// sessionIdInText extracts the session id from an agent journal without walking every tool call.
+export function sessionIdInText(agent, text) {
+  for (const line of String(text).split('\n')) {
+    if (!line.trim()) continue;
+    const message = tryJSON(line);
+    if (!message || typeof message !== 'object') continue;
+    if (agent === 'claude') {
+      if (typeof message.session_id === 'string' && message.session_id) return message.session_id;
+    } else {
+      const sid = message.sessionID || message.part?.sessionID;
+      if (typeof sid === 'string' && sid) return sid;
+    }
+  }
+  return null;
 }
 
 // parseLog picks the parser by agent.

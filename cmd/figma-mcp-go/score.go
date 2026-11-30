@@ -14,7 +14,7 @@ import (
 	"github.com/vkhanhqui/figma-mcp-go/internal"
 )
 
-const scoreUsage = `Usage: figma-mcp-go score (--node <id> | --page <name>) --ref <picture> [--out <dir>]
+const scoreUsage = `Usage: figma-mcp-go score (--node <id> | [--page <page>] --name <frame> | --page <page>) --ref <picture> [--out <dir>]
 
 Scores a screen built in Figma against its reference picture, as the score_layout tool does, and
 prints the report as JSON. Talks to the plugin through the server already running on port %d (or
@@ -27,7 +27,8 @@ func runScore(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("score", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	nodeID := fs.String("node", "", "root frame of the screen, e.g. 92:4788")
-	page := fs.String("page", "", "page name: its largest top-level frame other than Components is scored")
+	page := fs.String("page", "", "page name: without --name, its largest top-level frame other than Components is scored")
+	frameName := fs.String("name", "", "frame on the page by name (with --page, or on the current page); errors out if several match")
 	ref := fs.String("ref", "", "the reference picture (PNG/JPG)")
 	out := fs.String("out", "", "folder to save score.json and result.png (the root rendered at the reference's width; a Retina reference counts at 1×)")
 	wait := fs.Duration("wait", 30*time.Second, "how long to wait for the plugin to connect")
@@ -40,7 +41,9 @@ func runScore(args []string, stdout, stderr io.Writer) int {
 	} else if err != nil {
 		return 2
 	}
-	if (*nodeID == "") == (*page == "") || *ref == "" {
+	hasNode := *nodeID != ""
+	hasPageOrName := *page != "" || *frameName != ""
+	if *ref == "" || hasNode == hasPageOrName {
 		fs.Usage()
 		return 2
 	}
@@ -65,7 +68,12 @@ func runScore(args []string, stdout, stderr io.Writer) int {
 	id := *nodeID
 	if id == "" {
 		var err error
-		if id, err = internal.RootOfPage(ctx, node, *page); err != nil {
+		if *frameName != "" {
+			id, err = internal.FrameOfPage(ctx, node, *page, *frameName)
+		} else {
+			id, err = internal.RootOfPage(ctx, node, *page)
+		}
+		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}

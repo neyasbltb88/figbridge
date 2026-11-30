@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { parseClaudeLog, parseLog, parseOpenCodeLog, reworkTotal } from '../logs.mjs';
+import { parseClaudeLog, parseLog, parseOpenCodeLog, reworkTotal, sessionIdInText } from '../logs.mjs';
 
 function fixture(name) {
   return fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -86,4 +86,14 @@ test('lastErrorInText finds an error far from the journal end', async () => {
 test('parseLog picks the parser by agent', () => {
   assert.equal(parseLog('claude', fixture('claude.jsonl')).agent, 'claude');
   assert.equal(parseLog('opencode', fixture('opencode.jsonl')).agent, 'opencode');
+});
+
+test('sessionId is read from Claude system/init and OpenCode json events', () => {
+  const claude = fixture('claude.jsonl');
+  const opencode = fixture('opencode.jsonl');
+  assert.equal(parseClaudeLog(claude).sessionId, 'sess-claude-fixture');
+  assert.equal(sessionIdInText('claude', `/c/.bin/claude\n${claude}`), 'sess-claude-fixture');
+  assert.equal(parseOpenCodeLog(opencode).sessionId, 'ses_test');
+  assert.equal(sessionIdInText('opencode', opencode), 'ses_test');
+  assert.equal(sessionIdInText('claude', '{"type":"assistant"}\n'), null);
 });

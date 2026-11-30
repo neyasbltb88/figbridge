@@ -40,7 +40,18 @@ function scoreOf(report) {
   return report && report.score && typeof report.score === 'object' ? report.score : report || {};
 }
 
-function scoreLine(report, threshold) {
+export function worstFrame(frames) {
+  if (!Array.isArray(frames) || frames.length === 0) return null;
+  return frames.reduce((worst, frame) => {
+    const a = scoreOf(worst);
+    const b = scoreOf(frame);
+    if ((b.total ?? Infinity) < (a.total ?? Infinity)) return frame;
+    if (b.total === a.total && (b.similarity ?? Infinity) < (a.similarity ?? Infinity)) return frame;
+    return worst;
+  });
+}
+
+function scoreLine(report, threshold, worstTitle = '') {
   const score = scoreOf(report);
   const achieved = score.total >= threshold;
   const bPoints = (score.similarity ?? 0) * 0.3;
@@ -49,23 +60,43 @@ function scoreLine(report, threshold) {
     .filter((code) => typeof parts[code] === 'number')
     .map((code) => `${code} ${fmt(parts[code])}`)
     .join(', ');
+  const worstNote = worstTitle ? ` (худший кадр: «${worstTitle}»)` : '';
   return [
-    `**total ${fmt(score.total)} из 100** — порог ${fmt(threshold)} ${achieved ? 'достигнут' : 'не достигнут'}.`,
+    `**total ${fmt(score.total)} из 100**${worstNote} — порог ${fmt(threshold)} ${achieved ? 'достигнут' : 'не достигнут'}.`,
     '',
     `- Структура A: ${fmt(score.structure)} из 70 (lint_layout ${fmt(parts.A)} из 66).`,
     `- Сходство B: ${fmt(bPoints)} из 30 — similarity ${fmt(score.similarity)}${bParts ? ` (${bParts})` : ''}.`,
   ].join('\n');
 }
 
-function passesLine(stats, threshold) {
+function framesTable(frames, threshold) {
+  const rows = frames.map((frame, index) => {
+    const s = scoreOf(frame);
+    const bPoints = (s.similarity ?? 0) * 0.3;
+    const reached = typeof threshold === 'number' ? (s.total >= threshold ? 'да' : 'нет') : '—';
+    const structural = typeof frame.structuralFindings === 'number' ? String(frame.structuralFindings) : '—';
+    return `| ${frame.index ?? index + 1} | ${cell(frame.title)} | ${fmt(s.total)} | ${fmt(s.structure)} | ${fmt(bPoints)} (${fmt(s.similarity)}) | ${structural} | ${reached} |`;
+  });
+  return [
+    '| # | Кадр | total | Структура A | Сходство B (similarity) | Находки A | Порог |',
+    '|---|---|---|---|---|---|---|',
+    ...rows,
+  ].join('\n');
+}
+
+function passesLine(stats, threshold, { hasFrames = false } = {}) {
   const passes = stats.scores || [];
+  const label = hasFrames ? 'Оценок `score_layout` в журнале' : 'Проходов `score_layout`';
   if (passes.length === 0) {
-    return `Проходов \`score_layout\`: ${stats.scoreCalls || 0}; баллов в журнале нет.`;
+    return `${label}: ${stats.scoreCalls || 0}; баллов в журнале нет.`;
   }
   const values = passes.map((s) => fmt(s.total)).join(' → ');
+  if (hasFrames) {
+    return `${label}: ${Math.max(stats.scoreCalls || 0, passes.length)} (${values}).`;
+  }
   const reachedAt = passes.findIndex((s) => typeof threshold === 'number' && s.total >= threshold);
   const note = reachedAt >= 0 ? `; порог ${fmt(threshold)} достигнут на проходе ${reachedAt + 1}` : '';
-  return `Проходов \`score_layout\`: ${Math.max(stats.scoreCalls || 0, passes.length)} (${values})${note}.`;
+  return `${label}: ${Math.max(stats.scoreCalls || 0, passes.length)} (${values})${note}.`;
 }
 
 function findingsSection(score) {
@@ -101,20 +132,29 @@ export function buildReport(run) {
   ];
   const effort = run.effortResolved || run.effort;
   if (effort) lines.push(`- Effort: \`${effort}\``);
+  const hasFrames = Array.isArray(run.frames) && run.frames.length > 0;
+  const worst = hasFrames ? worstFrame(run.frames) : null;
   lines.push(
     `- Порог \`score_layout\`: ${run.threshold}`,
     `- Исходник: \`${run.source}\` (отчёт \`${run.name}\`)`,
+    ...(run.viewport ? [`- Viewport: \`${run.viewport}\``] : []),
     `- Страница: «${run.page}»`,
     `- Начат: ${dateText(started)}`,
     `- Длительность: ${formatDuration(run.endedAt - started)}`,
+    ...(run.sessionDir
+      ? [`- Разбор сессии: [\`${run.sessionDir}\`](${run.sessionDir}) ([\`analysis.txt\`](${run.sessionDir}analysis.txt), [\`dump.txt\`](${run.sessionDir}dump.txt))`]
+      : run.sessionWarning
+        ? [`- Разбор сессии: ⚠️ ${run.sessionWarning}`]
+        : []),
     ...(run.timedOut ? [`- Агент остановлен по таймауту`] : []),
     ...(run.agentWarning ? [`- Предупреждение: ${run.agentWarning}`] : []),
     '',
     '## Итог',
     '',
-    scoreLine(run.score, run.threshold),
+    scoreLine(run.score, run.threshold, worst ? worst.title : ''),
+    ...(hasFrames ? ['', framesTable(run.frames, run.threshold)] : []),
     '',
-    passesLine(run.stats, run.threshold),
+    passesLine(run.stats, run.threshold, { hasFrames }),
     '',
     '## Процесс',
     '',
@@ -137,7 +177,13 @@ export function buildReport(run) {
       .join('\n');
     lines.push('', 'Ошибки:', '', '| Инструмент | Текст |', '|---|---|', rows);
   }
-  lines.push('', '## Находки `score.json`', '', findingsSection(run.score));
+  lines.push(
+    '',
+    '## Находки `score.json`',
+    '',
+    ...(worst ? [`Худший кадр: «${worst.title}».`, ''] : []),
+    findingsSection(run.score),
+  );
   lines.push('', '## Ответ модели', '');
   const final = String(run.stats.final || '').trim();
   const total = fmt(scoreOf(run.score).total);
@@ -151,15 +197,18 @@ export function buildReport(run) {
           .join('\n')
       : '—',
   );
+  const frameTag = run.screens && run.screens.frame ? ` (${run.screens.frame})` : '';
+  const sourceCaption = `Исходник: ${run.source}${frameTag}`;
+  const resultCaption = `Результат${frameTag}: total ${total}, порог ${fmt(run.threshold)} ${reached ? 'достигнут' : 'не достигнут'}`;
   lines.push(
     '',
-    `![Исходник: ${run.source}](${run.screens.source})`,
+    `![${sourceCaption}](${run.screens.source})`,
     '',
-    `*Исходник: ${run.source}*`,
+    `*${sourceCaption}*`,
     '',
-    `![Результат: total ${total}, порог ${fmt(run.threshold)} ${reached ? 'достигнут' : 'не достигнут'}](${run.screens.result})`,
+    `![${resultCaption}](${run.screens.result})`,
     '',
-    `*Результат: total ${total}, порог ${fmt(run.threshold)} ${reached ? 'достигнут' : 'не достигнут'}*`,
+    `*${resultCaption}*`,
     '',
   );
   return lines.join('\n');
@@ -174,8 +223,10 @@ function summaryRow(run) {
   ];
   if (run.status === 'ok') {
     const score = scoreOf(run.score);
+    const worst = Array.isArray(run.frames) && run.frames.length > 0 ? worstFrame(run.frames) : null;
+    const worstNote = worst ? ` (${worst.title})` : '';
     cells.push(
-      `${fmt(score.total)}${run.agentWarning ? ' ⚠️' : ''}`,
+      `${fmt(score.total)}${worstNote}${run.agentWarning ? ' ⚠️' : ''}`,
       score.total >= run.threshold ? 'да' : 'нет',
       run.stats.scores.length || run.stats.scoreCalls || 0,
       run.stats.mcpCalls,

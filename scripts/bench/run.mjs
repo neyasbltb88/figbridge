@@ -8,18 +8,21 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { loadConfig, selectRecord, reportName, pageName, stamp } from './config.mjs';
-import { lastErrorInText, parseLog } from './logs.mjs';
+import { loadConfig, selectRecord, reportName, pageName, stamp, isHtmlSource } from './config.mjs';
+import { lastErrorInText, parseLog, sessionIdInText } from './logs.mjs';
 import { RunProgress, JournalTail, formatElapsed } from './live.mjs';
-import { buildReport, buildSummary, dateText } from './report.mjs';
+import { buildReport, buildSummary, dateText, worstFrame } from './report.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..');
 const resultsRoot = path.join(repoRoot, 'benchmark', 'results');
 const screensRoot = path.join(resultsRoot, 'screens');
+const sessionsRoot = path.join(resultsRoot, 'sessions');
 const runsLog = path.join(resultsRoot, 'runs.jsonl');
+const analyzeScript = path.join(repoRoot, 'scripts', 'sessions', 'analyze-session.mjs');
 const port = 1994;
 const SCORE_TIMEOUT_MS = 10 * 60 * 1000;
+const ANALYZE_TIMEOUT_MS = 60 * 1000;
 
 const bin = path.join(repoRoot, 'bin', process.platform === 'win32' ? 'figma-mcp-go.exe' : 'figma-mcp-go');
 
@@ -248,20 +251,61 @@ async function checkPlugin(ref) {
   fail(`figma-mcp-go score не работает (код ${probe.code}). ${tail(path.join(dir, 'stderr.txt'))}`);
 }
 
-function safeName(name) {
+export function safeName(
+  name,
+  {
+    resultsDir = resultsRoot,
+    sessionsDir = sessionsRoot,
+    workRoot = path.join(os.tmpdir(), 'figma-bench'),
+  } = {},
+) {
   let candidate = name;
-  let n = 2;
-  while (fs.existsSync(path.join(resultsRoot, `${candidate}.md`))) {
-    candidate = `${name}-${n++}`;
+  let suffix = 0;
+  const taken = (id) =>
+    fs.existsSync(path.join(resultsDir, `${id}.md`)) ||
+    fs.existsSync(path.join(sessionsDir, id)) ||
+    fs.existsSync(path.join(workRoot, id));
+  while (taken(candidate)) {
+    suffix = suffix === 0 ? 2 : suffix + 1;
+    candidate = `${name}-${suffix}`;
   }
   return candidate;
 }
 
-function promptFor(run, page, sourceFile) {
+export function uniquePageName(basePage, baseName, actualName) {
+  if (actualName === baseName || !actualName.startsWith(`${baseName}-`)) return basePage;
+  const n = actualName.slice(baseName.length + 1);
+  return `${basePage} (${n})`;
+}
+
+// copySource copies the source file — or, when it sits in a subfolder of benchmark/sources/, that
+// whole subfolder minus earlier *.figma converter outputs — into workDir.
+export function copySource(run, workDir, sourcesRoot = path.join(repoRoot, 'benchmark', 'sources')) {
+  const rel = String(run.source).replace(/\\/g, '/');
+  const sourcePath = path.join(workDir, ...rel.split('/'));
+  if (run.sourceSubdir) {
+    const srcDir = path.join(sourcesRoot, run.sourceSubdir);
+    const dstDir = path.join(workDir, run.sourceSubdir);
+    fs.cpSync(srcDir, dstDir, {
+      recursive: true,
+      filter: (src) => !path.basename(src).endsWith('.figma'),
+    });
+  } else {
+    fs.mkdirSync(path.dirname(sourcePath), { recursive: true });
+    fs.copyFileSync(run.sourcePath, sourcePath);
+  }
+  return { sourceFile: rel, sourcePath };
+}
+
+export function promptFor(run, page, sourceFile = run.source) {
+  if (run.isHtml || isHtmlSource(sourceFile)) {
+    const vp = run.viewport ? ` Размер слайда (viewport): ${run.viewport}.` : '';
+    return `Сверстай макет в Figma из файла ${sourceFile} (лежит в текущей папке).${vp} Порог качества score_layout: ${run.threshold}. Сначала создай новую страницу «${page}» и верстай на ней.`;
+  }
   return `Сверстай этот макет в Figma: ${sourceFile} (лежит в текущей папке). Порог качества score_layout: ${run.threshold}. Сначала создай новую страницу «${page}» и верстай на ней.`;
 }
 
-function runArgs(run, prompt, sourceFile) {
+export function runArgs(run, prompt, sourceFile) {
   if (run.agent === 'claude') {
     const args = ['-p', prompt, '--model', run.model];
     if (run.effort) args.push('--effort', run.effort);
@@ -275,15 +319,16 @@ function runArgs(run, prompt, sourceFile) {
     return agentCommand('claude', args);
   }
   const model = run.effort ? `${run.model}#${run.effort}` : run.model;
-  return agentCommand('opencode', [
+  const opencodeArgs = [
     'run',
     '--standalone',
     '--auto',
     '--format', 'json',
     '--model', model,
-    '--file', sourceFile,
-    prompt,
-  ]);
+  ];
+  if (!run.isHtml && !isHtmlSource(sourceFile)) opencodeArgs.push('--file', sourceFile);
+  opencodeArgs.push(prompt);
+  return agentCommand('opencode', opencodeArgs);
 }
 
 function writeMcpConfigs(workDir) {
@@ -319,15 +364,186 @@ function statsRecord(stats) {
   };
 }
 
+// captureSession copies the raw agent journal into benchmark/results/sessions/<name>/ and runs
+// analyze-session.mjs to write analysis.txt, analysis.json and dump.txt. Never throws.
+async function captureSession({ name, agent, workDir, logPath, errPath, sessionId }) {
+  try {
+    const outDir = path.join(sessionsRoot, name);
+    fs.mkdirSync(outDir, { recursive: true });
+    if (fs.existsSync(logPath)) fs.copyFileSync(logPath, path.join(outDir, 'log.jsonl'));
+    if (fs.existsSync(errPath)) fs.copyFileSync(errPath, path.join(outDir, 'err.txt'));
+    if (!sessionId) {
+      return { sessionDir: null, sessionWarning: 'id сессии не найден в журнале' };
+    }
+    const baseArgs = [analyzeScript, '--project', workDir, '--session', sessionId, '--agent', agent];
+    const jobs = [
+      { file: 'analysis.txt', extra: [] },
+      { file: 'analysis.json', extra: ['--json'] },
+      { file: 'dump.txt', extra: ['--dump'] },
+    ];
+    const stderrPath = path.join(workDir, 'analyze.err');
+    for (const job of jobs) {
+      if (interrupted) return { sessionDir: null, sessionWarning: 'прерван' };
+      const outPath = path.join(outDir, job.file);
+      const res = await runProcess({
+        command: process.execPath,
+        args: [...baseArgs, ...job.extra],
+        cwd: repoRoot,
+        stdoutPath: outPath,
+        stderrPath,
+        timeoutMs: ANALYZE_TIMEOUT_MS,
+      });
+      if (res.timedOut) return { sessionDir: null, sessionWarning: `${job.file}: таймаут разбора` };
+      if (res.code !== 0 || !fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
+        const why = tail(stderrPath, 200) || res.error || `код ${res.code}`;
+        return { sessionDir: null, sessionWarning: `${job.file}: ${why}` };
+      }
+    }
+    return { sessionDir: `sessions/${name}/`, sessionWarning: null };
+  } catch (err) {
+    return { sessionDir: null, sessionWarning: err.message };
+  }
+}
+
+async function runScoreOnce({ args, workDir, scoreDir, tag = 'score' }) {
+  const stdoutPath = path.join(workDir, `${tag}.out`);
+  const stderrPath = path.join(workDir, `${tag}.err`);
+  const scoreRun = await runProcess({
+    command: bin,
+    args,
+    cwd: workDir,
+    stdoutPath,
+    stderrPath,
+    timeoutMs: SCORE_TIMEOUT_MS,
+  });
+  if (interrupted) return { interrupted: true };
+  const scoreFile = path.join(scoreDir, 'score.json');
+  if (scoreRun.timedOut || scoreRun.code !== 0 || !fs.existsSync(scoreFile)) {
+    const scoreWhy = scoreRun.timedOut
+      ? 'оценка не уложилась в 10 мин'
+      : `figma-mcp-go score: ${tail(stderrPath) || `код ${scoreRun.code}`}`;
+    return { ok: false, scoreWhy };
+  }
+  try {
+    return { ok: true, score: JSON.parse(fs.readFileSync(scoreFile, 'utf8')) };
+  } catch (err) {
+    return { ok: false, scoreWhy: `score.json не разбирается: ${err.message}` };
+  }
+}
+
+// scoreTarget runs figma-mcp-go score: --page for an image run, --page + --name from summary.json
+// for an HTML run (frame by frame for a board, taking the worst frame as the run's total).
+async function scoreTarget({ run, page, sourcePath, workDir, progress }) {
+  const scoreDir = path.join(workDir, 'score');
+  if (!run.isHtml && !isHtmlSource(run.source)) {
+    const one = await runScoreOnce({
+      args: ['score', '--page', page, '--ref', sourcePath, '--out', scoreDir],
+      workDir,
+      scoreDir,
+    });
+    if (one.interrupted || !one.ok) return one;
+    return {
+      ok: true,
+      score: one.score,
+      frames: null,
+      sourceImagePath: sourcePath,
+      resultImagePath: path.join(scoreDir, 'result.png'),
+      screenFrame: null,
+    };
+  }
+
+  const figmaDir = `${sourcePath.replace(/\.[^.\\/]+$/, '')}.figma`;
+  const summaryPath = path.join(figmaDir, 'summary.json');
+  if (!fs.existsSync(summaryPath)) {
+    return { ok: false, scoreWhy: 'оценка не выполнена: нет summary.json (модель не вызвала html_to_tree)' };
+  }
+  let summary;
+  try {
+    summary = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+  } catch (err) {
+    return { ok: false, scoreWhy: `summary.json не разбирается: ${err.message}` };
+  }
+
+  if (Array.isArray(summary.frameRefs) && summary.frameRefs.length > 0) {
+    const collected = [];
+    for (const [idx, fr] of summary.frameRefs.entries()) {
+      const num = idx + 1;
+      const refPath = fr.file ? path.join(figmaDir, ...String(fr.file).split('/')) : '';
+      if (!refPath || !fs.existsSync(refPath)) {
+        return { ok: false, scoreWhy: `кадр «${fr.title}»: нет эталона ${fr.file || '(пусто)'}` };
+      }
+      progress.set('score', 'running', `кадр ${num}/${summary.frameRefs.length}: ${fr.title}`);
+      const frameDir = path.join(scoreDir, `frame-${String(num).padStart(2, '0')}`);
+      const one = await runScoreOnce({
+        args: ['score', '--page', page, '--name', fr.title, '--ref', refPath, '--out', frameDir],
+        workDir,
+        scoreDir: frameDir,
+        tag: `score-${String(num).padStart(2, '0')}`,
+      });
+      if (one.interrupted) return one;
+      if (!one.ok) return { ok: false, scoreWhy: `кадр «${fr.title}»: ${one.scoreWhy}` };
+      collected.push({
+        index: num,
+        title: fr.title,
+        refPath,
+        resultPath: path.join(frameDir, 'result.png'),
+        report: one.score,
+      });
+    }
+    const frames = collected.map((c) => ({
+      index: c.index,
+      title: c.title,
+      score: c.report.score,
+      structuralFindings: c.report.structuralFindings,
+      findings: c.report.findings,
+    }));
+    const worstMeta = worstFrame(frames);
+    const worst = collected.find((c) => c.index === worstMeta.index) || collected[0];
+    return {
+      ok: true,
+      score: worst.report,
+      frames,
+      sourceImagePath: worst.refPath,
+      resultImagePath: worst.resultPath,
+      screenFrame: worst.title,
+    };
+  }
+
+  const refPath = path.join(figmaDir, 'reference.png');
+  if (!fs.existsSync(refPath)) {
+    return { ok: false, scoreWhy: 'оценка не выполнена: нет reference.png в выводе html_to_tree' };
+  }
+  const screenNode = summary.screen
+    ? (summary.outline || []).find((n) => n.key === summary.screen)
+    : null;
+  const frameName = (screenNode && screenNode.name) || summary.root?.name;
+  if (!frameName) {
+    return { ok: false, scoreWhy: 'оценка не выполнена: в summary.json нет имени экранного фрейма' };
+  }
+  const one = await runScoreOnce({
+    args: ['score', '--page', page, '--name', frameName, '--ref', refPath, '--out', scoreDir],
+    workDir,
+    scoreDir,
+  });
+  if (one.interrupted || !one.ok) return one;
+  return {
+    ok: true,
+    score: one.score,
+    frames: null,
+    sourceImagePath: refPath,
+    resultImagePath: path.join(scoreDir, 'result.png'),
+    screenFrame: null,
+  };
+}
+
 async function runOne(run) {
   const startedAt = new Date();
-  const name = safeName(reportName(run, startedAt));
-  const page = pageName(run, startedAt);
+  const baseName = reportName(run, startedAt);
+  const name = safeName(baseName);
+  const page = uniquePageName(pageName(run, startedAt), baseName, name);
   const workDir = path.join(os.tmpdir(), 'figma-bench', name);
   fs.mkdirSync(workDir, { recursive: true });
-  const sourceFile = run.source;
-  const sourcePath = path.join(workDir, sourceFile);
-  fs.copyFileSync(run.sourcePath, sourcePath);
+  const { sourceFile, sourcePath } = copySource(run, workDir);
   writeMcpConfigs(workDir);
   const prompt = promptFor(run, page, sourceFile);
   const logPath = path.join(workDir, 'log.jsonl');
@@ -382,12 +598,26 @@ async function runOne(run) {
     }
 
     let stats;
+    let rawLog = '';
     try {
-      stats = parseLog(run.agent, fs.readFileSync(logPath, 'utf8'));
+      rawLog = fs.readFileSync(logPath, 'utf8');
+      stats = parseLog(run.agent, rawLog);
     } catch (err) {
       stats = null;
       result.error = result.error || `журнал не читается: ${err.message}`;
     }
+
+    const sessionId = (stats && stats.sessionId) || sessionIdInText(run.agent, rawLog);
+    const session = await captureSession({
+      name,
+      agent: run.agent,
+      workDir,
+      logPath,
+      errPath,
+      sessionId,
+    });
+    base.sessionDir = session.sessionDir || undefined;
+    base.sessionWarning = session.sessionWarning || undefined;
 
     const why = result.timedOut
       ? `таймаут ${run.timeoutMin} мин`
@@ -422,17 +652,8 @@ async function runOne(run) {
     base.agentWarning = agentWarning || undefined;
 
     progress.set('score', 'running');
-    const scoreDir = path.join(workDir, 'score');
-    const scoreRun = await runProcess({
-      command: bin,
-      args: ['score', '--page', page, '--ref', sourcePath, '--out', scoreDir],
-      cwd: workDir,
-      stdoutPath: path.join(workDir, 'score.out'),
-      stderrPath: path.join(workDir, 'score.err'),
-      timeoutMs: SCORE_TIMEOUT_MS,
-    });
-    const scoreFile = path.join(scoreDir, 'score.json');
-    if (interrupted) {
+    const scored = await scoreTarget({ run, page, sourcePath, workDir, progress });
+    if (scored.interrupted || interrupted) {
       progress.set('score', 'warn', 'прерван');
       progress.skip('report');
       progress.set('result', 'fail', 'прерван');
@@ -440,32 +661,20 @@ async function runOne(run) {
       appendRunsLog(logRecord(entry, null));
       return entry;
     }
-    if (scoreRun.timedOut || scoreRun.code !== 0 || !fs.existsSync(scoreFile)) {
-      const scoreWhy = scoreRun.timedOut
-        ? 'оценка не уложилась в 10 мин'
-        : `figma-mcp-go score: ${tail(path.join(workDir, 'score.err')) || `код ${scoreRun.code}`}`;
-      const error = base.agentWarning ? `${scoreWhy} (агент: ${base.agentWarning})` : scoreWhy;
-      progress.set('score', 'fail', scoreWhy);
+    if (!scored.ok) {
+      const error = base.agentWarning ? `${scored.scoreWhy} (агент: ${base.agentWarning})` : scored.scoreWhy;
+      progress.set('score', 'fail', scored.scoreWhy);
       progress.skip('report');
       progress.set('result', 'fail', 'не оценён');
       const entry = { ...base, status: 'failed', error, stats };
       appendRunsLog(logRecord(entry, null));
       return entry;
     }
-    let score;
-    try {
-      score = JSON.parse(fs.readFileSync(scoreFile, 'utf8'));
-    } catch (err) {
-      const scoreWhy = `score.json не разбирается: ${err.message}`;
-      const error = base.agentWarning ? `${scoreWhy} (агент: ${base.agentWarning})` : scoreWhy;
-      progress.set('score', 'fail', scoreWhy);
-      progress.skip('report');
-      progress.set('result', 'fail', 'не оценён');
-      const entry = { ...base, status: 'failed', error, stats };
-      appendRunsLog(logRecord(entry, null));
-      return entry;
-    }
-    progress.set('score', 'done', `total ${score.score.total}`);
+    const { score, frames } = scored;
+    const scoreDetail = frames
+      ? `total ${score.score.total} (худший из ${frames.length}: ${scored.screenFrame})`
+      : `total ${score.score.total}`;
+    progress.set('score', 'done', scoreDetail);
     progress.live({ score: score.score.total });
 
     progress.set('report', 'running');
@@ -477,19 +686,24 @@ async function runOne(run) {
       return stopped;
     }
     fs.mkdirSync(screensRoot, { recursive: true });
-    const sourceExt = path.extname(run.source).toLowerCase() || '.png';
+    const sourceExt = path.extname(scored.sourceImagePath).toLowerCase() || '.png';
     const sourceShot = `${name}-source${sourceExt}`;
     const resultShot = `${name}-result.png`;
-    fs.copyFileSync(sourcePath, path.join(screensRoot, sourceShot));
-    fs.copyFileSync(path.join(scoreDir, 'result.png'), path.join(screensRoot, resultShot));
+    fs.copyFileSync(scored.sourceImagePath, path.join(screensRoot, sourceShot));
+    fs.copyFileSync(scored.resultImagePath, path.join(screensRoot, resultShot));
 
     const entry = {
       ...base,
       status: 'ok',
       stats,
       score,
+      frames: frames || undefined,
       timedOut: result.timedOut || undefined,
-      screens: { source: `screens/${sourceShot}`, result: `screens/${resultShot}` },
+      screens: {
+        source: `screens/${sourceShot}`,
+        result: `screens/${resultShot}`,
+        ...(scored.screenFrame ? { frame: scored.screenFrame } : {}),
+      },
     };
     const report = buildReport(entry);
     fs.mkdirSync(resultsRoot, { recursive: true });
@@ -502,7 +716,11 @@ async function runOne(run) {
       return stopped;
     }
     appendRunsLog(logRecord(entry, score));
-    progress.set('report', 'done', 'отчёт, скрины, runs.jsonl');
+    if (session.sessionWarning) {
+      progress.set('report', 'warn', `разбор сессии: ${session.sessionWarning}`);
+    } else {
+      progress.set('report', 'done', 'отчёт, скрины, сессия, runs.jsonl');
+    }
     const reached = score.score.total >= run.threshold;
     progress.set(
       'result',
@@ -527,17 +745,29 @@ function logRecord(entry, score) {
     effort: entry.effortResolved || entry.effort || null,
     threshold: entry.threshold,
     source: entry.source,
+    ...(entry.viewport ? { viewport: entry.viewport } : {}),
     page: entry.page,
     status: entry.status,
     total: score ? score.score.total : null,
     structure: score ? score.score.structure : null,
     similarity: score ? score.score.similarity : null,
     achieved: score ? score.score.total >= entry.threshold : null,
+    ...(entry.frames
+      ? {
+          frames: entry.frames.map((f) => ({
+            title: f.title,
+            total: f.score.total,
+            structure: f.score.structure,
+            similarity: f.score.similarity,
+          })),
+        }
+      : {}),
     stats: entry.stats ? statsRecord(entry.stats) : null,
     timedOut: entry.timedOut || false,
     agentWarning: entry.agentWarning || null,
     error: entry.error || null,
     report: entry.status === 'ok' ? `benchmark/results/${entry.name}.md` : null,
+    ...(entry.sessionDir ? { session: `benchmark/results/${entry.sessionDir}` } : {}),
   };
 }
 
@@ -548,7 +778,8 @@ function printDryRun(runs) {
     const name = reportName(run, now);
     const page = pageName(run, now);
     const effort = ` · effort ${run.effortResolved}`;
-    console.log(`${i + 1}. ${run.agent}${effort} · ${run.model} · ${run.source} · t${run.threshold} → ${name}.md`);
+    const vp = run.viewport ? ` · viewport ${run.viewport}` : '';
+    console.log(`${i + 1}. ${run.agent}${effort} · ${run.model} · ${run.source}${vp} · t${run.threshold} → ${name}.md`);
     console.log(`   страница «${page}», рабочая папка %TEMP%/figma-bench/${name}/`);
   });
 }
@@ -609,7 +840,9 @@ async function main() {
   setImmediate(() => process.exit(code));
 }
 
-main().catch((err) => {
-  console.error(err && err.stack ? err.stack : String(err));
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exit(1);
+  });
+}
