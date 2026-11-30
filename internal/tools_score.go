@@ -206,15 +206,30 @@ func ScoreLayout(ctx context.Context, node *Node, nodeID, referencePath string) 
 	return b, png, err
 }
 
-// RootOfPage finds the screen to score on a page by its name: the largest top-level frame other
-// than "Components".
-func RootOfPage(ctx context.Context, node sender, page string) (string, error) {
+// resolvePage finds a page by name, or — when page is empty — returns Figma's current page.
+func resolvePage(ctx context.Context, node sender, page string) (string, string, error) {
+	if page == "" {
+		resp, err := node.Send(ctx, "get_metadata", nil, map[string]interface{}{})
+		if err == nil && resp.Error != "" {
+			err = fmt.Errorf("%s", resp.Error)
+		}
+		if err != nil {
+			return "", "", fmt.Errorf("get_metadata: %v", err)
+		}
+		m, _ := resp.Data.(map[string]interface{})
+		id, _ := m["currentPageId"].(string)
+		name, _ := m["currentPageName"].(string)
+		if id == "" {
+			return "", "", fmt.Errorf("get_metadata returned no currentPageId")
+		}
+		return id, name, nil
+	}
 	resp, err := node.Send(ctx, "get_pages", nil, map[string]interface{}{})
 	if err == nil && resp.Error != "" {
 		err = fmt.Errorf("%s", resp.Error)
 	}
 	if err != nil {
-		return "", fmt.Errorf("get_pages: %v", err)
+		return "", "", fmt.Errorf("get_pages: %v", err)
 	}
 	var pages struct {
 		Pages []struct{ ID, Name string } `json:"pages"`
@@ -230,9 +245,19 @@ func RootOfPage(ctx context.Context, node sender, page string) (string, error) {
 		}
 	}
 	if pageID == "" {
-		return "", fmt.Errorf("no page named %q; the pages: %q", page, names)
+		return "", "", fmt.Errorf("no page named %q; the pages: %q", page, names)
 	}
-	resp, err = node.Send(ctx, "get_metadata", nil, map[string]interface{}{"nodeId": pageID, "depth": float64(1)})
+	return pageID, page, nil
+}
+
+// RootOfPage finds the screen to score on a page by its name: the largest top-level frame other
+// than "Components".
+func RootOfPage(ctx context.Context, node sender, page string) (string, error) {
+	pageID, _, err := resolvePage(ctx, node, page)
+	if err != nil {
+		return "", err
+	}
+	resp, err := node.Send(ctx, "get_metadata", nil, map[string]interface{}{"nodeId": pageID, "depth": float64(1)})
 	if err == nil && resp.Error != "" {
 		err = fmt.Errorf("%s", resp.Error)
 	}
@@ -272,4 +297,153 @@ func RootOfPage(ctx context.Context, node sender, page string) (string, error) {
 		return "", fmt.Errorf("page %q has no top-level frame besides Components", page)
 	}
 	return best, nil
+}
+
+type xmlElem struct {
+	tag      string
+	id       string
+	name     string
+	width    string
+	height   string
+	hidden   bool
+	children []*xmlElem
+}
+
+func parseMetadataXML(doc string) *xmlElem {
+	dec := xml.NewDecoder(strings.NewReader(doc))
+	var stack []*xmlElem
+	var root *xmlElem
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			el := &xmlElem{tag: t.Name.Local}
+			for _, a := range t.Attr {
+				switch a.Name.Local {
+				case "id":
+					el.id = a.Value
+				case "name":
+					el.name = a.Value
+				case "width":
+					el.width = a.Value
+				case "height":
+					el.height = a.Value
+				case "hidden":
+					el.hidden = a.Value == "true"
+				}
+			}
+			if len(stack) == 0 {
+				root = el
+			} else {
+				parent := stack[len(stack)-1]
+				parent.children = append(parent.children, el)
+			}
+			stack = append(stack, el)
+		case xml.EndElement:
+			if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+		}
+	}
+	return root
+}
+
+// isComponentsWrapper reports whether el is html_to_tree's [screen, Components] layout wrapper.
+func isComponentsWrapper(el *xmlElem) bool {
+	if el.tag != "frame" {
+		return false
+	}
+	for _, c := range el.children {
+		if c.tag == "frame" && c.name == "Components" {
+			return true
+		}
+	}
+	return false
+}
+
+func collectFramesByName(parent *xmlElem, want string, out *[]*xmlElem) {
+	for _, c := range parent.children {
+		if c.hidden || c.name == "Components" {
+			continue
+		}
+		if c.tag == "section" {
+			collectFramesByName(c, want, out)
+			continue
+		}
+		if c.tag != "frame" {
+			continue
+		}
+		if isComponentsWrapper(c) {
+			collectFramesByName(c, want, out)
+			continue
+		}
+		if c.name == want {
+			*out = append(*out, c)
+			continue
+		}
+		collectFramesByName(c, want, out)
+	}
+}
+
+func listCandidateFrames(parent *xmlElem, depth int, out *[]string) {
+	if depth > 3 {
+		return
+	}
+	for _, c := range parent.children {
+		if c.hidden || c.name == "Components" {
+			continue
+		}
+		if c.tag == "section" || isComponentsWrapper(c) {
+			listCandidateFrames(c, depth+1, out)
+			continue
+		}
+		if c.tag == "frame" {
+			*out = append(*out, c.name)
+			listCandidateFrames(c, depth+1, out)
+		}
+	}
+}
+
+// FrameOfPage finds a frame by name on the named page (or Figma's current page when page is empty).
+// Multiple matching sibling frames fail with their ids and sizes so the caller can pass --node.
+func FrameOfPage(ctx context.Context, node sender, page, name string) (string, error) {
+	pageID, pageLabel, err := resolvePage(ctx, node, page)
+	if err != nil {
+		return "", err
+	}
+	resp, err := node.Send(ctx, "get_metadata", nil, map[string]interface{}{"nodeId": pageID, "depth": float64(4)})
+	if err == nil && resp.Error != "" {
+		err = fmt.Errorf("%s", resp.Error)
+	}
+	if err != nil {
+		return "", fmt.Errorf("get_metadata: %v", err)
+	}
+	m, _ := resp.Data.(map[string]interface{})
+	doc, _ := m["xml"].(string)
+	root := parseMetadataXML(doc)
+	if root == nil {
+		return "", fmt.Errorf("page %q returned empty metadata", pageLabel)
+	}
+	var matches []*xmlElem
+	collectFramesByName(root, name, &matches)
+	if len(matches) == 0 {
+		var names []string
+		listCandidateFrames(root, 1, &names)
+		return "", fmt.Errorf("page %q has no frame named %q; frames: %q", pageLabel, name, names)
+	}
+	if len(matches) > 1 {
+		items := make([]string, len(matches))
+		for i, f := range matches {
+			if f.width != "" && f.height != "" {
+				items[i] = fmt.Sprintf("%s (%sx%s)", f.id, f.width, f.height)
+			} else {
+				items[i] = f.id
+			}
+		}
+		return "", fmt.Errorf("page %q has %d frames named %q: %s (pass --node <id>)", pageLabel, len(matches), name, strings.Join(items, ", "))
+	}
+	return matches[0].id, nil
 }

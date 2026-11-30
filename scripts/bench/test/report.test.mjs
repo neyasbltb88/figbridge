@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { parseClaudeLog } from '../logs.mjs';
 import { buildReport, buildSummary, formatDuration } from '../report.mjs';
+import { copySource, promptFor, runArgs, safeName, uniquePageName } from '../run.mjs';
 
 const score = {
   score: {
@@ -121,4 +124,131 @@ test('an agent warning and the pass that reached the threshold are named', () =>
 test('a duration is written in minutes and seconds', () => {
   assert.equal(formatDuration(17 * 60 * 1000 + 4000), '17 мин 4 с');
   assert.equal(formatDuration(4000), '4 с');
+});
+
+test('a board HTML run renders the per-frame table, session link and worst frame in the summary', () => {
+  const frames = [
+    { index: 1, title: '00 — Концепция', score: { total: 97.4, structure: 70, similarity: 91.3 }, structuralFindings: 0 },
+    { index: 2, title: '04 — Графика', score: { total: 88.5, structure: 66, similarity: 75, parts: { A: 62, B1: 80, B2: 72, B3: 74, B4: 74 } }, structuralFindings: 1 },
+    { index: 3, title: '06 — Маркетинг', score: { total: 95.1, structure: 70, similarity: 83.7 }, structuralFindings: 0 },
+  ];
+  const worstScore = {
+    score: frames[1].score,
+    structuralFindings: 1,
+    findings: score.findings,
+  };
+  const board = run({
+    source: 'coffe-html/Nitro Coffee.html',
+    viewport: '1920x1080',
+    threshold: 85,
+    score: worstScore,
+    frames,
+    sessionDir: 'sessions/2026-11-28-0905-kimi-default-Nitro-Coffee-t85/',
+    screens: {
+      source: 'screens/nitro-source.png',
+      result: 'screens/nitro-result.png',
+      frame: '04 — Графика',
+    },
+  });
+  const text = buildReport(board);
+  assert.match(text, /- Viewport: `1920x1080`/);
+  assert.match(text, /- Разбор сессии: \[`sessions\/2026-11-28-0905-kimi-default-Nitro-Coffee-t85\/`\]/);
+  assert.match(text, /\*\*total 88\.5 из 100\*\* \(худший кадр: «04 — Графика»\) — порог 85 достигнут\./);
+  assert.match(text, /\| 1 \| 00 — Концепция \| 97\.4 \| 70 \| 27\.4 \(91\.3\) \| 0 \| да \|/);
+  assert.match(text, /\| 2 \| 04 — Графика \| 88\.5 \| 66 \| 22\.5 \(75\) \| 1 \| да \|/);
+  assert.match(text, /Худший кадр: «04 — Графика»\./);
+  assert.match(text, /\*Результат \(04 — Графика\): total 88\.5, порог 85 достигнут\*/);
+
+  const summary = buildSummary([board], { startedAt: new Date(2026, 10, 28, 9, 5), interrupted: false });
+  assert.match(summary, /\| 88\.5 \(04 — Графика\) \| да \|/);
+});
+
+test('HTML prompt, OpenCode args and subfolder copy exclude stale .figma outputs', (t) => {
+  const htmlPrompt = promptFor(
+    { source: 'coffe-html/Nitro Coffee.html', isHtml: true, viewport: '1920x1080', threshold: 85 },
+    'Bench page',
+  );
+  assert.match(htmlPrompt, /Сверстай макет в Figma из файла coffe-html\/Nitro Coffee\.html \(лежит в текущей папке\)\./);
+  assert.match(htmlPrompt, /Размер слайда \(viewport\): 1920x1080\./);
+
+  const ocHtml = runArgs(
+    { agent: 'opencode', model: 'moonshot/kimi', isHtml: true },
+    htmlPrompt,
+    'coffe-html/Nitro Coffee.html',
+  );
+  assert.ok(!ocHtml.args.includes('--file'), 'OpenCode HTML run must not inline the HTML via --file');
+  const ocPng = runArgs(
+    { agent: 'opencode', model: 'moonshot/kimi', isHtml: false },
+    'prompt',
+    'catalog.png',
+  );
+  assert.ok(ocPng.args.includes('--file'));
+
+  const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+  const tmpBase = path.join(repoRoot, '.claude', 'tmp');
+  fs.mkdirSync(tmpBase, { recursive: true });
+  const root = fs.mkdtempSync(path.join(tmpBase, 'bench-copy-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const sources = path.join(root, 'sources');
+  const work = path.join(root, 'work');
+  fs.mkdirSync(path.join(sources, 'coffe-html', 'Nitro Coffee.figma'), { recursive: true });
+  fs.mkdirSync(path.join(sources, 'coffe-html', 'assets'), { recursive: true });
+  fs.writeFileSync(path.join(sources, 'coffe-html', 'Nitro Coffee.html'), '<h1>ok</h1>');
+  fs.writeFileSync(path.join(sources, 'coffe-html', 'assets', 'logo.svg'), '<svg/>');
+  fs.writeFileSync(path.join(sources, 'coffe-html', 'Nitro Coffee.figma', 'summary.json'), '{}');
+
+  const copied = copySource(
+    {
+      source: 'coffe-html/Nitro Coffee.html',
+      sourcePath: path.join(sources, 'coffe-html', 'Nitro Coffee.html'),
+      sourceSubdir: 'coffe-html',
+    },
+    work,
+    sources,
+  );
+  assert.equal(copied.sourceFile, 'coffe-html/Nitro Coffee.html');
+  assert.ok(fs.existsSync(path.join(work, 'coffe-html', 'Nitro Coffee.html')));
+  assert.ok(fs.existsSync(path.join(work, 'coffe-html', 'assets', 'logo.svg')));
+  assert.ok(!fs.existsSync(path.join(work, 'coffe-html', 'Nitro Coffee.figma')));
+});
+
+test('board report does not claim threshold reached on pass 1 when worst frame is below threshold', () => {
+  const frames = [
+    { index: 1, title: '00 — Концепция', score: { total: 97.4, structure: 70, similarity: 91.3 }, structuralFindings: 0 },
+    { index: 2, title: '04 — Графика', score: { total: 80.0, structure: 62, similarity: 60 }, structuralFindings: 1 },
+  ];
+  const stats = { ...run().stats, scores: [{ total: 97.4 }, { total: 80.0 }], scoreCalls: 2 };
+  const text = buildReport(
+    run({
+      source: 'coffe-html/Nitro Coffee.html',
+      threshold: 85,
+      stats,
+      score: { score: frames[1].score, structuralFindings: 1, findings: [] },
+      frames,
+      screens: { source: 'screens/s.png', result: 'screens/r.png', frame: '04 — Графика' },
+    }),
+  );
+  assert.match(text, /\*\*total 80 из 100\*\* \(худший кадр: «04 — Графика»\) — порог 85 не достигнут\./);
+  assert.match(text, /Оценок `score_layout` в журнале: 2 \(97\.4 → 80\)\./);
+  assert.doesNotMatch(text, /достигнут на проходе/);
+});
+
+test('safeName checks sessions and workDir collisions and uniquePageName carries the suffix', (t) => {
+  const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+  const tmpBase = path.join(repoRoot, '.claude', 'tmp');
+  fs.mkdirSync(tmpBase, { recursive: true });
+  const root = fs.mkdtempSync(path.join(tmpBase, 'bench-safename-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const resultsDir = path.join(root, 'results');
+  const sessionsDir = path.join(root, 'sessions');
+  const workRoot = path.join(root, 'work');
+  fs.mkdirSync(path.join(sessionsDir, '2026-11-29-2316-sonnet-medium-catalog-t85'), { recursive: true });
+  fs.mkdirSync(path.join(workRoot, '2026-11-29-2316-sonnet-medium-catalog-t85-2'), { recursive: true });
+  fs.mkdirSync(resultsDir, { recursive: true });
+
+  const base = '2026-11-29-2316-sonnet-medium-catalog-t85';
+  const next = safeName(base, { resultsDir, sessionsDir, workRoot });
+  assert.equal(next, `${base}-3`);
+  assert.equal(uniquePageName('Bench · catalog · t85', base, base), 'Bench · catalog · t85');
+  assert.equal(uniquePageName('Bench · catalog · t85', base, next), 'Bench · catalog · t85 (3)');
 });

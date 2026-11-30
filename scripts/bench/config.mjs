@@ -36,9 +36,24 @@ export function humanStamp(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-// sourceStem is the source file's name without its extension: it goes into the report name.
+// sourceStem is the source file's name without its extension (spaces turned into "-"): it goes into the report name.
 export function sourceStem(source) {
-  return path.basename(source, path.extname(source));
+  return path.basename(source, path.extname(source)).trim().replace(/\s+/g, '-');
+}
+
+export function isHtmlSource(source) {
+  return /\.html?$/i.test(String(source || ''));
+}
+
+// parseViewport reads "1920x1080" (or "1920×1080") into positive integer width and height.
+export function parseViewport(value) {
+  if (typeof value !== 'string') return null;
+  const m = /^\s*(\d+)\s*[x×]\s*(\d+)\s*$/i.exec(value);
+  if (!m) return null;
+  const width = Number(m[1]);
+  const height = Number(m[2]);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return null;
+  return { width, height, text: `${width}x${height}` };
 }
 
 // resolveEffort is the effort the agent actually runs with. An explicit config value wins; without
@@ -138,24 +153,48 @@ export function loadConfig({ configPath, repoRoot, settingsPath }) {
     if (typeof merged.timeoutMin !== 'number' || !Number.isFinite(merged.timeoutMin) || merged.timeoutMin <= 0) {
       errors.push(`Запись ${record}: "timeoutMin" должен быть числом больше 0`);
     }
+    let viewport = null;
+    if (merged.viewport !== undefined) {
+      viewport = parseViewport(merged.viewport);
+      if (!viewport) {
+        errors.push(`Запись ${record}: "viewport" должен быть строкой вида "1920x1080"`);
+      }
+    }
     if (sources === null || sources.length === 0) {
       errors.push(`Запись ${record}: "source" должен быть именем файла или их непустым массивом`);
       return;
     }
+    const sourcesDir = path.resolve(repoRoot, 'benchmark', 'sources');
     const checked = [];
     for (const source of sources) {
       if (typeof source !== 'string' || source.trim() === '') {
         errors.push(`Запись ${record}: исходник ${JSON.stringify(source)} — не имя файла`);
         continue;
       }
-      const sourcePath = path.join(repoRoot, 'benchmark', 'sources', source);
+      const sourcePath = path.resolve(sourcesDir, source);
+      const rel = path.relative(sourcesDir, sourcePath);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+        errors.push(`Запись ${record}: исходник ${JSON.stringify(source)} вне benchmark/sources/`);
+        continue;
+      }
       if (!fs.existsSync(sourcePath)) {
         errors.push(`Запись ${record}: нет исходника ${JSON.stringify(source)} в benchmark/sources/`);
         continue;
       }
-      checked.push({ source, sourcePath });
+      if (!fs.statSync(sourcePath).isFile()) {
+        errors.push(`Запись ${record}: исходник ${JSON.stringify(source)} — папка, нужен файл`);
+        continue;
+      }
+      const normalized = rel.replace(/\\/g, '/');
+      const parts = normalized.split('/');
+      checked.push({
+        source: normalized,
+        sourcePath,
+        sourceSubdir: parts.length > 1 ? parts[0] : null,
+      });
     }
-    for (const { source, sourcePath } of checked) {
+    for (const { source, sourcePath, sourceSubdir } of checked) {
+      const isHtml = isHtmlSource(source);
       const run = {
         record,
         agent: merged.agent,
@@ -164,8 +203,11 @@ export function loadConfig({ configPath, repoRoot, settingsPath }) {
         effort: merged.effort === undefined ? undefined : merged.effort,
         threshold: merged.threshold,
         timeoutMin: merged.timeoutMin,
+        viewport: viewport && isHtml ? viewport.text : undefined,
         source,
         sourcePath,
+        sourceSubdir,
+        isHtml,
       };
       run.effortResolved = resolveEffort(run, { settingsPath });
       runs.push(run);

@@ -172,7 +172,7 @@ func registerImageTools(s *server.MCPServer) {
 		mcp.WithArray("region", mcp.Description("[x, y, width, height] in pixels of the original; default: the whole picture"), mcp.WithNumberItems()),
 		mcp.WithString("outputPath", mcp.Description("crop: save the crop here as PNG at full size (inside the working directory); a new file — an existing one is refused, so a redone crop takes another name")),
 		mcp.WithNumber("maxSide", mcp.Description("crop without outputPath: longest side of the returned image (default 1000)")),
-		mcp.WithArray("erase", mcp.Description("crop: boxes [[x, y, width, height], …] in pixels of the original to paint over with the surrounding colours"), mcp.Items(map[string]any{"type": "array"})),
+		mcp.WithArray("erase", mcp.Description("crop: boxes [[x, y, width, height], …] in pixels of the original to paint over with the surrounding colours"), mcp.Items(map[string]any{"type": "array", "items": map[string]any{"type": "number"}})),
 		mcp.WithReadOnlyHintAnnotation(false),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		workDir, err := os.Getwd()

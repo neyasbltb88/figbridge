@@ -135,3 +135,51 @@ test('--only picks one record, and an unknown one is an error', (t) => {
   assert.equal(picked[0].source, 'landing-bank.png');
   assert.throws(() => selectRecord(runs, '7'), ConfigError);
 });
+
+test('HTML sources in root and subfolders and optional viewport are validated', (t) => {
+  const root = workspace(t);
+  fs.writeFileSync(path.join(root, 'benchmark', 'sources', 'catalog.html'), '<html></html>');
+  fs.mkdirSync(path.join(root, 'benchmark', 'sources', 'coffe-html'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'benchmark', 'sources', 'coffe-html', 'Nitro Coffee.html'), '<html></html>');
+
+  const ok = loadConfig({
+    configPath: writeConfig(root, {
+      defaults: { threshold: 85, timeoutMin: 60, viewport: '1920×1080' },
+      runs: [
+        { agent: 'claude', model: 'sonnet', source: ['catalog.png', 'catalog.html'] },
+        { agent: 'opencode', model: 'moonshot/kimi', source: 'coffe-html/Nitro Coffee.html', viewport: '1920×1080' },
+      ],
+    }),
+    repoRoot: root,
+  });
+  assert.equal(ok.runs[0].isHtml, false);
+  assert.equal(ok.runs[0].viewport, undefined, 'viewport from defaults is ignored on non-HTML sources');
+  assert.equal(ok.runs[1].isHtml, true);
+  assert.equal(ok.runs[1].sourceSubdir, null);
+  assert.equal(ok.runs[1].viewport, '1920x1080');
+  assert.equal(ok.runs[2].isHtml, true);
+  assert.equal(ok.runs[2].source, 'coffe-html/Nitro Coffee.html');
+  assert.equal(ok.runs[2].sourceSubdir, 'coffe-html');
+  assert.equal(ok.runs[2].viewport, '1920x1080');
+  assert.equal(reportName(ok.runs[2], new Date(2026, 10, 28, 9, 5)), '2026-11-28-0905-kimi-default-Nitro-Coffee-t85');
+
+  const bad = writeConfig(root, {
+    defaults: { threshold: 85, timeoutMin: 60 },
+    runs: [
+      { agent: 'claude', model: 'sonnet', source: 'coffe-html', viewport: 'wide' },
+      { agent: 'claude', model: 'sonnet', source: '../outside.html', viewport: '0x1080' },
+    ],
+  });
+  assert.throws(
+    () => loadConfig({ configPath: bad, repoRoot: root }),
+    (err) => {
+      assert.ok(err instanceof ConfigError);
+      const text = err.errors.join('\n');
+      assert.match(text, /Запись 1: "viewport" должен быть строкой вида "1920x1080"/);
+      assert.match(text, /Запись 1: исходник "coffe-html" — папка, нужен файл/);
+      assert.match(text, /Запись 2: "viewport" должен быть строкой вида "1920x1080"/);
+      assert.match(text, /Запись 2: исходник "\.\.\/outside\.html" вне benchmark\/sources\//);
+      return true;
+    },
+  );
+});

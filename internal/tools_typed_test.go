@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mark3labs/mcp-go/server"
 )
 
 func TestValidateTypedTools(t *testing.T) {
@@ -166,5 +168,35 @@ func TestTreePathWithRelativeFiles(t *testing.T) {
 	}
 	if _, _, err := readTreeFile(filepath.Join(dir, "none.json")); err == nil {
 		t.Error("a missing file should fail")
+	}
+}
+
+func TestAllArraySchemasDeclareItems(t *testing.T) {
+	s := server.NewMCPServer("figma-mcp-go", "test")
+	RegisterTools(s, nil, RegisterOptions{WithSkills: true})
+	list := call(t, s, "tools/list", `{}`)
+	var check func(path string, node map[string]interface{})
+	check = func(path string, node map[string]interface{}) {
+		if node["type"] == "array" {
+			items, ok := node["items"].(map[string]interface{})
+			if !ok || len(items) == 0 {
+				t.Errorf("%s: array schema is missing items", path)
+				return
+			}
+			check(path+".items", items)
+		}
+		if props, ok := node["properties"].(map[string]interface{}); ok {
+			for k, v := range props {
+				if sub, ok := v.(map[string]interface{}); ok {
+					check(path+"."+k, sub)
+				}
+			}
+		}
+	}
+	for _, raw := range list["tools"].([]interface{}) {
+		tool := raw.(map[string]interface{})
+		name := tool["name"].(string)
+		schema := tool["inputSchema"].(map[string]interface{})
+		check(name, schema)
 	}
 }
