@@ -139,3 +139,21 @@ test("swapProperty makes an instance swappable; props name the icon by its key",
     /swapProperty goes on an instance/,
   );
 });
+
+test("lines is a structural key on text nodes: positive integer, not passed to opts", () => {
+  const { t } = build({
+    type: "autoLayout",
+    children: [{ type: "text", key: "p", text: "Two\nlines", lines: 2 }],
+  });
+  assert.equal(t.expectedLines.length, 1);
+  assert.equal(t.expectedLines[0].node, t.keys.get("p"));
+  assert.equal(t.expectedLines[0].lines, 2);
+  assert.equal("lines" in t.keys.get("p")!.opts, false);
+
+  assert.throws(() => build({ type: "text", text: "a", lines: 0 }), /positive integer/);
+  assert.throws(() => build({ type: "text", text: "a", lines: -1 }), /positive integer/);
+  assert.throws(() => build({ type: "text", text: "a", lines: 1.5 }), /positive integer/);
+  assert.throws(() => build({ type: "text", text: "a", lines: "2" }), /positive integer/);
+  assert.throws(() => build({ type: "autoLayout", lines: 1 }), /lines only works on a text node/);
+  assert.throws(() => build({ type: "frame", lines: 2 }), /lines only works on a text node/);
+});

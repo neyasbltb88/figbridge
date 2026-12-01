@@ -849,6 +849,9 @@ func (c *converter) textNode(b *Box, pseudo *Box) *Node {
 	}
 	n := &Node{Type: "text", Name: textName(b.Text), Props: map[string]interface{}{"text": b.Text},
 		x: b.X, y: b.Y, w: b.W, h: b.H, text: &textInfo{lines: b.Lines}}
+	if b.Lines > 0 {
+		n.Props["lines"] = b.Lines
+	}
 	// The base style is the longest run's; the others become ranges.
 	base := b.Runs[0]
 	for _, r := range b.Runs {

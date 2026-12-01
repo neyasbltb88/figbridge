@@ -21,6 +21,7 @@ export type TreeBuild = {
   fonts: FontRef[];
   // Plan nodes with FILL sizing, checked against their parents before the flush.
   fills: PlanNode[];
+  expectedLines: { node: PlanNode; lines: number }[];
 };
 
 export const TREE_TYPES = ["frame", "autoLayout", "component", "text", "rectangle", "ellipse", "image", "svg", "instance"];
@@ -38,7 +39,7 @@ const NODE_TYPE: Record<string, string> = {
 };
 
 const CONTAINERS = ["frame", "autoLayout", "component"];
-const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty", "swapProperty"];
+const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty", "swapProperty", "lines"];
 const IMAGE_KEYS = ["imageData", "imageHash", "scaleMode", "filePath"];
 const SCALE_MODES = ["FILL", "FIT", "CROP", "TILE"];
 
@@ -48,6 +49,7 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
   const keys = new Map<string, PlanNode>();
   const fonts: FontRef[] = [];
   const fills: PlanNode[] = [];
+  const expectedLines: { node: PlanNode; lines: number }[] = [];
   // Instances of components defined later in the same tree resolve after the walk.
   const pendingInstances: { node: PlanNode; key: string; at: string }[] = [];
   const instances: PlanNode[] = [];
@@ -120,6 +122,12 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
       props.fills = [{ type: "IMAGE", imageHash: hash, scaleMode }];
     }
 
+    if (input.lines !== undefined) {
+      if (kind !== "text") throw new Error(`${where}: lines only works on a text node`);
+      if (typeof input.lines !== "number" || !Number.isInteger(input.lines) || input.lines < 1)
+        throw new Error(`${where}.lines must be a positive integer (number of lines), got: ${JSON.stringify(input.lines)}`);
+    }
+
     let node: PlanNode;
     if (kind === "svg") node = builder.createSvg(svgSource!, props, false);
     else if (kind === "instance") {
@@ -135,6 +143,8 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
         node = builder.createInstance(String(input.componentId), props);
       } else throw new Error(`${where}: an instance needs componentId (an existing component) or componentKey (the key of a component in this tree)`);
     } else node = builder.create(kind === "image" ? "rectangle" : kind, [props]);
+
+    if (input.lines !== undefined) expectedLines.push({ node, lines: input.lines });
 
     if (input.textProperty !== undefined || input.visibleProperty !== undefined || input.swapProperty !== undefined) {
       if (!inComponent) throw new Error(`${where}: textProperty/visibleProperty/swapProperty only work inside a component`);
@@ -180,7 +190,7 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
       if (ref && ref.nodeType === "COMPONENT") values[name] = { _type: "componentRef", plan: ref, text: values[name] };
     }
   }
-  return { root, keys, fonts, fills };
+  return { root, keys, fonts, fills, expectedLines };
 };
 
 const isAutoLayoutPlan = (n: PlanNode) => n.opts.layoutMode === "HORIZONTAL" || n.opts.layoutMode === "VERTICAL";

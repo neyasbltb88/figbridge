@@ -460,7 +460,7 @@ func compareCopy(m, k *Node, path string, d *copyDiff) string {
 		if sizeProps[key] && looseSize(n) {
 			return true
 		}
-		if key == "text" || key == "ranges" && textDiffers {
+		if key == "text" || key == "lines" || key == "ranges" && textDiffers {
 			return true
 		}
 		if key == "filePath" && m.Type == "svg" {

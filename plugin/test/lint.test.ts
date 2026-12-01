@@ -213,3 +213,42 @@ test("flattenBoxes: visible nodes relative to the root, with depth", () => {
     ],
   );
 });
+
+test("text-wrap-mismatch: checks expectedLines against rendered height and lineHeight", () => {
+  const wrap = (node: LNode) => L("FRAME", [0, 0, 800, 400], { name: "Card", layoutMode: "VERTICAL" }, [node]);
+
+  // 1. Matches (expectedLines: 2, height 40, lineHeightPx 20) → no finding, full score 66.
+  const ok = lint(wrap(text([0, 0, 200, 40], "Two lines", { expectedLines: 2, textAutoResize: "HEIGHT", lineHeightPx: 20 })));
+  assert.equal(ok.counts["text-wrap-mismatch"], undefined);
+  assert.equal(ok.score.total, 66);
+
+  // 2. Fewer lines in Figma (expectedLines: 2, height 20, lineHeightPx 20) → structural A4 finding.
+  const fewer = lint(wrap(text([0, 0, 200, 20], "Шесть чашек", { expectedLines: 2, textAutoResize: "HEIGHT", lineHeightPx: 20 })));
+  assert.equal(fewer.counts["text-wrap-mismatch"], 1);
+  assert.equal(fewer.findings.find((f) => f.rule === "text-wrap-mismatch")!.code, "A4");
+  assert.ok(fewer.structural >= 1);
+  assert.ok(fewer.score.parts.A4 < 5);
+  assert.ok(fewer.score.total < 66);
+
+  // 3. More lines in Figma (expectedLines: 2, height 60, lineHeightPx 20) → structural A4 finding.
+  const more = lint(wrap(text([0, 0, 200, 60], "Wrapped", { expectedLines: 2, textAutoResize: "HEIGHT", lineHeightPx: 20 })));
+  assert.equal(more.counts["text-wrap-mismatch"], 1);
+  assert.equal(more.findings.find((f) => f.rule === "text-wrap-mismatch")!.code, "A4");
+  assert.ok(more.structural >= 1);
+  assert.ok(more.score.parts.A4 < 5);
+  assert.ok(more.score.total < 66);
+
+  // 4. AUTO lineHeight (lineHeightPx: undefined, fontSize: 20 → 24px/line).
+  const autoBad = lint(wrap(text([0, 0, 200, 24], "Auto", { expectedLines: 2, fontSize: 20, lineHeightPx: undefined, textAutoResize: "HEIGHT" })));
+  assert.equal(autoBad.counts["text-wrap-mismatch"], 1);
+  const autoOk = lint(wrap(text([0, 0, 200, 48], "Auto", { expectedLines: 2, fontSize: 20, lineHeightPx: undefined, textAutoResize: "HEIGHT" })));
+  assert.equal(autoOk.counts["text-wrap-mismatch"], undefined);
+
+  // 5. No expectedLines (no pluginData) → no finding.
+  const noData = lint(wrap(text([0, 0, 200, 20], "Plain", { lineHeightPx: 20 })));
+  assert.equal(noData.counts["text-wrap-mismatch"], undefined);
+
+  // 6. textAutoResize NONE (fixed box) → no false positive.
+  const fixedBox = lint(wrap(text([0, 0, 200, 60], "Fixed", { expectedLines: 1, textAutoResize: "NONE", lineHeightPx: 20 })));
+  assert.equal(fixedBox.counts["text-wrap-mismatch"], undefined);
+});

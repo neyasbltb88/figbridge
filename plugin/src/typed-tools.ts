@@ -22,6 +22,7 @@ import {
   type NormalizeEnv,
 } from "./typed-props.ts";
 import { buildTree, checkFills, type TreeInput, type TreeBuild } from "./typed-tree.ts";
+import { checkExpectedLines } from "./text-lines.ts";
 
 // ── Shared ──────────────────────────────────────────────────────────────────
 
@@ -187,8 +188,10 @@ const runTrees = async (run: TreeRun) => {
     rollback(builder);
     throw new Error(`${err && err.message ? err.message : err} (nothing was created — fix and call again)`);
   }
+  const expected = builds.reduce((all, b) => all.concat(b.expectedLines), [] as TreeBuild["expectedLines"]);
+  const lineWarnings = checkExpectedLines(expected);
   figma.commitUndo();
-  warnings = warnings.concat(postChecks(builder));
+  warnings = warnings.concat(lineWarnings, postChecks(builder));
   return { builds, builder, warnings };
 };
 

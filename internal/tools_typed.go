@@ -350,7 +350,7 @@ const createTreeDescription = `Build a whole section — or a whole screen — i
 Node: {"type": ..., "key": "unique-name", ...properties, "children": [...]}
 - type: autoLayout (a frame with auto-layout; layoutMode HORIZONTAL by default, give "VERTICAL" for a stack), frame, component, text, rectangle, ellipse, image, svg, instance. Only autoLayout, frame and component take children.
 - key: your own name for the node; the result maps every key to its new node id ("ids").
-- properties: the same as create_frame (layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects) and create_text (text, fontFamily, fontStyle, fontSize, lineHeight, ranges…).
+- properties: the same as create_frame (layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects) and create_text (text, fontFamily, fontStyle, fontSize, lineHeight, ranges…). On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
 - image: filePath (PNG/JPG on disk) or imageData (base64) or imageHash, + scaleMode and size.
 - svg: svg markup or filePath (.svg) — icons and simple graphics, sized by width/height.
 - instance: componentId (an existing component) or componentKey (the key of a component in this tree); texts {"Layer name": "text"} and props {"Property": value} set its content.
@@ -364,7 +364,7 @@ Repeated items (list rows, cards): build the component first — create_componen
 
 A tree too large to send — a whole page converted by the html_to_tree tool (the figma-mcp-go html-to-tree command) — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first. With treePath the answer is short — root, createdCount, warnings — because the full key→id map of a converted page is tens of KB; list the keys you need the new node ids of (the screen frame, the Components frame) in keys.
 
-If anything fails, nothing is created: fix the tree and call again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size that came out different).`
+If anything fails, nothing is created: fix the tree and call again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size or text line count that came out different).`
 
 // ── Registration ─────────────────────────────────────────────────────────────
 

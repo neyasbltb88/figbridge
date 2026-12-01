@@ -14,7 +14,7 @@ Rules (code = benchmark/RUBRIC.md):
 - divider-rectangles (A1): thin rectangles separating stacked content → stroke sides or an auto-layout stack;
 - absolute-content (A2): text/content floating ABSOLUTE inside auto-layout;
 - split-paragraph / split-line (A3): one paragraph cut into lines, one line glued from several texts → one text node, ranges for styling;
-- manual-line-breaks (A4): multi-line text with auto width → width + textAutoResize HEIGHT;
+- manual-line-breaks / text-wrap-mismatch (A4): multi-line text with auto width → width + textAutoResize HEIGHT; or rendered line count differs from expected h2t.lines from the browser → check font (get_fonts) and width, no manual \n;
 - fake-button (A5): text lying on a rectangle → auto-layout frame with the text inside;
 - repeated-not-component / repeated-loose-layers (A6): same structure repeated as copies or loose layers → create_component + create_instance;
 - component-without-properties (A7): component texts not exposed as text properties;
