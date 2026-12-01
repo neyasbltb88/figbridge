@@ -115,7 +115,8 @@ export const isGraphic = (n: LNode) => {
   return shapes.length > 0 && shapes.every((c) => SHAPES.indexOf(c.type) >= 0) && shapes.some((c) => PATHS.indexOf(c.type) >= 0);
 };
 
-export const lint = (root: LNode, components: LComponent[] = []): LintResult => {
+export const lint = (root: LNode, components: LComponent[] = [], opts?: { components?: boolean }): LintResult => {
+  const useComponents = opts?.components !== false;
   const findings: Finding[] = [];
   let nodesScanned = 0;
   const add = (rule: string, code: string, node: LNode, message: string, fix: string, related?: LNode[]) => {
@@ -387,52 +388,54 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
     }
 
     // A6 — repeated structures that are not instances.
-    const bySig = new Map<string, LNode[]>();
-    for (const c of flow) {
-      if (c.type === "TEXT" || (!(c.children && c.children.length) && c.type !== "INSTANCE")) continue;
-      // A row of instances (one line of a card grid) is layout, not an element to componentize.
-      if (c.type !== "INSTANCE" && kids(c).length > 0 && kids(c).every((k) => k.type === "INSTANCE")) continue;
-      // Copies are also alike in size: same width (±10%), height within ±50% (text may wrap).
-      const base = signature(c);
-      let k = 0;
-      const alike = (a: LNode) =>
-        Math.abs(a.width - c.width) <= 0.1 * Math.max(a.width, c.width) &&
-        Math.abs(a.height - c.height) <= 0.5 * Math.max(a.height, c.height);
-      while (bySig.has(`${base}#${k}`) && !alike(bySig.get(`${base}#${k}`)![0])) k += 1;
-      const sig = `${base}#${k}`;
-      const list = bySig.get(sig) || [];
-      list.push(c);
-      bySig.set(sig, list);
-    }
-    bySig.forEach((list, sig) => {
-      if (list.length < 2) return;
-      // A pair of alike siblings with nothing in common in their texts (a rating row and a
-      // price row) is a coincidence of structure, not copies of one element.
-      if (list.length === 2 && sig.indexOf("INSTANCE:") !== 0 && !shareText(list[0], list[1])) return;
-      if (sig.indexOf("INSTANCE:") === 0) groupsGood += 1;
-      else {
+    if (useComponents) {
+      const bySig = new Map<string, LNode[]>();
+      for (const c of flow) {
+        if (c.type === "TEXT" || (!(c.children && c.children.length) && c.type !== "INSTANCE")) continue;
+        // A row of instances (one line of a card grid) is layout, not an element to componentize.
+        if (c.type !== "INSTANCE" && kids(c).length > 0 && kids(c).every((k) => k.type === "INSTANCE")) continue;
+        // Copies are also alike in size: same width (±10%), height within ±50% (text may wrap).
+        const base = signature(c);
+        let k = 0;
+        const alike = (a: LNode) =>
+          Math.abs(a.width - c.width) <= 0.1 * Math.max(a.width, c.width) &&
+          Math.abs(a.height - c.height) <= 0.5 * Math.max(a.height, c.height);
+        while (bySig.has(`${base}#${k}`) && !alike(bySig.get(`${base}#${k}`)![0])) k += 1;
+        const sig = `${base}#${k}`;
+        const list = bySig.get(sig) || [];
+        list.push(c);
+        bySig.set(sig, list);
+      }
+      bySig.forEach((list, sig) => {
+        if (list.length < 2) return;
+        // A pair of alike siblings with nothing in common in their texts (a rating row and a
+        // price row) is a coincidence of structure, not copies of one element.
+        if (list.length === 2 && sig.indexOf("INSTANCE:") !== 0 && !shareText(list[0], list[1])) return;
+        if (sig.indexOf("INSTANCE:") === 0) groupsGood += 1;
+        else {
+          groupsBad += 1;
+          add(
+            "repeated-not-component",
+            "A6",
+            n,
+            `${list.length} children of "${n.name}" (${names(list)}) share one structure but are separate copies`,
+            "create_component from the first (with textProperties), then create_instance with items for the rest; delete the copies",
+            list,
+          );
+        }
+      });
+      const pattern = isAuto ? null : loosePattern(set, shape);
+      if (pattern) {
         groupsBad += 1;
         add(
-          "repeated-not-component",
+          "repeated-loose-layers",
           "A6",
           n,
-          `${list.length} children of "${n.name}" (${names(list)}) share one structure but are separate copies`,
-          "create_component from the first (with textProperties), then create_instance with items for the rest; delete the copies",
-          list,
+          `"${n.name}" repeats the same run of loose layers ${pattern.reps}× (${pattern.tokens.join(" + ")}) — list items without a container`,
+          "build one item as an auto-layout frame, create_component, and create_instance with items for the rest",
+          pattern.nodes,
         );
       }
-    });
-    const pattern = isAuto ? null : loosePattern(set, shape);
-    if (pattern) {
-      groupsBad += 1;
-      add(
-        "repeated-loose-layers",
-        "A6",
-        n,
-        `"${n.name}" repeats the same run of loose layers ${pattern.reps}× (${pattern.tokens.join(" + ")}) — list items without a container`,
-        "build one item as an auto-layout frame, create_component, and create_instance with items for the rest",
-        pattern.nodes,
-      );
     }
 
     // Thin rectangles used as dividers between stacked content. The thin lines of an imported
@@ -457,19 +460,21 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
   // A7 — component properties.
   let compsWithText = 0;
   let compsWithProps = 0;
-  for (const c of components) {
-    if (!c.hasText) continue;
-    compsWithText += 1;
-    if (c.textProperties > 0) compsWithProps += 1;
-    else
-      findings.push({
-        rule: "component-without-properties",
-        code: "A7",
-        nodeId: c.id,
-        nodeName: c.name,
-        message: `component "${c.name}" has text but no TEXT properties — instances can only be changed by digging into layers`,
-        fix: `create_component with nodeId "${c.id}" and textProperties (the text layer names)`,
-      });
+  if (useComponents) {
+    for (const c of components) {
+      if (!c.hasText) continue;
+      compsWithText += 1;
+      if (c.textProperties > 0) compsWithProps += 1;
+      else
+        findings.push({
+          rule: "component-without-properties",
+          code: "A7",
+          nodeId: c.id,
+          nodeName: c.name,
+          message: `component "${c.name}" has text but no TEXT properties — instances can only be changed by digging into layers`,
+          fix: `create_component with nodeId "${c.id}" and textProperties (the text layer names)`,
+        });
+    }
   }
 
   const ratio = (good: number, bad: number) => (good + bad === 0 ? 1 : good / (good + bad));
@@ -479,11 +484,14 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
     A3: Math.max(0, 10 - 2 * splitText),
     A4: 5 * (paragraphs === 0 ? 1 : paragraphsWrapped / paragraphs),
     A5: Math.max(0, 5 - 2 * fakeButtons),
-    A6: 15 * ratio(groupsGood, groupsBad),
-    A7: 5 * (compsWithText === 0 ? 1 : compsWithProps / compsWithText),
     A8: Math.max(0, 3 - orderViolations),
     A9: 3 * (namedTotal === 0 ? 1 : 1 - namedDefault / namedTotal),
   };
+  if (useComponents) {
+    parts.A6 = 15 * ratio(groupsGood, groupsBad);
+    parts.A7 = 5 * (compsWithText === 0 ? 1 : compsWithProps / compsWithText);
+  }
+  const max = useComponents ? 66 : 46;
   for (const k of Object.keys(parts)) parts[k] = Math.round(parts[k] * 10) / 10;
   const total = Math.round(Object.keys(parts).reduce((s, k) => s + parts[k], 0) * 10) / 10;
   const counts: Record<string, number> = {};
@@ -492,7 +500,7 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
     findings,
     counts,
     structural: findings.filter((f) => f.code[0] === "A").length,
-    score: { total, max: 66, parts, note: "Rubric part A without A10 (raster UI), which is checked by eye; 70 with it." },
+    score: { total, max, parts, note: "Rubric part A without A10 (raster UI), which is checked by eye; 70 with it." },
     nodesScanned,
   };
 };

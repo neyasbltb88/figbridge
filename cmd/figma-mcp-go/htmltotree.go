@@ -40,6 +40,7 @@ func runHTMLToTree(args []string, stdout, stderr io.Writer) int {
 	depth := fs.Int("depth", 3, "depth of the outline printed")
 	key := fs.String("key", "", "print the node with this key from the tree.json already written, and stop")
 	assetsOnly := fs.Bool("assets-only", false, "write the resources (fonts, icons, images) and the summary, not tree.json")
+	components := fs.Bool("components", true, "turn repeated blocks into components and instances (pass --components=false for plain frames)")
 	exclude := fs.String("exclude-components", "", "repeat groups to keep as plain copies, by copy key, comma-separated (the summary lists the groups)")
 	out := fs.String("out", "", "output folder (default: <file>.figma beside the file)")
 	timeout := fs.Duration("timeout", 2*time.Minute, "time limit for the whole run")
@@ -85,7 +86,7 @@ func runHTMLToTree(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	pick := splitList(*frames)
 	s, err := htmlconv.ConvertFile(ctx, htmlconv.RunOptions{File: file, Width: *width, Height: *height, Frames: pick,
-		Depth: *depth, Out: *out, AssetsOnly: *assetsOnly, ExcludeComponents: splitList(*exclude), Timeout: *timeout})
+		Depth: *depth, Out: *out, AssetsOnly: *assetsOnly, NoComponents: !*components, ExcludeComponents: splitList(*exclude), Timeout: *timeout})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

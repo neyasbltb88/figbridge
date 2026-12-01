@@ -15,21 +15,29 @@ import (
 
 // fakePlugin answers lint_layout and get_screenshot the way the plugin does.
 type fakePlugin struct {
-	shot  []byte
-	calls []string
-	scale float64
+	shot       []byte
+	calls      []string
+	scale      float64
+	lintParams map[string]interface{}
 }
 
 func (f *fakePlugin) Send(_ context.Context, tool string, _ []string, params map[string]interface{}) (BridgeResponse, error) {
 	f.calls = append(f.calls, tool)
 	switch tool {
 	case "lint_layout":
+		f.lintParams = params
 		if params["withBoxes"] != true {
 			return BridgeResponse{Error: "withBoxes not asked"}, nil
 		}
+		max := 66.0
+		total := 33.0
+		if params["components"] == false {
+			max = 46.0
+			total = 23.0
+		}
 		return BridgeResponse{Data: map[string]interface{}{
 			"nodeId": "5:1", "name": "Screen",
-			"score":              map[string]interface{}{"total": 33.0, "max": 66.0, "parts": map[string]interface{}{"A1": 0.0}},
+			"score":              map[string]interface{}{"total": total, "max": max, "parts": map[string]interface{}{"A1": 0.0}},
 			"structuralFindings": 2.0,
 			"findings":           []interface{}{map[string]interface{}{"rule": "no-auto-layout", "nodeId": "5:2"}},
 			"boxes": []interface{}{
@@ -85,6 +93,24 @@ func TestScoreLayoutBuildsTheReport(t *testing.T) {
 	}
 	if r.StructuralFindings != 2 || len(r.LintFindings) != 1 || len(r.Findings) != 0 || r.Root["width"] != 400.0 {
 		t.Fatalf("report %+v", r)
+	}
+}
+
+func TestScoreLayoutWithoutComponents(t *testing.T) {
+	dir := t.TempDir()
+	ref := filepath.Join(dir, "ref.png")
+	os.WriteFile(ref, screenPNG(t, 800, 400), 0644)
+	p := &fakePlugin{shot: screenPNG(t, 800, 400)}
+	r, _, err := scoreLayout(context.Background(), p, map[string]interface{}{"nodeId": "5:1", "referencePath": ref, "components": false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.lintParams["components"] != false {
+		t.Fatalf("lint_layout components param = %v, want false", p.lintParams["components"])
+	}
+	// Structure 23 of 46 → 35; similarity 100 → total 65.
+	if r.Score.Structure != 35 || r.Score.Total != 65 || r.Score.Parts["A"] != 23 {
+		t.Fatalf("score %+v", r.Score)
 	}
 }
 

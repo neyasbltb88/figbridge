@@ -146,6 +146,7 @@ type Result struct {
 	// Filled in by BuildComponents.
 	Components []ComponentInfo
 	Skipped    []SkippedGroup
+	curved     []curvedEntry
 }
 
 // FrameRef is one frame of a board: its node key, title and rectangle on the HTML page.
@@ -170,6 +171,10 @@ type Options struct {
 	// fontOf uses it to trade a platform family Figma does not know ("Manrope ExtraLight")
 	// for the family it does ("Manrope").
 	Available map[string]bool
+	// FontDirs overrides the directories searched for TTF/OTF files when resolving <textPath>.
+	FontDirs []string
+	// DeferCurvedText skips ResolveCurvedText inside Convert (ConvertFile runs it after writing fonts/).
+	DeferCurvedText bool
 }
 
 type converter struct {
@@ -227,6 +232,9 @@ func Convert(doc *Doc, opts Options) *Result {
 	c.finish(c.res.Root)
 	for _, k := range sortedKeys(c.fonts) {
 		c.res.Fonts = append(c.res.Fonts, c.fonts[k])
+	}
+	if !opts.DeferCurvedText && len(c.res.curved) > 0 {
+		c.res.ResolveCurvedText(opts.FontDirs, "")
 	}
 	return c.res
 }
@@ -453,6 +461,7 @@ func (c *converter) element(b *Box, root bool) *Node {
 			n.image = ref
 			ref.Nodes = append(ref.Nodes, n)
 			delete(n.Props, "clipsContent")
+			c.rotate(n, b)
 			c.applyItem(n, s)
 			return n
 		}
@@ -505,6 +514,7 @@ func (c *converter) element(b *Box, root bool) *Node {
 		// A drawn leaf: a rectangle (frames are for content).
 		n.Type = "rectangle"
 		delete(n.Props, "clipsContent")
+		c.rotate(n, b)
 		c.applyItem(n, s)
 		return n
 	}
@@ -512,8 +522,26 @@ func (c *converter) element(b *Box, root bool) *Node {
 	n.Key = c.key(keyBase(b))
 	n.Children = kids
 	c.layout(n, b, pad)
+	if onlyGraphics(n) {
+		c.rotate(n, b)
+	}
 	c.applyItem(n, s)
 	return n
+}
+
+func onlyGraphics(n *Node) bool {
+	switch n.Type {
+	case "svg", "image", "rectangle", "ellipse":
+		return true
+	case "text":
+		return false
+	}
+	for _, ch := range n.Children {
+		if !onlyGraphics(ch) {
+			return false
+		}
+	}
+	return true
 }
 
 // applyItem reads how a box sits in its parent: out of flow, growing, its paint order.
@@ -541,10 +569,12 @@ func (c *converter) applyItem(n *Node, s map[string]string) {
 	}
 	if deg, other := rotationOf(s["transform"]); deg != 0 || other {
 		n.abs = true
-		// Icons and images turn (rotate); a frame stays upright at its on-screen bounds.
-		msg := fmt.Sprintf("rotated %g° on the page — built upright at its on-screen bounds", round2(deg))
-		if deg != 0 && n.Type != "svg" && n.Type != "image" && !hasWarning(n, msg) {
-			c.warn(n, msg)
+		// Warn when the node was not actually rotated (no untransformed size, or non-graphic subtree).
+		if _, rotated := n.Props["rotation"]; !rotated && deg != 0 {
+			msg := fmt.Sprintf("rotated %g° on the page — built upright at its on-screen bounds", round2(deg))
+			if !hasWarning(n, msg) {
+				c.warn(n, msg)
+			}
 		}
 	}
 	if z := s["zIndex"]; z != "" && strings.HasPrefix(z, "-") {
@@ -572,13 +602,16 @@ func (c *converter) visuals(n *Node, b *Box) bool {
 	} else if !ok && s["backgroundColor"] != "" {
 		c.warn(n, fmt.Sprintf("background color %q is not rgb()/hex — skipped", s["backgroundColor"]))
 	}
-	paints, _, unsupported := parseBackgroundImage(s["backgroundImage"], b.W, b.H)
+	paints, _, unsupported, gradWarns := parseBackgroundImage(s["backgroundImage"], b.W, b.H)
 	// CSS lists layers top first, Figma bottom first; the color is below them all.
 	for i := len(paints) - 1; i >= 0; i-- {
 		fills = append(fills, paints[i])
 	}
 	for _, u := range unsupported {
 		c.warn(n, "background "+truncate(u, 60)+" is not converted")
+	}
+	for _, gw := range gradWarns {
+		c.warn(n, gw)
 	}
 	if len(fills) == 1 {
 		if hexStr, ok := fills[0].(string); ok {
@@ -702,7 +735,7 @@ func (c *converter) visuals(n *Node, b *Box) bool {
 }
 
 func (c *converter) backgroundImage(b *Box) *ImageRef {
-	_, urls, _ := parseBackgroundImage(b.S["backgroundImage"], b.W, b.H)
+	_, urls, _, _ := parseBackgroundImage(b.S["backgroundImage"], b.W, b.H)
 	if len(urls) == 0 {
 		return nil
 	}
@@ -747,8 +780,11 @@ func (c *converter) svgNode(b *Box) *Node {
 	if o := px(b.S["opacity"]); b.S["opacity"] != "" && o < 1 {
 		n.Props["opacity"] = round4(o)
 	}
-	c.applyItem(n, b.S)
 	c.rotate(n, b)
+	c.applyItem(n, b.S)
+	if len(b.TextPaths) > 0 {
+		c.res.curved = append(c.res.curved, curvedEntry{node: n, textPaths: b.TextPaths})
+	}
 	return n
 }
 
@@ -781,8 +817,11 @@ func (c *converter) imageNode(b *Box) *Node {
 	delete(n.Props, "clipsContent")
 	delete(n.Props, "fillColor")
 	delete(n.Props, "fills")
-	c.applyItem(n, b.S)
 	c.rotate(n, b)
+	c.applyItem(n, b.S)
+	if len(b.TextPaths) > 0 {
+		c.res.curved = append(c.res.curved, curvedEntry{node: n, textPaths: b.TextPaths})
+	}
 	return n
 }
 
@@ -835,6 +874,7 @@ func (c *converter) rotate(n *Node, b *Box) {
 	r := -deg * math.Pi / 180 // Figma turns counter-clockwise
 	n.Props["rotation"] = round2(-deg)
 	n.Props["width"], n.Props["height"] = w, h
+	n.hugW, n.hugH = false, false
 	// Figma places the unrotated top-left corner; the center stays where the browser drew it.
 	n.x = cx - (math.Cos(r)*w/2 + math.Sin(r)*h/2)
 	n.y = cy - (-math.Sin(r)*w/2 + math.Cos(r)*h/2)

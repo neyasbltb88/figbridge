@@ -1,0 +1,77 @@
+package internal
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestValidateComponentsFlag(t *testing.T) {
+	if msg := ValidateHTMLToTree(map[string]interface{}{"filePath": "a.html", "components": false}); msg != "" {
+		t.Fatalf("valid components=false: %s", msg)
+	}
+	if msg := ValidateHTMLToTree(map[string]interface{}{"filePath": "a.html", "components": "false"}); !strings.Contains(msg, "components must be true or false") {
+		t.Fatalf("non-bool components: %q", msg)
+	}
+	if msg := ValidateHTMLToTree(map[string]interface{}{
+		"filePath":          "a.html",
+		"components":        false,
+		"excludeComponents": []interface{}{"card-1"},
+	}); !strings.Contains(msg, "excludeComponents cannot be used when components is false") {
+		t.Fatalf("excludeComponents with components=false: %q", msg)
+	}
+
+	if msg := ValidateRPC("lint_layout", nil, map[string]interface{}{"components": false}); msg != "" {
+		t.Fatalf("lint_layout components=false: %s", msg)
+	}
+	if msg := ValidateRPC("lint_layout", nil, map[string]interface{}{"components": "no"}); !strings.Contains(msg, "components must be true or false") {
+		t.Fatalf("lint_layout non-bool components: %q", msg)
+	}
+	if msg := ValidateRPC("score_layout", nil, map[string]interface{}{"nodeId": "5:1", "referencePath": "ref.png", "components": false}); msg != "" {
+		t.Fatalf("score_layout components=false: %s", msg)
+	}
+	if msg := ValidateRPC("score_layout", nil, map[string]interface{}{"nodeId": "5:1", "referencePath": "ref.png", "components": 1.0}); !strings.Contains(msg, "components must be true or false") {
+		t.Fatalf("score_layout non-bool components: %q", msg)
+	}
+}
+
+func TestCoerceNumericStringsAndPathAlias(t *testing.T) {
+	p := map[string]interface{}{"rotation": "24", "x": "-12.5", "width": "100"}
+	if msg := ValidateRPC("update_node", []string{"12:34"}, p); msg != "" {
+		t.Fatalf("update_node numeric strings: %s", msg)
+	}
+	if p["rotation"] != 24.0 || p["x"] != -12.5 || p["width"] != 100.0 {
+		t.Fatalf("coerced = %#v", p)
+	}
+
+	h := map[string]interface{}{"path": "page.html", "width": "1920", "height": "1080"}
+	if msg := ValidateHTMLToTree(h); msg != "" {
+		t.Fatalf("html_to_tree path alias: %s", msg)
+	}
+	if h["filePath"] != "page.html" || h["width"] != 1920.0 || h["height"] != 1080.0 {
+		t.Fatalf("html_to_tree coerced = %#v", h)
+	}
+	if _, hasPath := h["path"]; hasPath {
+		t.Fatalf("path should be removed after aliasing")
+	}
+
+	both := map[string]interface{}{"filePath": "a.html", "path": "b.html"}
+	if msg := ValidateHTMLToTree(both); !strings.Contains(msg, "not both") {
+		t.Fatalf("both filePath and path: %q", msg)
+	}
+
+	img := map[string]interface{}{"path": "pic.png", "imageData": "abc"}
+	if msg := ValidateRPC("import_image", nil, img); msg != "" {
+		t.Fatalf("import_image path alias: %s", msg)
+	}
+	if img["filePath"] != "pic.png" {
+		t.Fatalf("import_image filePath = %v", img["filePath"])
+	}
+
+	svg := map[string]interface{}{"path": "icon.svg", "svg": "<svg/>"}
+	if msg := ValidateRPC("import_svg", nil, svg); msg != "" {
+		t.Fatalf("import_svg path alias: %s", msg)
+	}
+	if svg["filePath"] != "icon.svg" {
+		t.Fatalf("import_svg filePath = %v", svg["filePath"])
+	}
+}

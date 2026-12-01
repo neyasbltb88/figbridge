@@ -353,6 +353,7 @@ Node: {"type": ..., "key": "unique-name", ...properties, "children": [...]}
 - properties: the same as create_frame (layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects) and create_text (text, fontFamily, fontStyle, fontSize, lineHeight, ranges…). On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
 - image: filePath (PNG/JPG on disk) or imageData (base64) or imageHash, + scaleMode and size.
 - svg: svg markup or filePath (.svg) — icons and simple graphics, sized by width/height.
+- unwrap (root only, boolean): after building, moves the root's children directly onto its parent at the same coordinates and removes the wrapper (used by html_to_tree so the screen and Components sit directly on the page).
 - instance: componentId (an existing component) or componentKey (the key of a component in this tree); texts {"Layer name": "text"} and props {"Property": value} set its content.
 - inside a component: textProperty "Title" on a text node makes it a text property of the component, visibleProperty "Show icon" on any node a boolean property, swapProperty "Icon" on an instance (the icon) a swap property — then each copy picks its icon with props {"Icon": "<icon component id or key in this tree>"}.
 
@@ -536,7 +537,8 @@ Then place copies with create_instance (items: one entry per copy, each with its
 		"Create vector layers from SVG markup — icons, logo marks, simple decorative graphics. Prefer this to a raster image for anything flat. width/height scale it (keeping the aspect ratio when only one is given).",
 		[]mcp.ToolOption{
 			mcp.WithString("svg", mcp.Description("SVG markup \"<svg …>…</svg>\"")),
-			mcp.WithString("filePath", mcp.Description("Path to an .svg file (absolute or relative to the server's working directory) instead of svg")),
+			mcp.WithString("filePath", mcp.Description("Path to an .svg file (absolute or relative to the server's working directory) instead of svg; alias: path")),
+			mcp.WithString("path", mcp.Description("Alias for filePath")),
 			mcp.WithString("name", mcp.Description("Layer name")),
 			mcp.WithNumber("x", mcp.Description("X (outside auto-layout)")),
 			mcp.WithNumber("y", mcp.Description("Y (outside auto-layout)")),
@@ -547,6 +549,9 @@ Then place copies with create_instance (items: one entry per copy, each with its
 		placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
+		if msg := ResolveFilePathAlias(args); msg != "" {
+			return mcp.NewToolResultError(msg), nil
+		}
 		if fp, ok := args["filePath"].(string); ok && fp != "" {
 			svg, err := readSvgFile(fp)
 			if err != nil {

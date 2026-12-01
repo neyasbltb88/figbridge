@@ -2,6 +2,7 @@ package htmlconv
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -147,5 +148,39 @@ func TestRotationOf(t *testing.T) {
 	}
 	if _, other := rotationOf("matrix(2, 0, 0, 2, 0, 0)"); !other {
 		t.Error("scale should be reported")
+	}
+}
+
+func TestRepeatingGradients(t *testing.T) {
+	// Stripe badge from SlideLogo.dc.html.
+	paints, _, unsupported, warns := parseBackgroundImage(
+		"repeating-linear-gradient(45deg, rgb(140, 47, 69) 0px 18px, rgb(201, 162, 122) 18px 36px, rgb(79, 91, 46) 36px 54px)",
+		200, 100,
+	)
+	if len(unsupported) != 0 || len(warns) != 0 || len(paints) != 1 {
+		t.Fatalf("paints=%d unsupported=%v warns=%v", len(paints), unsupported, warns)
+	}
+	stops := paints[0].(map[string]interface{})["gradientStops"].([]interface{})
+	// length at 45deg on 200x100 is (200+100)/sqrt(2) ≈ 212.13px → ~4 periods of 54px (6 stops each = ~24 stops).
+	if len(stops) <= 6 {
+		t.Fatalf("expected repeated stops, got %d", len(stops))
+	}
+	first := stops[0].(map[string]interface{})["position"].(float64)
+	last := stops[len(stops)-1].(map[string]interface{})["position"].(float64)
+	if first != 0 || last < 0.7 {
+		t.Fatalf("stops range = [%v, %v]", first, last)
+	}
+
+	// Radial repeating gradient with >64 stops truncates and warns.
+	paints2, _, _, warns2 := parseBackgroundImage(
+		"repeating-radial-gradient(circle, rgb(0, 0, 0) 0px 2px, rgb(255, 255, 255) 2px 4px)",
+		400, 400,
+	)
+	if len(paints2) != 1 || len(warns2) != 1 || !strings.Contains(warns2[0], "64") {
+		t.Fatalf("expected truncation warning, got paints=%d warns=%v", len(paints2), warns2)
+	}
+	stops2 := paints2[0].(map[string]interface{})["gradientStops"].([]interface{})
+	if len(stops2) != 64 {
+		t.Fatalf("expected 64 stops, got %d", len(stops2))
 	}
 }

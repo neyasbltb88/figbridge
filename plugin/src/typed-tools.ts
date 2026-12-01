@@ -223,14 +223,44 @@ const createTree = async (p: any) => {
     throw new Error('tree is required: one root node object like {"type": "autoLayout", "children": [...]}');
   const { builds, builder, warnings } = await runTrees({ trees: [p.tree], parentId: p.parentId, index: p.index });
   const b = builds[0];
-  const root = b.root.node;
+  let root = b.root.node;
   const ids = keyedIds(b);
   const nodes: Record<string, any> = {};
   b.keys.forEach((n, k) => {
+    if (b.unwrap && n === b.root) return;
     const real = n.node;
     if (real) nodes[k] = { id: real.id, type: real.type, width: round(real.width), height: round(real.height) };
   });
-  return withWarnings({ root: info(root), ids, nodes, createdCount: Object.keys(builder.result.created).length }, warnings);
+  let note: string | undefined;
+  if (b.unwrap && root && root.parent) {
+    const parent = root.parent;
+    const children: any[] = Array.from(root.children || []);
+    let idx = parent.children.indexOf(root);
+    const parentAuto = isAutoLayout(parent);
+    const rx = root.x;
+    const ry = root.y;
+    for (const ch of children) {
+      const cx = rx + ch.x;
+      const cy = ry + ch.y;
+      if (idx >= 0) {
+        parent.insertChild(idx, ch);
+        idx += 1;
+      } else {
+        parent.appendChild(ch);
+      }
+      if (!parentAuto || ch.layoutPositioning === "ABSOLUTE") {
+        ch.x = cx;
+        ch.y = cy;
+      }
+    }
+    root.remove();
+    figma.commitUndo();
+    root = children[0] || root;
+    note = `unwrapped root wrapper into ${children.length} top-level node(s)`;
+  }
+  const out: any = { root: info(root), ids, nodes, createdCount: Object.keys(builder.result.created).length };
+  if (note) out.note = note;
+  return withWarnings(out, warnings);
 };
 
 const createOne = async (type: string, p: any) => {

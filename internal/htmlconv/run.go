@@ -27,6 +27,8 @@ type RunOptions struct {
 	Out string
 	// AssetsOnly stops after the resources: no tree.json.
 	AssetsOnly bool
+	// NoComponents keeps repeated blocks as plain frames without building a Components frame.
+	NoComponents bool
 	// ExcludeComponents keeps the repeat groups with these copy keys plain (no components).
 	ExcludeComponents []string
 	// AvailableFonts is the set of htmlconv.FontKey values Figma has; nil → fonts are not
@@ -105,7 +107,7 @@ func ConvertFile(ctx context.Context, o RunOptions) (*Summary, error) {
 			}
 		}
 	}
-	res := Convert(doc, Options{Frames: o.Frames, Available: o.AvailableFonts})
+	res := Convert(doc, Options{Frames: o.Frames, Available: o.AvailableFonts, DeferCurvedText: true})
 	if len(o.Frames) > 0 && len(res.Frames) == 0 {
 		return nil, fmt.Errorf("--frames %s matched no frame of the page", strings.Join(o.Frames, ","))
 	}
@@ -129,12 +131,16 @@ func ConvertFile(ctx context.Context, o RunOptions) (*Summary, error) {
 			fr.File = name
 		}
 	}
-	res.BuildComponents(o.ExcludeComponents)
 	var faces []*FontFace
 	forEachDoc(doc, func(d *Doc) { faces = append(faces, d.Fonts...) })
 	assets := &Assets{Fetch: &pageFetcher{b}, Faces: faces, Available: o.AvailableFonts}
 	if err := assets.Write(ctx, res, out); err != nil {
 		return nil, err
+	}
+	fontDirs := append([]string{filepath.Join(out, "fonts")}, systemFontDirs()...)
+	res.ResolveCurvedText(fontDirs, out)
+	if !o.NoComponents {
+		res.BuildComponents(o.ExcludeComponents)
 	}
 
 	treePath := ""

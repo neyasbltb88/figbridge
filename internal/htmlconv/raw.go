@@ -36,7 +36,8 @@ type Box struct {
 	// The text of a form field (value or placeholder), laid over its content area.
 	Field bool `json:"field,omitempty"`
 	// svg
-	SVG string `json:"svg,omitempty"`
+	SVG       string         `json:"svg,omitempty"`
+	TextPaths []TextPathInfo `json:"textPaths,omitempty"`
 	// img: the document it lives in (for blob: URLs), its source and natural size
 	DocIndex int     `json:"di,omitempty"`
 	Src      string  `json:"src,omitempty"`
@@ -50,6 +51,24 @@ type Box struct {
 	Host  int    `json:"host,omitempty"`
 	// document root: the page background
 	PageBg string `json:"pageBg,omitempty"`
+}
+
+// TextPathInfo is one <textPath> inside an SVG with per-character browser positions.
+type TextPathInfo struct {
+	Text       string         `json:"text"`
+	FontFamily string         `json:"fontFamily,omitempty"`
+	FontSize   float64        `json:"fontSize,omitempty"`
+	FontWeight string         `json:"fontWeight,omitempty"`
+	Fill       string         `json:"fill,omitempty"`
+	Chars      []TextPathChar `json:"chars,omitempty"`
+}
+
+// TextPathChar is one character along a <textPath>.
+type TextPathChar struct {
+	C   string  `json:"c"`
+	X   float64 `json:"x"`
+	Y   float64 `json:"y"`
+	Rot float64 `json:"rot"`
 }
 
 // Run is a styled piece of a text box; N marks the element its text sits in.
