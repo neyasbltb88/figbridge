@@ -20,15 +20,45 @@ type Node struct {
 	leader   *Leader
 	follower *Follower
 	version  string
+	// leaderVersion is the version the leader's /ping reported, once leaderSeen; an older build
+	// reports none.
+	leaderVersion string
+	leaderSeen    bool
 }
 
-// NewNode creates a Node in the Unknown role.
-func NewNode(port int) *Node {
+// NewNode creates a Node in the Unknown role; version is this build's, reported on /ping.
+func NewNode(port int, version string) *Node {
 	return &Node{
 		port:     port,
 		role:     RoleUnknown,
-		follower: NewFollower(fmt.Sprintf("http://localhost:%d", port)),
+		follower: NewFollower(fmt.Sprintf("http://127.0.0.1:%d", port)),
+		version:  version,
 	}
+}
+
+// setLeaderVersion records the version the leader reported on /ping.
+func (n *Node) setLeaderVersion(v string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.leaderSeen || n.leaderVersion != v {
+		nodeLogger.Printf("leader version %q (this process %q)", v, n.version)
+	}
+	n.leaderVersion, n.leaderSeen = v, true
+}
+
+// versionHint explains a failed proxied call when the leader runs another build: its tools,
+// validation and plugin protocol are the ones that answered. Empty when the versions match.
+func (n *Node) versionHint() string {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	if !n.leaderSeen || n.leaderVersion == n.version {
+		return ""
+	}
+	leader := "figma-mcp-go " + n.leaderVersion
+	if n.leaderVersion == "" {
+		leader = "an older figma-mcp-go build without a version"
+	}
+	return fmt.Sprintf("the leader on port %d is %s, this process is %s: close the client that runs the other build", n.port, leader, n.version)
 }
 
 // Role returns the current role.
@@ -82,7 +112,18 @@ func (n *Node) SendWithTimeout(ctx context.Context, tool string, nodeIDs []strin
 	if role == RoleLeader && leader != nil {
 		return leader.GetBridge().SendWithTimeout(ctx, tool, nodeIDs, params, timeout)
 	}
-	return n.follower.SendWithTimeout(ctx, tool, nodeIDs, params, timeout)
+	resp, err := n.follower.SendWithTimeout(ctx, tool, nodeIDs, params, timeout)
+	if err == nil && resp.Error == "" {
+		return resp, nil
+	}
+	if hint := n.versionHint(); hint != "" {
+		if err != nil {
+			err = fmt.Errorf("%w (%s)", err, hint)
+		} else {
+			resp.Error = fmt.Sprintf("%s (%s)", resp.Error, hint)
+		}
+	}
+	return resp, err
 }
 
 // BecomeLeader attempts to bind the port and transition to Leader role.

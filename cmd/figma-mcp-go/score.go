@@ -50,7 +50,7 @@ func runScore(args []string, stdout, stderr io.Writer) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	node := internal.NewNode(port)
+	node := internal.NewNode(port, version)
 	election := internal.NewElection(port, node)
 	if err := election.Start(ctx); err != nil {
 		fmt.Fprintf(stderr, "election: %v\n", err)

@@ -289,7 +289,7 @@ Supported: auto-layout from flex/grid/flow geometry (uneven gaps become spacers 
 
 Differences from Figma's own tool: the script runs in the file open in Figma (`fileKey` is ignored), on the page the user is on; only ids from this file are accepted — no library keys.
 
-Turning it off: start the server with `--no-exec` (or set `FIGMA_MCP_NO_EXEC=1`) and the tool is not offered at all; untick **Allow code execution** in the plugin window and calls are refused.
+Turning it off: start the server with `--no-exec` (or set `FIGMA_MCP_NO_EXEC=1`) and this client is not offered the tool at all — other clients connected to the same Figma (each runs its own server process) still are; untick **Allow code execution** in the plugin window and calls from every client are refused.
 
 Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the Figma window on screen: while it is minimized or covered by other windows Figma does not render exports, and the call fails after 20 s with a hint.
 

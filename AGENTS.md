@@ -32,5 +32,5 @@ Run from Git Bash; Go lives outside `PATH`: `export PATH="/c/Program Files/Go/bi
 ## Live checks in Figma
 
 - Rebuilding `plugin/dist` makes Figma reload the plugin and drop its connection: the user restarts it in the file. Do not rebuild while model runs are going.
-- Every server process (each Claude Code / OpenCode session starts one) elects a leader on port 1994; the leader holds the plugin connection and validates requests with its own code. Before checking a server change, make sure no process of an older build is left running.
+- Every server process (each Claude Code / OpenCode session starts one) elects a leader on port 1994, serving loopback clients only; the leader holds the plugin connection and validates requests with its own code — a call that fails through a leader of another build names both versions. Before checking a server change, make sure no process of an older build is left running.
 - Model runs on the references (`benchmark/README.md`) switch Figma's current page: one run at a time, and the user does not switch files meanwhile.

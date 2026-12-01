@@ -39,7 +39,7 @@ func (f *Follower) Send(ctx context.Context, tool string, nodeIDs []string, para
 
 // SendWithTimeout proxies a tool call to the leader; zero timeout means the tool's default.
 func (f *Follower) SendWithTimeout(ctx context.Context, tool string, nodeIDs []string, params map[string]interface{}, timeout time.Duration) (BridgeResponse, error) {
-	followerLogger.Printf("proxy %s nodeIDs=%v params=%v → %s/rpc", tool, nodeIDs, params, f.leaderURL)
+	followerLogger.Printf("proxy %s nodeIDs=%v params=%s → %s/rpc", tool, nodeIDs, summarizeParams(params), f.leaderURL)
 	start := time.Now()
 
 	deadline := timeout
@@ -96,24 +96,33 @@ func (f *Follower) SendWithTimeout(ctx context.Context, tool string, nodeIDs []s
 	}, nil
 }
 
-// Ping checks if the leader is alive. Returns true if healthy.
-func (f *Follower) Ping(ctx context.Context) bool {
+// Ping checks if the leader is alive. Returns its version ("" from an older build) and whether
+// it is healthy.
+func (f *Follower) Ping(ctx context.Context) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.leaderURL+"/ping", nil)
 	if err != nil {
 		followerLogger.Printf("ping new request error: %v", err)
-		return false
+		return "", false
 	}
 
 	resp, err := f.client.Do(req)
 	if err != nil {
 		followerLogger.Printf("ping %s failed: %v", f.leaderURL, err)
-		return false
+		return "", false
 	}
-	resp.Body.Close()
+	defer resp.Body.Close()
 	ok := resp.StatusCode == http.StatusOK
-	followerLogger.Printf("ping %s → %d (healthy=%v)", f.leaderURL, resp.StatusCode, ok)
-	return ok
+	var body struct {
+		Version string `json:"version"`
+	}
+	if ok {
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&body); err != nil {
+			followerLogger.Printf("ping %s: decode body: %v", f.leaderURL, err)
+		}
+	}
+	followerLogger.Printf("ping %s → %d (healthy=%v, version=%q)", f.leaderURL, resp.StatusCode, ok, body.Version)
+	return body.Version, ok
 }

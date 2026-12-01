@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -44,9 +45,11 @@ func (l *Leader) GetBridge() *Bridge {
 	return l.bridge
 }
 
-// Start binds the port and begins serving. Returns an error immediately
+// Start binds the port and begins serving loopback clients only. Returns an error immediately
 // if the port is already in use (EADDRINUSE → caller detects another leader).
 func (l *Leader) Start() error {
+	// The wildcard address, not 127.0.0.1: on Windows a 127.0.0.1 bind and a wildcard bind of the
+	// same port coexist, so builds that bound the wildcard would not see this leader and vice versa.
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", l.port))
 	if err != nil {
 		return err // includes EADDRINUSE
@@ -57,7 +60,7 @@ func (l *Leader) Start() error {
 	mux.HandleFunc("/rpc", l.handleRPC)
 	mux.HandleFunc("/ws", l.handleWS)
 
-	l.server = &http.Server{Handler: mux}
+	l.server = &http.Server{Handler: loopbackOnly(mux)}
 
 	go func() {
 		if err := l.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -65,17 +68,35 @@ func (l *Leader) Start() error {
 		}
 	}()
 
-	leaderLogger.Printf("listening on :%d", l.port)
+	leaderLogger.Printf("listening on :%d (loopback clients only)", l.port)
 	return nil
 }
 
-// Stop shuts down the HTTP server and closes the bridge.
+// loopbackOnly refuses requests that do not come from this machine.
+func loopbackOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
+			leaderLogger.Printf("refused %s %s from %s: not loopback", r.Method, r.URL.Path, r.RemoteAddr)
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Stop closes the bridge, then shuts down the HTTP server. The bridge goes first: it rejects the
+// pending requests, so /rpc handlers waiting on the plugin return and Shutdown need not wait them out.
 func (l *Leader) Stop() {
+	l.bridge.Close()
 	if l.server != nil {
-		l.server.Shutdown(context.Background())
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := l.server.Shutdown(ctx); err != nil {
+			leaderLogger.Printf("shutdown: %v", err)
+		}
 		l.server = nil
 	}
-	l.bridge.Close()
 }
 
 // handlePing responds to health checks from followers.
@@ -103,6 +124,16 @@ func (l *Leader) handleWS(w http.ResponseWriter, r *http.Request) {
 func (l *Leader) handleRPC(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	// A web page can POST to localhost without a CORS preflight only as a "simple" request
+	// (text/plain, form) and, through DNS rebinding, under a foreign Host: refuse both.
+	if !l.allowedHost(r.Host) {
+		http.Error(w, "forbidden host", http.StatusForbidden)
+		return
+	}
+	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
+		http.Error(w, "Content-Type must be application/json", http.StatusUnsupportedMediaType)
 		return
 	}
 
@@ -141,6 +172,15 @@ func (l *Leader) handleRPC(w http.ResponseWriter, r *http.Request) {
 	}
 
 	l.sendJSON(w, http.StatusOK, RPCResponse{Data: resp.Data})
+}
+
+// allowedHost reports whether a request's Host header names this leader on the loopback.
+func (l *Leader) allowedHost(host string) bool {
+	switch host {
+	case fmt.Sprintf("localhost:%d", l.port), fmt.Sprintf("127.0.0.1:%d", l.port), fmt.Sprintf("[::1]:%d", l.port):
+		return true
+	}
+	return false
 }
 
 func (l *Leader) sendJSON(w http.ResponseWriter, status int, body RPCResponse) {
