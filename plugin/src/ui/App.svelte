@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import iconSvg from "../../assets/icon.svg?raw";
 
   let connected = false;
   let fileName = "—";
@@ -80,6 +81,16 @@
 </script>
 
 <div class="container">
+  <div class="header">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">{@html iconSvg}</span>
+      <span class="brand-title">Figma MCP Go</span>
+    </div>
+    <div class="badge" class:connected class:disconnected={!connected}>
+      <span class="dot" class:connected></span>
+      <span>{connected ? "Connected" : "Disconnected"}</span>
+    </div>
+  </div>
   <div class="info-section">
     <div class="info-row">
       <span class="info-label">File</span>
@@ -106,10 +117,6 @@
       />
       vkhanhqui
     </a>
-    <div class="badge" class:connected class:disconnected={!connected}>
-      <span class="dot" class:connected></span>
-      <span>{connected ? "Connected" : "Disconnected"}</span>
-    </div>
   </div>
 </div>
 
@@ -134,6 +141,40 @@
     height: 100%;
     padding: 16px;
     gap: 12px;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #2b2b2b;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .brand-icon :global(svg) {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .brand-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #f3f4f6;
   }
 
   .info-section {
@@ -171,6 +212,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid #2b2b2b;
   }
 
   .author {

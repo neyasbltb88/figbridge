@@ -65,7 +65,7 @@ const handleRequest = async (request: any) => {
   }
 };
 
-figma.showUI(__html__, { width: 320, height: 200 });
+figma.showUI(__html__, { width: 320, height: 224 });
 sendStatus();
 
 // use_figma waits for this, so a saved "off" holds from the plugin's first moment.
