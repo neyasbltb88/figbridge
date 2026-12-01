@@ -2,6 +2,8 @@
 // Pure module: works on a plain snapshot (lint-handler.ts takes it from Figma), unit-tested
 // with hand-made trees. Boxes are absolute, so siblings compare directly.
 
+import { countTextLines } from "./text-lines.ts";
+
 export type LNode = {
   id: string;
   name: string;
@@ -24,6 +26,7 @@ export type LNode = {
   lineHeightPx?: number;
   textAutoResize?: string;
   textAlign?: string;
+  expectedLines?: number;
   // First visible solid fill as hex, for "same style" checks.
   fill?: string | null;
   hasImageFill?: boolean;
@@ -158,10 +161,16 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
       const fs = n.fontSize || 14;
       const lines = (n.characters || "").split("\n").length;
       const multi = lines > 1 || (!n.rotation && n.height > 1.6 * lineHeightOf(n));
+      const actualLines =
+        n.expectedLines && n.expectedLines > 0 && !n.rotation && n.textAutoResize !== "NONE"
+          ? countTextLines(n.height, lineHeightOf(n))
+          : 0;
+      const wrapMismatch = actualLines > 0 && actualLines !== n.expectedLines;
       if (multi) {
         paragraphs += 1;
-        if (n.textAutoResize && n.textAutoResize !== "WIDTH_AND_HEIGHT") paragraphsWrapped += 1;
-        else
+        if (n.textAutoResize && n.textAutoResize !== "WIDTH_AND_HEIGHT") {
+          if (!wrapMismatch) paragraphsWrapped += 1;
+        } else
           add(
             "manual-line-breaks",
             "A4",
@@ -169,6 +178,17 @@ export const lint = (root: LNode, components: LComponent[] = []): LintResult => 
             `"${n.name}" breaks lines by hand (${lines} lines, auto width) — any text edit or width change breaks the paragraph`,
             'update_node: width (or layoutSizingHorizontal "FILL") + textAutoResize "HEIGHT", and the text without manual line breaks',
           );
+      } else if (wrapMismatch) {
+        paragraphs += 1;
+      }
+      if (wrapMismatch) {
+        add(
+          "text-wrap-mismatch",
+          "A4",
+          n,
+          `"${n.name}" wraps into ${actualLines} ${actualLines === 1 ? "line" : "lines"} in Figma, expected ${n.expectedLines} from the browser — font or width differs`,
+          "check the font (get_fonts: family and style as in the summary) and width; update_node to fix — do not insert manual \\n line breaks",
+        );
       }
       const len = (n.characters || "").length;
       if (n.width < 1 || n.height < 1 || (len > 3 && n.width < fs * 1.5 && n.textAutoResize !== "WIDTH_AND_HEIGHT"))

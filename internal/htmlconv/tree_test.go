@@ -469,3 +469,39 @@ func TestBoardOfIframes(t *testing.T) {
 		t.Errorf("a board should say the page around the iframes is left out: %v", res.Warnings)
 	}
 }
+
+func TestTextLines(t *testing.T) {
+	para := txt("First line and second line", 0, 0, 120, 40, 2)
+	label := txt("Short", 0, 50, 50, 20, 1)
+	zero := txt("Zero", 0, 80, 50, 20, 0)
+	res := Convert(page(el("", 0, 0, 200, 120, nil, para, label, zero)), Options{})
+	if got := res.Root.Children[0].Props["lines"]; got != 2 {
+		t.Errorf("paragraph lines = %v, want 2", got)
+	}
+	if got := res.Root.Children[1].Props["lines"]; got != 1 {
+		t.Errorf("label lines = %v, want 1", got)
+	}
+	if _, ok := res.Root.Children[2].Props["lines"]; ok {
+		t.Errorf("zero lines should be omitted, got %v", res.Root.Children[2].Props["lines"])
+	}
+	raw, err := json.Marshal(res.Root.Children[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"lines":2`) {
+		t.Errorf("marshaled JSON = %s, want \"lines\":2", raw)
+	}
+}
+
+func TestRepeatCardsWithDifferentTextLinesBecomeComponent(t *testing.T) {
+	card := func(y float64, title string, lines int) *Box {
+		return el("card", 0, y, 200, 60, map[string]string{"display": "flex", "flexDirection": "column", "backgroundColor": "rgb(255, 255, 255)"},
+			el("title", 0, y, 200, float64(lines*20), nil, txt(title, 0, y, 200, float64(lines*20), lines)),
+		)
+	}
+	res := Convert(page(el("", 0, 0, 400, 200, nil, card(0, "One line", 1), card(80, "Two\nlines", 2))), Options{})
+	res.BuildComponents(nil)
+	if len(res.Components) != 1 || res.Components[0].Copies != 2 {
+		t.Errorf("components = %+v, skipped = %+v", res.Components, res.Skipped)
+	}
+}

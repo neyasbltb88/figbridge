@@ -2,6 +2,7 @@
 
 import { lint, flattenBoxes, type LNode, type LComponent } from "./lint";
 import { toHex } from "./serializers";
+import { EXPECTED_LINES_KEY, lineHeightPx } from "./text-lines";
 
 const MAX_NODES = 5000;
 
@@ -9,13 +10,6 @@ const firstSolid = (paints: any) => {
   if (!Array.isArray(paints)) return null;
   const p = paints.find((x: any) => x.visible !== false && x.type === "SOLID");
   return p ? toHex(p.color) + (p.opacity != null && p.opacity < 1 ? Math.round(p.opacity * 255).toString(16).padStart(2, "0") : "") : null;
-};
-
-const lineHeightPx = (lh: any, fontSize: number) => {
-  if (!lh || typeof lh === "symbol") return undefined;
-  if (lh.unit === "PIXELS") return lh.value;
-  if (lh.unit === "PERCENT") return (lh.value / 100) * fontSize;
-  return fontSize * 1.2;
 };
 
 const textPropertyCount = (comp: any) => {
@@ -88,6 +82,11 @@ const snapshot = async (root: any) => {
       out.lineHeightPx = lineHeightPx(lh, out.fontSize!);
       out.textAutoResize = node.textAutoResize;
       out.textAlign = node.textAlignHorizontal;
+      if (typeof node.getPluginData === "function") {
+        const raw = node.getPluginData(EXPECTED_LINES_KEY);
+        const parsed = raw ? Number(raw) : 0;
+        if (Number.isInteger(parsed) && parsed > 0) out.expectedLines = parsed;
+      }
       if (typeof node.fills === "symbol" && len) out.fill = firstSolid(node.getRangeFills(0, 1));
     }
     if (node.type === "INSTANCE") {

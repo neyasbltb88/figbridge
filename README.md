@@ -296,7 +296,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 
 | Tool | Description |
 |------|-------------|
-| `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (the HTML converter's), with a short answer and `keys` picking the ids to return; repeated items as components and instances |
+| `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (the HTML converter's), with a short answer and `keys` picking the ids to return; repeated items as components and instances; optional `lines` on text nodes checks line-wrap count (`text-wrap-mismatch` in `lint_layout`) |
 | `create_frame` | Create a frame with optional auto-layout, fill, and parent |
 | `create_rectangle` | Create a rectangle with optional fill and corner radius |
 | `create_ellipse` | Create an ellipse or circle |
