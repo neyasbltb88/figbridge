@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"syscall"
 
@@ -18,6 +19,40 @@ import (
 // version is injected at build time:
 // go build -ldflags "-X main.version=1.0.0" ./cmd/figma-mcp-go
 var version = "dev"
+
+// buildVersion returns version; a "dev" build gets the VCS revision it was built from appended
+// (dev+abc1234, dev+abc1234+dirty), so two local builds tell each other apart.
+func buildVersion() string {
+	if version != "dev" {
+		return version
+	}
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return version
+	}
+	return devVersion(version, info.Settings)
+}
+
+func devVersion(base string, settings []debug.BuildSetting) string {
+	var revision string
+	var dirty bool
+	for _, s := range settings {
+		switch s.Key {
+		case "vcs.revision":
+			revision = s.Value
+		case "vcs.modified":
+			dirty = s.Value == "true"
+		}
+	}
+	if revision == "" {
+		return base
+	}
+	v := base + "+" + revision[:min(7, len(revision))]
+	if dirty {
+		v += "+dirty"
+	}
+	return v
+}
 
 var logger = log.New(os.Stderr, "", 0)
 
@@ -33,6 +68,7 @@ func envFlag(name string) bool {
 }
 
 func main() {
+	version = buildVersion()
 	if len(os.Args) > 1 && os.Args[1] == "score" {
 		os.Exit(runScore(os.Args[2:], os.Stdout, os.Stderr))
 	}
@@ -44,7 +80,7 @@ func main() {
 		fmt.Fprintf(out, "Usage: figma-mcp-go [flags]          — the MCP server (stdio)\n       figma-mcp-go score [flags]    — score a screen against its reference (figma-mcp-go score --help)\n       figma-mcp-go html-to-tree <file.html> [flags] — an HTML page as a create_tree tree (figma-mcp-go html-to-tree --help)\n\nFlags:\n")
 		flag.PrintDefaults()
 	}
-	noExec := flag.Bool("no-exec", false, "do not expose use_figma (running JavaScript in the Figma plugin); also FIGMA_MCP_NO_EXEC=1")
+	noExec := flag.Bool("no-exec", false, "do not expose use_figma (running JavaScript in the Figma plugin) to this client; other clients' server processes still may — to refuse it for all, untick Allow code execution in the plugin; also FIGMA_MCP_NO_EXEC=1")
 	noSkills := flag.Bool("no-skills", false, "do not serve the skills (resources, prompts, instructions, pointers to them in tool descriptions) — for eval runs without them; also FIGMA_MCP_NO_SKILLS=1")
 	flag.Parse()
 	withSkills := !*noSkills && !envFlag("FIGMA_MCP_NO_SKILLS")
@@ -52,7 +88,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	node := internal.NewNode(port)
+	node := internal.NewNode(port, version)
 	election := internal.NewElection(port, node)
 
 	if err := election.Start(ctx); err != nil {

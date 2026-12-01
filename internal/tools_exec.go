@@ -20,7 +20,7 @@ const (
 	// Same request limit as Figma's own use_figma.
 	maxExecRequestBytes = 100 * 1024
 	// Bounds on what one call may send back to the model.
-	maxExecResultBytes = 256 * 1024
+	maxExecResultBytes = maxToolResultBytes
 	maxExecImageBytes  = 8 * 1024 * 1024
 )
 

@@ -51,8 +51,9 @@ func (e *Election) determineRole(ctx context.Context) error {
 	}
 
 	// Port taken — check if there is a healthy leader
-	follower := NewFollower("http://localhost:" + itoa(e.port))
-	if follower.Ping(ctx) {
+	follower := NewFollower("http://127.0.0.1:" + itoa(e.port))
+	if version, ok := follower.Ping(ctx); ok {
+		e.node.setLeaderVersion(version)
 		e.node.BecomeFollower()
 		return nil
 	}
@@ -84,8 +85,11 @@ func (e *Election) monitor(ctx context.Context) {
 func (e *Election) tick(ctx context.Context) error {
 	switch e.node.Role() {
 	case RoleFollower:
-		follower := NewFollower("http://localhost:" + itoa(e.port))
-		if !follower.Ping(ctx) {
+		follower := NewFollower("http://127.0.0.1:" + itoa(e.port))
+		version, ok := follower.Ping(ctx)
+		if ok {
+			e.node.setLeaderVersion(version)
+		} else {
 			electionLogger.Printf("leader not responding, attempting takeover...")
 			if err := e.node.BecomeLeader(); err != nil {
 				electionLogger.Printf("takeover failed: %v", err)

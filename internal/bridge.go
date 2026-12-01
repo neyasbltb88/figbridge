@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -62,8 +64,15 @@ func NewBridge() *Bridge {
 // Only one plugin connection is maintained at a time; a new connection
 // replaces the old one (same behaviour as the TypeScript version).
 func (b *Bridge) HandleUpgrade(w http.ResponseWriter, r *http.Request) {
+	origin := r.Header.Get("Origin")
+	if !allowedOrigin(origin) {
+		bridgeLogger.Printf("upgrade refused: origin %q from %s", origin, r.RemoteAddr)
+		http.Error(w, "forbidden origin", http.StatusForbidden)
+		return
+	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: true, // plugin connects from localhost
+		// The origin is checked above; the library's own check would refuse the plugin's "null".
+		InsecureSkipVerify: true,
 	})
 	if err != nil {
 		bridgeLogger.Printf("upgrade error: %v", err)
@@ -90,6 +99,22 @@ func (b *Bridge) HandleUpgrade(w http.ResponseWriter, r *http.Request) {
 		bridgeLogger.Printf("plugin connected from %s", r.RemoteAddr)
 	}
 	go b.readLoop(conn)
+}
+
+// allowedOrigin reports whether a WebSocket handshake may come from origin: none (a non-browser
+// client), "null" (the plugin's sandboxed UI iframe) or a figma.com page. It refuses direct
+// connections from other http(s) pages only: "null" is any opaque-origin document, so a page can
+// still connect through a sandboxed iframe.
+func allowedOrigin(origin string) bool {
+	if origin == "" || origin == "null" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "https" || u.Port() != "" || u.Path != "" || u.User != nil {
+		return false
+	}
+	host := u.Hostname()
+	return host == "figma.com" || strings.HasSuffix(host, ".figma.com")
 }
 
 // readLoop reads messages from the plugin and resolves pending requests.
@@ -200,7 +225,7 @@ func (b *Bridge) SendWithTimeout(ctx context.Context, requestType string, nodeID
 	b.pending[requestID] = entry
 	b.mu.Unlock()
 
-	bridgeLogger.Printf("→ %s %s nodeIDs=%v params=%v", requestID, requestType, nodeIDs, params)
+	bridgeLogger.Printf("→ %s %s nodeIDs=%v params=%s", requestID, requestType, nodeIDs, summarizeParams(params))
 	start := time.Now()
 
 	if err := wsjson.Write(ctx, conn, req); err != nil {
@@ -236,7 +261,8 @@ func (b *Bridge) Close() {
 
 	for id, entry := range b.pending {
 		entry.timer.Stop()
-		close(entry.ch)
+		// A timer that already fired closes the channel through the same once.
+		entry.once.Do(func() { close(entry.ch) })
 		delete(b.pending, id)
 	}
 

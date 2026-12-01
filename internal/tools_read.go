@@ -11,7 +11,7 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 	// ── Document & Selection ─────────────────────────────────────────────
 
 	s.AddTool(mcp.NewTool("get_document",
-		mcp.WithDescription("Get the current Figma page document tree"),
+		mcp.WithDescription("Get the current Figma page document tree — the whole page in one answer, which on a large page goes over the 256 KiB answer limit and comes back as an error. Prefer get_metadata or get_design_context with nodeId and depth."),
 	), makeHandler(node, "get_document", nil, nil))
 
 	s.AddTool(mcp.NewTool("get_pages",

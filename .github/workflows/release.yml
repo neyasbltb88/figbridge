@@ -18,6 +18,24 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # Node 24 runs the plugin's .ts tests with node --test as they are.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Test server
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Test plugin
+        working-directory: plugin
+        run: |
+          bun install
+          node --test test/*.test.ts
+
       - name: Extract version
         id: version
         run: echo "value=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
@@ -43,11 +61,9 @@ jobs:
             done
           done
 
-      - uses: oven-sh/setup-bun@v2
-
       - name: Build plugin
         working-directory: plugin
-        run: bun install && bun run build
+        run: bun run build
 
       - name: Package plugin
         run: |

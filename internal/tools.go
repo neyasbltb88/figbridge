@@ -48,7 +48,11 @@ func makeHandler(node *Node, command string, nodeIDs []string, params map[string
 	}
 }
 
-// renderResponse converts a BridgeResponse into an MCP tool result.
+// maxToolResultBytes bounds a tool's JSON answer, the same bound as use_figma's return value.
+const maxToolResultBytes = 256 * 1024
+
+// renderResponse converts a BridgeResponse into an MCP tool result. An answer over
+// maxToolResultBytes is replaced by an error naming its size and the narrower reads.
 func renderResponse(resp BridgeResponse, err error) (*mcp.CallToolResult, error) {
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
@@ -59,6 +63,12 @@ func renderResponse(resp BridgeResponse, err error) (*mcp.CallToolResult, error)
 	text, err := json.Marshal(resp.Data)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("marshal response: %v", err)), nil
+	}
+	if len(text) > maxToolResultBytes {
+		return mcp.NewToolResultError(fmt.Sprintf(
+			"The answer is %s, over the %d KiB limit, and is not returned (a change the call made is applied). "+
+				"Narrow the read: get_metadata or get_design_context with nodeId and depth, search_nodes with limit, scan_* on a subtree.",
+			formatSize(len(text)), maxToolResultBytes/1024)), nil
 	}
 	return mcp.NewToolResultText(string(text)), nil
 }
