@@ -2,7 +2,9 @@ package internal
 
 import (
 	"fmt"
+	"math"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -30,9 +32,47 @@ func ValidNodeID(s string) bool {
 	return nodeIDPattern.MatchString(s)
 }
 
+// ResolveFilePathAlias maps "path" to "filePath" when only "path" is given, or returns an
+// error if both are provided.
+func ResolveFilePathAlias(params map[string]interface{}) string {
+	fp, _ := params["filePath"].(string)
+	p, _ := params["path"].(string)
+	if fp != "" && p != "" {
+		return "pass either filePath or path, not both"
+	}
+	if p != "" {
+		params["filePath"] = p
+		delete(params, "path")
+	}
+	return ""
+}
+
+var numericParamKeys = []string{
+	"x", "y", "width", "height", "rotation", "opacity", "fontSize",
+	"itemSpacing", "counterAxisSpacing",
+	"paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+	"paragraphSpacing",
+	"strokeWeight", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight",
+	"index", "depth", "limit", "scale", "maxFindings", "maxSide",
+}
+
+// coerceNumericStrings converts string-encoded numbers (e.g. "24") to float64 in place.
+func coerceNumericStrings(params map[string]interface{}, keys ...string) {
+	for _, k := range keys {
+		s, ok := params[k].(string)
+		if !ok {
+			continue
+		}
+		if f, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
+			params[k] = f
+		}
+	}
+}
+
 // ValidateRPC validates an incoming RPC request against the tool's expected
 // input shape. Returns an error string on failure, empty string if valid.
 func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) string {
+	coerceNumericStrings(params, numericParamKeys...)
 	switch tool {
 	case "get_node":
 		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
@@ -303,6 +343,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		}
 
 	case "import_image":
+		if msg := ResolveFilePathAlias(params); msg != "" {
+			return msg
+		}
 		if tiles, ok := params["tiles"].([]interface{}); ok {
 			// An oversized image the server cut up: each tile is an image with its canvas rect.
 			if len(tiles) == 0 {
@@ -448,6 +491,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		}
 
 	case "import_svg":
+		if msg := ResolveFilePathAlias(params); msg != "" {
+			return msg
+		}
 		if svg, _ := params["svg"].(string); !strings.Contains(svg, "<svg") {
 			return "svg (markup with an <svg> element) or filePath (an .svg file) is required"
 		}
@@ -497,6 +543,11 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return "withBoxes must be true or false"
 			}
 		}
+		if v, ok := params["components"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "components must be true or false"
+			}
+		}
 
 	case "score_layout":
 		id, _ := params["nodeId"].(string)
@@ -519,6 +570,11 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return "maxFindings must be a positive number"
 			}
 		}
+		if v, ok := params["components"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "components must be true or false"
+			}
+		}
 	}
 
 	return ""
@@ -527,6 +583,10 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 // ValidateHTMLToTree checks the arguments of the html_to_tree tool. It is a server-side tool
 // (no plugin call), so the check runs in its handler rather than in ValidateRPC.
 func ValidateHTMLToTree(params map[string]interface{}) string {
+	if msg := ResolveFilePathAlias(params); msg != "" {
+		return msg
+	}
+	coerceNumericStrings(params, "width", "height", "depth")
 	path, _ := params["filePath"].(string)
 	if path == "" {
 		return "filePath is required: an HTML file on disk (absolute, or relative to the working directory)"
@@ -557,6 +617,17 @@ func ValidateHTMLToTree(params map[string]interface{}) string {
 	if v, ok := params["placeReference"]; ok {
 		if _, isBool := v.(bool); !isBool {
 			return "placeReference must be true or false"
+		}
+	}
+	if v, ok := params["components"]; ok {
+		b, isBool := v.(bool)
+		if !isBool {
+			return "components must be true or false"
+		}
+		if !b {
+			if raw, hasExcl := params["excludeComponents"].([]interface{}); hasExcl && len(raw) > 0 {
+				return "excludeComponents cannot be used when components is false"
+			}
 		}
 	}
 	if key, _ := params["key"].(string); key != "" {

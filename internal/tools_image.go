@@ -78,6 +78,10 @@ func rectArg(v interface{}, name string) (image.Rectangle, error) {
 }
 
 func inspectImage(args map[string]interface{}, workDir string) (*mcp.CallToolResult, error) {
+	if msg := ResolveFilePathAlias(args); msg != "" {
+		return mcp.NewToolResultError(msg), nil
+	}
+	coerceNumericStrings(args, "maxSide")
 	path, _ := args["filePath"].(string)
 	if path == "" {
 		return mcp.NewToolResultError("filePath is required: a PNG or JPG on disk"), nil
@@ -167,7 +171,8 @@ func inspectImage(args map[string]interface{}, workDir string) (*mcp.CallToolRes
 func registerImageTools(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("inspect_image",
 		mcp.WithDescription(inspectImageDescription),
-		mcp.WithString("filePath", mcp.Required(), mcp.Description("PNG/JPG on disk (absolute, or relative to the server's working directory)")),
+		mcp.WithString("filePath", mcp.Description("PNG/JPG on disk (absolute, or relative to the server's working directory); alias: path")),
+		mcp.WithString("path", mcp.Description("Alias for filePath")),
 		mcp.WithString("mode", mcp.Description(`"measure" (default) or "crop"`), mcp.Enum("measure", "crop")),
 		mcp.WithArray("region", mcp.Description("[x, y, width, height] in pixels of the original; default: the whole picture"), mcp.WithNumberItems()),
 		mcp.WithString("outputPath", mcp.Description("crop: save the crop here as PNG at full size (inside the working directory); a new file — an existing one is refused, so a redone crop takes another name")),

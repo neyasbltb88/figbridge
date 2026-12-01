@@ -32,11 +32,13 @@ A page made of iframes (a board of slides) becomes one frame per slide; frames p
 func registerHTMLTools(s *server.MCPServer, node *Node) {
 	s.AddTool(mcp.NewTool("html_to_tree",
 		mcp.WithDescription(htmlToTreeDescription),
-		mcp.WithString("filePath", mcp.Required(), mcp.Description("The HTML file on disk (absolute, or relative to the working directory)")),
+		mcp.WithString("filePath", mcp.Description("The HTML file on disk (absolute, or relative to the working directory); alias: path")),
+		mcp.WithString("path", mcp.Description("Alias for filePath")),
 		mcp.WithNumber("width", mcp.Description("Viewport width in px, the width the page is laid out at (default 1440; a 1920×1080 slide needs 1920)")),
 		mcp.WithNumber("height", mcp.Description("Viewport height in px, what 100vh is (default 900)")),
 		mcp.WithArray("frames", mcp.Description("A board of slides: convert only these, by 1-based number or part of the title"), mcp.WithStringItems()),
 		mcp.WithNumber("depth", mcp.Description("Depth of the outline in the summary (default 3)")),
+		mcp.WithBoolean("components", mcp.Description("Turn repeated blocks into components and instances (default true; pass false for plain frames without a Components frame)")),
 		mcp.WithArray("excludeComponents", mcp.Description("Copy keys whose repeat groups stay plain copies instead of becoming components (the summary lists the groups)"), mcp.WithStringItems()),
 		mcp.WithBoolean("assetsOnly", mcp.Description("Write only the resources (fonts, icons, images) and the summary, not tree.json")),
 		mcp.WithBoolean("placeReference", mcp.Description("Place the references (Reference, or Reference / <frame> for a board) on the current page, locked and left of the layout (default true; needs the plugin)")),
@@ -78,6 +80,9 @@ func htmlToTree(ctx context.Context, node *Node, args map[string]interface{}) (*
 	}
 	if raw, ok := args["frames"].([]interface{}); ok {
 		o.Frames = toStringSlice(raw)
+	}
+	if v, ok := args["components"].(bool); ok && !v {
+		o.NoComponents = true
 	}
 	if raw, ok := args["excludeComponents"].([]interface{}); ok {
 		o.ExcludeComponents = toStringSlice(raw)

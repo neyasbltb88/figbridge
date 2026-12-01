@@ -130,7 +130,7 @@ export const handleLintRequest = async (request: any) => {
   }
   if (root.type === "DOCUMENT" || root.type === "PAGE") throw new Error("lint a frame or section, not a whole page");
   const { tree, components, truncated } = await snapshot(root);
-  const result = lint(tree, components);
+  const result = lint(tree, components, { components: p.components });
   const max = typeof p.maxFindings === "number" && p.maxFindings > 0 ? p.maxFindings : 100;
   const data: any = {
     nodeId: root.id,

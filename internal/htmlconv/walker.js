@@ -202,6 +202,41 @@
     return new XMLSerializer().serializeToString(clone).replace(/currentColor/g, win.getComputedStyle(svg).color);
   };
 
+  const collectTextPaths = (svg, win) => {
+    const tps = Array.from(svg.querySelectorAll("textPath"));
+    const out = [];
+    for (const tp of tps) {
+      const raw = tp.textContent || "";
+      if (!raw.trim() || typeof tp.getNumberOfChars !== "function") continue;
+      const textEl = tp.closest("text");
+      const cs = win.getComputedStyle(tp);
+      const tcs = textEl ? win.getComputedStyle(textEl) : cs;
+      const fill = cs.fill && cs.fill !== "none" ? cs.fill : tcs.fill;
+      const chars = [];
+      const n = tp.getNumberOfChars();
+      for (let i = 0; i < n && i < raw.length; i++) {
+        const ch = raw[i];
+        if (!ch || !ch.trim()) continue;
+        try {
+          const pt = tp.getStartPositionOfChar(i);
+          const rot = tp.getRotationOfChar(i);
+          chars.push({ c: ch, x: r1(pt.x), y: r1(pt.y), rot: r1(rot) });
+        } catch (e) {}
+      }
+      if (chars.length) {
+        out.push({
+          text: raw.trim(),
+          fontFamily: cs.fontFamily,
+          fontSize: parseFloat(cs.fontSize) || 16,
+          fontWeight: cs.fontWeight,
+          fill: fill || "#000000",
+          chars,
+        });
+      }
+    }
+    return out;
+  };
+
   const pseudo = (el, which, win) => {
     const cs = win.getComputedStyle(el, "::" + which);
     if (!cs || cs.content === "none" || cs.content === "normal" || cs.display === "none") return null;
@@ -258,14 +293,21 @@
     const lab = label(el);
     if (lab) base.label = lab;
     // The untransformed size, for rotated boxes (the rectangle above is the rotated bounds).
-    if (cs.transform !== "none" && el.offsetWidth !== undefined) {
-      base.ow = el.offsetWidth;
-      base.oh = el.offsetHeight;
+    if (cs.transform !== "none") {
+      const ow = el.offsetWidth !== undefined ? el.offsetWidth : parseFloat(cs.width);
+      const oh = el.offsetHeight !== undefined ? el.offsetHeight : parseFloat(cs.height);
+      if (ow > 0 && oh > 0) {
+        base.ow = ow;
+        base.oh = oh;
+      }
     }
 
     if (el.namespaceURI === "http://www.w3.org/2000/svg") {
       if (tag !== "svg" || base.w === 0 || base.h === 0) return null;
-      return { t: "svg", ...base, svg: svgMarkup(el, win), s: pick(cs, ["opacity", "transform", "position", "alignSelf", "flexGrow", "marginTop", "marginRight", "marginBottom", "marginLeft"]) };
+      const out = { t: "svg", ...base, svg: svgMarkup(el, win), s: pick(cs, ["opacity", "transform", "position", "alignSelf", "flexGrow", "marginTop", "marginRight", "marginBottom", "marginLeft"]) };
+      const tps = collectTextPaths(el, win);
+      if (tps.length) out.textPaths = tps;
+      return out;
     }
     if (tag === "img") {
       if (base.w === 0 || base.h === 0 || !el.currentSrc) return null;

@@ -29,16 +29,24 @@ func TestComponentsFromCards(t *testing.T) {
 		t.Errorf("properties = %+v", cp)
 	}
 
-	// The tree is wrapped: the page and the Components frame side by side.
+	// The tree is wrapped with unwrap: true: the page and the Components frame side by side.
 	root := res.Root
-	if root.Type != "autoLayout" || len(root.Children) != 2 || root.Children[1].Name != "Components" {
-		t.Fatalf("root = %s %q, %d children", root.Type, root.Name, len(root.Children))
+	if root.Type != "autoLayout" || root.Props["unwrap"] != true || len(root.Children) != 2 || root.Children[1].Name != "Components" {
+		t.Fatalf("root = %s %q unwrap=%v, %d children", root.Type, root.Name, root.Props["unwrap"], len(root.Children))
 	}
 	comps := root.Children[1]
-	if len(comps.Children) != 1 || comps.Children[0].Type != "component" || comps.Children[0].Key != cp.Key {
-		t.Fatalf("components frame = %+v", comps.Children)
+	if len(comps.Children) != 1 || comps.Children[0].Name != "Компоненты" {
+		t.Fatalf("components sections = %+v", comps.Children)
 	}
-	master := comps.Children[0]
+	sec := comps.Children[0]
+	if len(sec.Children) != 2 || sec.Children[0].Type != "text" || sec.Children[0].Props["text"] != "Компоненты" {
+		t.Fatalf("section header = %+v", sec.Children)
+	}
+	listFrame := sec.Children[1]
+	if len(listFrame.Children) != 1 || listFrame.Children[0].Type != "component" || listFrame.Children[0].Key != cp.Key {
+		t.Fatalf("components list = %+v", listFrame.Children)
+	}
+	master := listFrame.Children[0]
 	if got := find(master, "title").Props["textProperty"]; got != "Title" {
 		t.Errorf("title textProperty = %v", got)
 	}
@@ -80,17 +88,20 @@ func TestDifferentIconsBecomeSwap(t *testing.T) {
 	if len(res.Components) != 1 || strings.Join(res.Components[0].Swap, ",") != "Icon" {
 		t.Fatalf("components = %+v (skipped %+v)", res.Components, res.Skipped)
 	}
-	// The Components frame holds the master and one icon component per distinct file; the
-	// master's icon place is an instance with swapProperty.
+	// The Components frame holds two labelled sections: "Компоненты" (masters) and "Иконки" (icon grid).
 	comps := res.Root.Children[1]
+	if len(comps.Children) != 2 || comps.Children[0].Name != "Компоненты" || comps.Children[1].Name != "Иконки" {
+		t.Fatalf("sections = %+v", comps.Children)
+	}
+	compGrid := comps.Children[0].Children[1]
+	iconGrid := comps.Children[1].Children[1]
+	if iconGrid.Props["layoutWrap"] != "WRAP" {
+		t.Errorf("icon grid layoutWrap = %v, want WRAP", iconGrid.Props["layoutWrap"])
+	}
 	var icons, masters int
-	for _, m := range comps.Children {
+	for _, m := range compGrid.Children {
 		if m.Type != "component" {
-			t.Fatalf("not a component in Components: %s", m.Type)
-		}
-		if find(m, "icon-svg") != nil || strings.HasPrefix(m.Key, "icon-") {
-			icons++
-			continue
+			t.Fatalf("not a component in Компоненты: %s", m.Type)
 		}
 		masters++
 		swap := false
@@ -103,8 +114,14 @@ func TestDifferentIconsBecomeSwap(t *testing.T) {
 			t.Errorf("the master has no swap instance: %s", m.Key)
 		}
 	}
+	for _, m := range iconGrid.Children {
+		if m.Type != "component" {
+			t.Fatalf("not a component in Иконки: %s", m.Type)
+		}
+		icons++
+	}
 	if masters != 1 || icons != 2 {
-		t.Errorf("masters %d, icon components %d: %v", masters, icons, comps.Children)
+		t.Errorf("masters %d, icon components %d", masters, icons)
 	}
 	// Each copy picks its icon by the icon component's key.
 	list := find(res.Root.Children[0], "menu")
@@ -172,7 +189,7 @@ func TestNestedComponents(t *testing.T) {
 	if len(res.Components) != 1 || res.Components[0].Name != "Card" {
 		t.Fatalf("want the card component only: %+v (skipped %+v)", res.Components, res.Skipped)
 	}
-	cardMaster := res.Root.Children[1].Children[0]
+	cardMaster := res.Root.Children[1].Children[0].Children[1].Children[0]
 	buy := find(cardMaster, "buy")
 	if buy == nil || buy.Type != "autoLayout" {
 		t.Errorf("the button inside the card master stays plain layers: %+v", buy)

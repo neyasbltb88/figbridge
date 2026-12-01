@@ -106,7 +106,11 @@ func scoreLayout(ctx context.Context, node sender, args map[string]interface{}) 
 	}
 	refInfo["width"], refInfo["height"] = ref.Bounds().Dx(), ref.Bounds().Dy()
 
-	resp, err := node.Send(ctx, "lint_layout", nil, map[string]interface{}{"nodeId": nodeID, "maxFindings": float64(maxFindings), "withBoxes": true})
+	lintParams := map[string]interface{}{"nodeId": nodeID, "maxFindings": float64(maxFindings), "withBoxes": true}
+	if v, ok := args["components"].(bool); ok {
+		lintParams["components"] = v
+	}
+	resp, err := node.Send(ctx, "lint_layout", nil, lintParams)
 	if err == nil && resp.Error != "" {
 		err = fmt.Errorf("%s", resp.Error)
 	}
@@ -184,6 +188,7 @@ func registerScoreTools(s *server.MCPServer, node *Node) {
 		mcp.WithString("referencePath", mcp.Description("The reference picture (PNG/JPG on disk; absolute, or relative to the server's working directory). This or referenceNodeId")),
 		mcp.WithString("referenceNodeId", mcp.Description("The reference placed on the canvas (an image node or a frame), rendered at its own size. This or referencePath")),
 		mcp.WithNumber("maxFindings", mcp.Description("Most findings to return, of the comparison and of lint_layout each (default 30); the costliest first")),
+		mcp.WithBoolean("components", mcp.Description("Check componentization rules A6/A7 in lint_layout (default true; pass false when the layout was built without components)")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		r, _, err := scoreLayout(ctx, node, req.GetArguments())

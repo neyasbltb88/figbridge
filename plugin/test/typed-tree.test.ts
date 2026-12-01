@@ -157,3 +157,23 @@ test("lines is a structural key on text nodes: positive integer, not passed to o
   assert.throws(() => build({ type: "autoLayout", lines: 1 }), /lines only works on a text node/);
   assert.throws(() => build({ type: "frame", lines: 2 }), /lines only works on a text node/);
 });
+
+test("unwrap is a structural key allowed only on the root container as a boolean", () => {
+  const { t } = build({
+    type: "autoLayout",
+    unwrap: true,
+    children: [{ type: "frame", key: "screen", width: 100, height: 100 }],
+  });
+  assert.equal(t.unwrap, true);
+  assert.equal("unwrap" in t.root.opts, false);
+
+  const { t: plain } = build({ type: "autoLayout", children: [] });
+  assert.equal(plain.unwrap, false);
+
+  assert.throws(
+    () => build({ type: "autoLayout", children: [{ type: "autoLayout", unwrap: true }] }),
+    /unwrap is only allowed on the root node/,
+  );
+  assert.throws(() => build({ type: "autoLayout", unwrap: "yes" }), /unwrap must be true or false/);
+  assert.throws(() => build({ type: "text", text: "x", unwrap: true }), /unwrap only works on a container node/);
+});

@@ -119,29 +119,119 @@ func (c *converter) buildComponents(exclude []string) {
 	for _, k := range sortedKeys(skipped) {
 		c.res.Skipped = append(c.res.Skipped, skipped[k])
 	}
-	if len(masters) == 0 {
+	if len(masters) == 0 && len(c.iconCompList) == 0 {
 		return
 	}
-	masters = append(masters, c.iconCompList...)
-	comps := &Node{Type: "autoLayout", Name: "Components", Key: c.key("components"), hugW: true, hugH: true,
-		Props: map[string]interface{}{"layoutMode": "VERTICAL", "itemSpacing": 40.0, "padding": 40.0, "fillColor": "none"}}
-	comps.Children = masters
-	comps.w, comps.h = 80, 80
-	for i, m := range masters {
-		comps.w = math.Max(comps.w, m.w+80)
-		comps.h += m.h
-		if i > 0 {
-			comps.h += 40
+	fontFam, fontStyle := dominantFont(c.res.Root)
+	var sections []*Node
+	compsW, compsH := 80.0, 80.0
+	if len(masters) > 0 {
+		listW, listH := 0.0, 0.0
+		for i, m := range masters {
+			listW = math.Max(listW, m.w)
+			listH += m.h
+			if i > 0 {
+				listH += 40
+			}
 		}
+		list := &Node{Type: "autoLayout", Name: "Компоненты", Key: c.key("components-list"), hugW: true, hugH: true,
+			Props: map[string]interface{}{"layoutMode": "VERTICAL", "itemSpacing": 40.0, "fillColor": "none"},
+			Children: masters, w: listW, h: listH}
+		sec := c.componentSection("Компоненты", fontFam, fontStyle, list)
+		sections = append(sections, sec)
+		compsW = math.Max(compsW, sec.w+80)
+		compsH += sec.h
 	}
+	if len(c.iconCompList) > 0 {
+		const gridW = 600.0
+		grid := &Node{Type: "autoLayout", Name: "Иконки", Key: c.key("icons-grid"), hugH: true,
+			Props: map[string]interface{}{
+				"layoutMode": "HORIZONTAL", "layoutWrap": "WRAP",
+				"itemSpacing": 24.0, "counterAxisSpacing": 24.0,
+				"width": gridW, "fillColor": "none",
+			},
+			Children: c.iconCompList, w: gridW, h: gridHeight(c.iconCompList, gridW, 24, 24)}
+		sec := c.componentSection("Иконки", fontFam, fontStyle, grid)
+		if len(sections) > 0 {
+			compsH += 40
+		}
+		sections = append(sections, sec)
+		compsW = math.Max(compsW, sec.w+80)
+		compsH += sec.h
+	}
+	comps := &Node{Type: "autoLayout", Name: "Components", Key: c.key("components"), hugW: true, hugH: true,
+		Props: map[string]interface{}{"layoutMode": "VERTICAL", "itemSpacing": 40.0, "padding": 40.0, "fillColor": "none"},
+		Children: sections, w: compsW, h: compsH}
 	old := c.res.Root
 	wrap := &Node{Type: "autoLayout", Name: old.Name, Key: c.key("layout"), hugW: true, hugH: true,
-		Props: map[string]interface{}{"layoutMode": "HORIZONTAL", "itemSpacing": 160.0, "fillColor": "none"},
+		Props: map[string]interface{}{"layoutMode": "HORIZONTAL", "itemSpacing": 160.0, "fillColor": "none", "unwrap": true},
 		w: old.w + 160 + comps.w, h: math.Max(old.h, comps.h)}
 	wrap.Children = []*Node{old, comps}
 	c.res.Root = wrap
 	c.res.Screen = old.Key
 	c.res.ComponentsKey = comps.Key
+}
+
+func (c *converter) componentSection(title, fontFam, fontStyle string, body *Node) *Node {
+	lbl := &Node{Type: "text", Name: title, Key: c.key("section-label"), hugW: true, hugH: true,
+		Props: map[string]interface{}{
+			"text": title, "fontFamily": fontFam, "fontStyle": fontStyle,
+			"fontSize": 20.0, "fillColor": "#666666", "textAutoResize": "WIDTH_AND_HEIGHT",
+		}, w: float64(len([]rune(title))) * 12, h: 24}
+	return &Node{Type: "autoLayout", Name: title, Key: c.key("section"), hugW: true, hugH: true,
+		Props: map[string]interface{}{"layoutMode": "VERTICAL", "itemSpacing": 16.0, "fillColor": "none"},
+		Children: []*Node{lbl, body}, w: math.Max(lbl.w, body.w), h: lbl.h + 16 + body.h}
+}
+
+func gridHeight(items []*Node, maxW, gapX, gapY float64) float64 {
+	x, y, rowH := 0.0, 0.0, 0.0
+	for _, it := range items {
+		if x > 0 && x+it.w > maxW {
+			y += rowH + gapY
+			x, rowH = 0, 0
+		}
+		x += it.w + gapX
+		rowH = math.Max(rowH, it.h)
+	}
+	return y + rowH
+}
+
+func dominantFont(root *Node) (string, string) {
+	famCount := map[string]int{}
+	styleCount := map[string]map[string]int{}
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		if n.Type == "text" {
+			if fam, _ := n.Props["fontFamily"].(string); fam != "" {
+				famCount[fam]++
+				st, _ := n.Props["fontStyle"].(string)
+				if st == "" {
+					st = "Regular"
+				}
+				if styleCount[fam] == nil {
+					styleCount[fam] = map[string]int{}
+				}
+				styleCount[fam][st]++
+			}
+		}
+		for _, ch := range n.Children {
+			walk(ch)
+		}
+	}
+	walk(root)
+	bestFam, bestN := "Inter", 0
+	for fam, cnt := range famCount {
+		if cnt > bestN || (cnt == bestN && fam < bestFam) {
+			bestFam, bestN = fam, cnt
+		}
+	}
+	bestStyle, bestSN := "Regular", 0
+	for st, cnt := range styleCount[bestFam] {
+		if cnt > bestSN || (cnt == bestSN && st < bestStyle) {
+			bestStyle, bestSN = st, cnt
+		}
+	}
+	return bestFam, bestStyle
 }
 
 // indexTree maps keys to nodes, nodes to parents, keys to depths.

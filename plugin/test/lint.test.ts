@@ -252,3 +252,28 @@ test("text-wrap-mismatch: checks expectedLines against rendered height and lineH
   const fixedBox = lint(wrap(text([0, 0, 200, 60], "Fixed", { expectedLines: 1, textAutoResize: "NONE", lineHeightPx: 20 })));
   assert.equal(fixedBox.counts["text-wrap-mismatch"], undefined);
 });
+
+test("components: false disables A6/A7 checks and sets max score to 46", () => {
+  const card = (y: number, label: string) =>
+    L("FRAME", [0, y, 200, 60], { name: "Card", layoutMode: "VERTICAL" }, [text([0, 0, 200, 20], label)]);
+  const root = L("FRAME", [0, 0, 200, 200], { name: "List", layoutMode: "VERTICAL" }, [
+    card(0, "Item A"),
+    card(70, "Item A"),
+  ]);
+  const comps = [{ id: "9:99", name: "Badge", hasText: true, textProperties: 0 }];
+
+  const withComps = lint(root, comps);
+  assert.equal(withComps.counts["repeated-not-component"], 1);
+  assert.equal(withComps.counts["component-without-properties"], 1);
+  assert.equal(withComps.score.max, 66);
+  assert.ok("A6" in withComps.score.parts);
+  assert.ok("A7" in withComps.score.parts);
+
+  const withoutComps = lint(root, comps, { components: false });
+  assert.equal(withoutComps.counts["repeated-not-component"], undefined);
+  assert.equal(withoutComps.counts["component-without-properties"], undefined);
+  assert.equal(withoutComps.score.max, 46);
+  assert.equal(withoutComps.score.total, 46);
+  assert.equal(withoutComps.score.parts.A6, undefined);
+  assert.equal(withoutComps.score.parts.A7, undefined);
+});

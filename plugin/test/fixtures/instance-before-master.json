@@ -1,0 +1,114 @@
+{
+  "type": "autoLayout",
+  "key": "layout",
+  "name": "Instance Before Master Fixture",
+  "layoutMode": "HORIZONTAL",
+  "itemSpacing": 80,
+  "fillColor": "none",
+  "unwrap": true,
+  "children": [
+    {
+      "type": "autoLayout",
+      "key": "screen",
+      "name": "Screen",
+      "layoutMode": "VERTICAL",
+      "itemSpacing": 16,
+      "padding": 24,
+      "width": 320,
+      "fillColor": "#FFFFFF",
+      "children": [
+        {
+          "type": "instance",
+          "key": "inst-1",
+          "name": "Row 1",
+          "componentKey": "row-master",
+          "props": {
+            "Title": "First row",
+            "Icon": "icon-star"
+          }
+        },
+        {
+          "type": "instance",
+          "key": "inst-2",
+          "name": "Row 2",
+          "componentKey": "row-master",
+          "props": {
+            "Title": "Second row",
+            "Icon": "icon-heart"
+          }
+        }
+      ]
+    },
+    {
+      "type": "autoLayout",
+      "key": "components",
+      "name": "Components",
+      "layoutMode": "VERTICAL",
+      "itemSpacing": 24,
+      "padding": 24,
+      "fillColor": "none",
+      "children": [
+        {
+          "type": "component",
+          "key": "icon-star",
+          "name": "Icon / Star",
+          "layoutMode": "HORIZONTAL",
+          "width": 20,
+          "height": 20,
+          "children": [
+            {
+              "type": "rectangle",
+              "name": "Star",
+              "width": 20,
+              "height": 20,
+              "fillColor": "#F59E0B"
+            }
+          ]
+        },
+        {
+          "type": "component",
+          "key": "icon-heart",
+          "name": "Icon / Heart",
+          "layoutMode": "HORIZONTAL",
+          "width": 20,
+          "height": 20,
+          "children": [
+            {
+              "type": "ellipse",
+              "name": "Heart",
+              "width": 20,
+              "height": 20,
+              "fillColor": "#EF4444"
+            }
+          ]
+        },
+        {
+          "type": "component",
+          "key": "row-master",
+          "name": "Row",
+          "layoutMode": "HORIZONTAL",
+          "itemSpacing": 12,
+          "padding": 12,
+          "width": 272,
+          "fillColor": "#F3F4F6",
+          "children": [
+            {
+              "type": "instance",
+              "key": "row-icon",
+              "componentKey": "icon-star",
+              "swapProperty": "Icon"
+            },
+            {
+              "type": "text",
+              "key": "row-title",
+              "name": "Title",
+              "text": "Default",
+              "fontSize": 14,
+              "textProperty": "Title"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

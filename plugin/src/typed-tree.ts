@@ -22,6 +22,7 @@ export type TreeBuild = {
   // Plan nodes with FILL sizing, checked against their parents before the flush.
   fills: PlanNode[];
   expectedLines: { node: PlanNode; lines: number }[];
+  unwrap: boolean;
 };
 
 export const TREE_TYPES = ["frame", "autoLayout", "component", "text", "rectangle", "ellipse", "image", "svg", "instance"];
@@ -39,7 +40,7 @@ const NODE_TYPE: Record<string, string> = {
 };
 
 const CONTAINERS = ["frame", "autoLayout", "component"];
-const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty", "swapProperty", "lines"];
+const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty", "swapProperty", "lines", "unwrap"];
 const IMAGE_KEYS = ["imageData", "imageHash", "scaleMode", "filePath"];
 const SCALE_MODES = ["FILL", "FIT", "CROP", "TILE"];
 
@@ -72,6 +73,13 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
     if (input.children !== undefined && CONTAINERS.indexOf(kind) < 0)
       throw new Error(`${where}: a ${kind} cannot have children — only frame, autoLayout and component can`);
     if (input.children !== undefined && !Array.isArray(input.children)) throw new Error(`${where}.children must be an array`);
+    if (input.unwrap !== undefined) {
+      if (typeof input.unwrap !== "boolean") throw new Error(`${where}.unwrap must be true or false`);
+      if (input.unwrap) {
+        if (path !== "tree") throw new Error(`${where}: unwrap is only allowed on the root node`);
+        if (CONTAINERS.indexOf(kind) < 0) throw new Error(`${where}: unwrap only works on a container node`);
+      }
+    }
 
     const typed: Record<string, any> = {};
     for (const k of Object.keys(input)) {
@@ -190,7 +198,7 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
       if (ref && ref.nodeType === "COMPONENT") values[name] = { _type: "componentRef", plan: ref, text: values[name] };
     }
   }
-  return { root, keys, fonts, fills, expectedLines };
+  return { root, keys, fonts, fills, expectedLines, unwrap: tree.unwrap === true };
 };
 
 const isAutoLayoutPlan = (n: PlanNode) => n.opts.layoutMode === "HORIZONTAL" || n.opts.layoutMode === "VERTICAL";

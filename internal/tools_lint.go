@@ -29,6 +29,7 @@ func registerLintTools(s *server.MCPServer, node *Node) {
 		mcp.WithDescription(lintLayoutDescription),
 		mcp.WithString("nodeId", mcp.Description("Root of the subtree to audit (a section or a whole screen). Default: the single selected node")),
 		mcp.WithNumber("maxFindings", mcp.Description("Most findings to return (default 100); counts always cover all")),
+		mcp.WithBoolean("components", mcp.Description("Check componentization rules A6/A7 (default true; pass false when the layout was built without components)")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return sendTyped(ctx, node, "lint_layout", nil, req.GetArguments())

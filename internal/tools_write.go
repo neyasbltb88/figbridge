@@ -51,7 +51,8 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 	s.AddTool(tool("import_image",
 		"Put a photo or picture into the design: into an existing node as its fill (nodeId — e.g. an image placeholder) or as a new rectangle. Give filePath to a PNG/JPG/GIF on disk — the server reads it, so the image never passes through your context; imageData (base64) only for small images you already have. Raster images are for photos only: UI (buttons, text, cards) is built from layers, icons from SVG (import_svg). Figma takes at most 4096px a side: a bigger file comes in as a frame of tiles (a fill of nodeId is scaled down instead — the answer says so). The result carries imageHash: reuse it in create_tree (image imageHash) or use_figma ({type: \"IMAGE\", imageHash}) without reading the file again.",
 		[]mcp.ToolOption{
-			mcp.WithString("filePath", mcp.Description("Path to a PNG/JPG/GIF (absolute, or relative to the server's working directory)")),
+			mcp.WithString("filePath", mcp.Description("Path to a PNG/JPG/GIF (absolute, or relative to the server's working directory); alias: path")),
+			mcp.WithString("path", mcp.Description("Alias for filePath")),
 			mcp.WithString("imageData", mcp.Description("Base64 PNG/JPG, instead of filePath")),
 			mcp.WithString("nodeId", mcp.Description("Fill this existing node with the image instead of creating a rectangle")),
 			mcp.WithString("scaleMode", mcp.Description("FILL (cover, default), FIT (contain), CROP or TILE"), mcp.Enum("FILL", "FIT", "CROP", "TILE")),
@@ -69,6 +70,9 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
+		if msg := ResolveFilePathAlias(args); msg != "" {
+			return mcp.NewToolResultError(msg), nil
+		}
 		note, err := prepareImportImage(args)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil

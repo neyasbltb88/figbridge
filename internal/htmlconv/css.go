@@ -195,9 +195,9 @@ func blurOf(s string) float64 {
 
 // parseBackgroundImage reads the layers of a computed background-image: gradients become raw
 // Figma paints, url() layers image sources. Layers come top first, as CSS lists them.
-func parseBackgroundImage(s string, w, h float64) (paints []interface{}, urls []string, unsupported []string) {
+func parseBackgroundImage(s string, w, h float64) (paints []interface{}, urls []string, unsupported []string, warnings []string) {
 	if s == "" || s == "none" {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	for _, layer := range splitTop(s, ',') {
 		switch {
@@ -205,14 +205,22 @@ func parseBackgroundImage(s string, w, h float64) (paints []interface{}, urls []
 			u := strings.TrimSuffix(strings.TrimPrefix(layer, "url("), ")")
 			urls = append(urls, strings.Trim(u, `"'`))
 		case strings.HasPrefix(layer, "linear-gradient("), strings.HasPrefix(layer, "repeating-linear-gradient("):
-			if p := linearGradient(inner(layer), w, h); p != nil {
+			rep := strings.HasPrefix(layer, "repeating-")
+			if p, warn := linearGradientRep(inner(layer), w, h, rep); p != nil {
 				paints = append(paints, p)
+				if warn != "" {
+					warnings = append(warnings, warn)
+				}
 			} else {
 				unsupported = append(unsupported, layer)
 			}
 		case strings.HasPrefix(layer, "radial-gradient("), strings.HasPrefix(layer, "repeating-radial-gradient("):
-			if p := radialGradient(inner(layer), w, h); p != nil {
+			rep := strings.HasPrefix(layer, "repeating-")
+			if p, warn := radialGradientRep(inner(layer), w, h, rep); p != nil {
 				paints = append(paints, p)
+				if warn != "" {
+					warnings = append(warnings, warn)
+				}
 			} else {
 				unsupported = append(unsupported, layer)
 			}
@@ -220,7 +228,7 @@ func parseBackgroundImage(s string, w, h float64) (paints []interface{}, urls []
 			unsupported = append(unsupported, layer)
 		}
 	}
-	return paints, urls, unsupported
+	return paints, urls, unsupported, warnings
 }
 
 func inner(fn string) string {
@@ -300,12 +308,62 @@ func gradientStops(stops []stop) []interface{} {
 	return out
 }
 
-// linearGradient → GRADIENT_LINEAR. Figma's gradientTransform maps the layer's unit square onto
+const maxRepeatingStops = 64
+
+// repeatStops tiles a repeating gradient's stops across [0, 1] by the span between the first
+// and last stop. More than maxRepeatingStops stops are truncated and reported.
+func repeatStops(stops []stop) ([]stop, bool) {
+	if len(stops) < 2 {
+		return stops, false
+	}
+	first, last := stops[0].pos, stops[len(stops)-1].pos
+	period := last - first
+	if period <= 1e-6 || (first <= 1e-6 && last >= 1-1e-6) {
+		return stops, false
+	}
+	startK := 0
+	if first > 0 {
+		startK = -int(math.Ceil(first / period))
+	}
+	var out []stop
+	truncated := false
+	for k := startK; ; k++ {
+		shift := float64(k) * period
+		if first+shift >= 1-1e-6 {
+			break
+		}
+		for _, s := range stops {
+			p := s.pos + shift
+			if p < -1e-6 {
+				continue
+			}
+			if len(out) >= maxRepeatingStops {
+				truncated = true
+				return out, truncated
+			}
+			out = append(out, stop{pos: p, color: s.color})
+			if p >= 1-1e-6 {
+				break
+			}
+		}
+	}
+	if len(out) < 2 {
+		return stops, false
+	}
+	return out, truncated
+}
+
+func linearGradient(args string, w, h float64) map[string]interface{} {
+	p, _ := linearGradientRep(args, w, h, false)
+	return p
+}
+
+// linearGradientRep → GRADIENT_LINEAR. Figma's gradientTransform maps the layer's unit square onto
 // gradient space, where the gradient runs from (0, 0.5) to (1, 0.5); it is the inverse of the
 // matrix that places those handles on the layer.
-func linearGradient(args string, w, h float64) map[string]interface{} {
+func linearGradientRep(args string, w, h float64, repeating bool) (map[string]interface{}, string) {
 	if w <= 0 || h <= 0 {
-		return nil
+		return nil, ""
 	}
 	parts := splitTop(args, ',')
 	angle := 180.0
@@ -333,7 +391,15 @@ func linearGradient(args string, w, h float64) map[string]interface{} {
 	length := math.Abs(w*dx) + math.Abs(h*dy)
 	stops := stopsOf(parts, length)
 	if stops == nil {
-		return nil
+		return nil, ""
+	}
+	warn := ""
+	if repeating {
+		var truncated bool
+		stops, truncated = repeatStops(stops)
+		if truncated {
+			warn = fmt.Sprintf("repeating-linear-gradient truncated to %d stops", maxRepeatingStops)
+		}
 	}
 	cx, cy := w/2, h/2
 	x0, y0 := cx-dx*length/2, cy-dy*length/2
@@ -344,9 +410,9 @@ func linearGradient(args string, w, h float64) map[string]interface{} {
 	e, f := x0/w-0.5*c, y0/h-0.5*d
 	t, ok := invert(a, b, c, d, e, f)
 	if !ok {
-		return nil
+		return nil, ""
 	}
-	return map[string]interface{}{"type": "GRADIENT_LINEAR", "gradientTransform": t, "gradientStops": gradientStops(stops)}
+	return map[string]interface{}{"type": "GRADIENT_LINEAR", "gradientTransform": t, "gradientStops": gradientStops(stops)}, warn
 }
 
 // toAngle turns "to right", "to top left", … into degrees (corners depend on the box's ratio).
@@ -382,11 +448,16 @@ func toAngle(dirs []string, w, h float64) float64 {
 	return 180
 }
 
-// radialGradient → GRADIENT_RADIAL: an ellipse at the given position (center by default) sized
-// to the farthest corner, or by explicit radii.
 func radialGradient(args string, w, h float64) map[string]interface{} {
+	p, _ := radialGradientRep(args, w, h, false)
+	return p
+}
+
+// radialGradientRep → GRADIENT_RADIAL: an ellipse at the given position (center by default) sized
+// to the farthest corner, or by explicit radii.
+func radialGradientRep(args string, w, h float64, repeating bool) (map[string]interface{}, string) {
 	if w <= 0 || h <= 0 {
-		return nil
+		return nil, ""
 	}
 	parts := splitTop(args, ',')
 	cx, cy := w/2, h/2
@@ -450,20 +521,28 @@ func radialGradient(args string, w, h float64) map[string]interface{} {
 		}
 	}
 	if rx <= 0 || ry <= 0 {
-		return nil
+		return nil, ""
 	}
 	stops := stopsOf(parts, rx)
 	if stops == nil {
-		return nil
+		return nil, ""
+	}
+	warn := ""
+	if repeating {
+		var truncated bool
+		stops, truncated = repeatStops(stops)
+		if truncated {
+			warn = fmt.Sprintf("repeating-radial-gradient truncated to %d stops", maxRepeatingStops)
+		}
 	}
 	// Gradient space: center (0.5, 0.5), radius 0.5 along both axes.
 	a, d := 2*rx/w, 2*ry/h
 	e, f := cx/w-0.5*a, cy/h-0.5*d
 	t, ok := invert(a, 0, 0, d, e, f)
 	if !ok {
-		return nil
+		return nil, ""
 	}
-	return map[string]interface{}{"type": "GRADIENT_RADIAL", "gradientTransform": t, "gradientStops": gradientStops(stops)}
+	return map[string]interface{}{"type": "GRADIENT_RADIAL", "gradientTransform": t, "gradientStops": gradientStops(stops)}, warn
 }
 
 // position reads a computed background/gradient position ("50% 50%", "30px 10%", "left top").

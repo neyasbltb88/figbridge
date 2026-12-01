@@ -2,6 +2,8 @@ package htmlconv
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -503,5 +505,50 @@ func TestRepeatCardsWithDifferentTextLinesBecomeComponent(t *testing.T) {
 	res.BuildComponents(nil)
 	if len(res.Components) != 1 || res.Components[0].Copies != 2 {
 		t.Errorf("components = %+v, skipped = %+v", res.Components, res.Skipped)
+	}
+}
+
+func TestRotateGraphicSubtrees(t *testing.T) {
+	// -24° on a graphic container (SVG inside a div) rotates it around its center without warning.
+	rotMatrix := func(deg float64) string {
+		rad := deg * math.Pi / 180
+		return fmt.Sprintf("matrix(%g, %g, %g, %g, 0, 0)", math.Cos(rad), math.Sin(rad), -math.Sin(rad), math.Cos(rad))
+	}
+	svgBox := &Box{T: "svg", X: 100, Y: 100, W: 80, H: 80, S: map[string]string{},
+		SVG: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80"/></svg>`}
+	graphicDiv := &Box{T: "el", Tag: "div", Cls: "badge", X: 100, Y: 100, W: 106.2, H: 106.2, OW: 80, OH: 80,
+		S: map[string]string{"transform": rotMatrix(-24), "backgroundColor": "rgb(200, 200, 200)"}, Kids: []*Box{svgBox}}
+
+	// 90° on an SVG directly.
+	svg90 := &Box{T: "svg", X: 300, Y: 100, W: 40, H: 80, OW: 80, OH: 40,
+		S: map[string]string{"transform": rotMatrix(90)},
+		SVG: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 40"><rect width="80" height="40"/></svg>`}
+
+	// Rotated container with text stays upright with a warning.
+	textDiv := &Box{T: "el", Tag: "div", Cls: "label", X: 100, Y: 250, W: 100, H: 50, OW: 100, OH: 40,
+		S: map[string]string{"transform": rotMatrix(-15), "backgroundColor": "rgb(255, 255, 255)"},
+		Kids: []*Box{txt("Rotated", 110, 260, 80, 20, 1)}}
+
+	res := Convert(page(el("", 0, 0, 500, 400, map[string]string{"display": "flex"}, txt("Flow", 10, 10, 50, 20, 1), graphicDiv, svg90, textDiv)), Options{})
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0].Message, "built upright") {
+		t.Fatalf("expected 1 upright warning for textDiv only, got %+v", res.Warnings)
+	}
+	g := res.Root.Children[1]
+	if g.Props["rotation"] != 24.0 || g.Props["layoutPositioning"] != "ABSOLUTE" {
+		t.Errorf("graphicDiv rotation=%v positioning=%v", g.Props["rotation"], g.Props["layoutPositioning"])
+	}
+	if g.Props["width"] != 80.0 || g.Props["height"] != 80.0 {
+		t.Errorf("graphicDiv size = %vx%v, want 80x80", g.Props["width"], g.Props["height"])
+	}
+	s90 := res.Root.Children[2]
+	if s90.Props["rotation"] != -90.0 || s90.Props["layoutPositioning"] != "ABSOLUTE" {
+		t.Errorf("svg90 rotation=%v positioning=%v", s90.Props["rotation"], s90.Props["layoutPositioning"])
+	}
+	if math.Abs(s90.Props["x"].(float64)-340) > 0.1 || math.Abs(s90.Props["y"].(float64)-100) > 0.1 {
+		t.Errorf("svg90 x=%v y=%v, want 340, 100", s90.Props["x"], s90.Props["y"])
+	}
+	td := res.Root.Children[3]
+	if _, hasRot := td.Props["rotation"]; hasRot {
+		t.Errorf("textDiv should not have rotation, got %v", td.Props["rotation"])
 	}
 }
