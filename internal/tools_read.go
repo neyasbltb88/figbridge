@@ -2,9 +2,17 @@ package internal
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+)
+
+// get_screenshot's size limits: the long side of an export without a scale fits screenshotFitSide
+// px (a picture the model reads without downscaling), a given scale stops at screenshotMaxSide px.
+const (
+	screenshotFitSide = 1600
+	screenshotMaxSide = 7680
 )
 
 func registerReadTools(s *server.MCPServer, node *Node) {
@@ -240,7 +248,7 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 			mcp.Description("Export format: PNG (default), SVG, JPG, or PDF"),
 		),
 		mcp.WithNumber("scale",
-			mcp.Description("Export scale for raster formats (default 2)"),
+			mcp.Description(fmt.Sprintf("Export scale for raster formats. Default: 2, lowered so the long side is at most %d px. A given scale is lowered only past %d px on the long side; the caption then says so.", screenshotFitSide, screenshotMaxSide)),
 		),
 	)...), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		raw, _ := req.GetArguments()["nodeIds"].([]interface{})
@@ -255,6 +263,8 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		if s, ok := req.GetArguments()["scale"].(float64); ok && s > 0 {
 			params["scale"] = s
 		}
+		params["fitSide"] = float64(screenshotFitSide)
+		params["maxSide"] = float64(screenshotMaxSide)
 		resp, err := node.Send(ctx, "get_screenshot", nodeIDs, params)
 		return renderScreenshots(resp, err)
 	})

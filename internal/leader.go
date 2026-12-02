@@ -35,7 +35,7 @@ type Leader struct {
 func NewLeader(port int, version string) *Leader {
 	return &Leader{
 		port:    port,
-		bridge:  NewBridge(),
+		bridge:  NewBridge(version),
 		version: version,
 	}
 }
@@ -60,10 +60,12 @@ func (l *Leader) Start() error {
 	mux.HandleFunc("/rpc", l.handleRPC)
 	mux.HandleFunc("/ws", l.handleWS)
 
-	l.server = &http.Server{Handler: loopbackOnly(mux)}
+	srv := &http.Server{Handler: loopbackOnly(mux)}
+	l.server = srv
 
+	// srv, not l.server: Stop may clear the field before this goroutine runs.
 	go func() {
-		if err := l.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			leaderLogger.Printf("serve error: %v", err)
 		}
 	}()

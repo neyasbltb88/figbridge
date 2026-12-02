@@ -365,7 +365,7 @@ Repeated items (list rows, cards): build the component first — create_componen
 
 A tree too large to send — a whole page converted by the html_to_tree tool (the figma-mcp-go html-to-tree command) — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first. With treePath the answer is short — root, createdCount, warnings — because the full key→id map of a converted page is tens of KB; list the keys you need the new node ids of (the screen frame, the Components frame) in keys.
 
-If anything fails, nothing is created: fix the tree and call again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size or text line count that came out different).`
+If the call returns an error, nothing is created: fix the tree and call again. A timeout is not such an error — the plugin may still be building, so read the canvas (get_metadata) before calling again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size or text line count that came out different).`
 
 // ── Registration ─────────────────────────────────────────────────────────────
 

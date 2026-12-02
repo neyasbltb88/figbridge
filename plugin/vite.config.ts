@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { pluginVersion } from "./plugin-version";
 
 const manifestPath = fileURLToPath(new URL("./manifest.json", import.meta.url));
 
@@ -22,6 +23,7 @@ const copyManifest = (): Plugin => ({
 });
 
 export default defineConfig({
+  define: { __PLUGIN_VERSION__: JSON.stringify(pluginVersion()) },
   plugins: [svelte(), viteSingleFile(), copyManifest()],
   root: "./src/ui",
   build: {

@@ -24,13 +24,18 @@ type Follower struct {
 func NewFollower(leaderURL string) *Follower {
 	return &Follower{
 		leaderURL: leaderURL,
-		// No client-wide timeout: each call gets a deadline just past the bridge timeout.
+		// No client-wide timeout: each call gets followerDeadline.
 		client: &http.Client{},
 	}
 }
 
 // leaderGrace lets the leader's bridge time out first and report why.
 const leaderGrace = 5 * time.Second
+
+// followerDeadline only guards against a hung leader. The request's own timeout is kept by the
+// leader's bridge, which restarts it on every progress update — a long create_tree keeps going
+// past the tool's default — and answers with the reason when it runs out.
+const followerDeadline = MaxRequestTimeout + leaderGrace
 
 // Send proxies a tool call to the leader with the default timeout.
 func (f *Follower) Send(ctx context.Context, tool string, nodeIDs []string, params map[string]interface{}) (BridgeResponse, error) {
@@ -42,11 +47,7 @@ func (f *Follower) SendWithTimeout(ctx context.Context, tool string, nodeIDs []s
 	followerLogger.Printf("proxy %s nodeIDs=%v params=%s → %s/rpc", tool, nodeIDs, summarizeParams(params), f.leaderURL)
 	start := time.Now()
 
-	deadline := timeout
-	if deadline <= 0 {
-		deadline = defaultTimeoutFor(tool)
-	}
-	ctx, cancel := context.WithTimeout(ctx, deadline+leaderGrace)
+	ctx, cancel := context.WithTimeout(ctx, followerDeadline)
 	defer cancel()
 
 	rpcReq := RPCRequest{

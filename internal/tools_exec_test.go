@@ -155,3 +155,14 @@ func TestRenderScreenshots(t *testing.T) {
 		t.Fatalf("images = %+v", imgs)
 	}
 }
+
+func TestRenderScreenshotsSaysScaleWasLowered(t *testing.T) {
+	r, _ := renderScreenshots(BridgeResponse{Data: map[string]interface{}{
+		"exports": []interface{}{
+			map[string]interface{}{"nodeId": "1:2", "nodeName": "Page", "format": "PNG", "base64": "iVBO", "width": 1440, "height": 6000, "x": 0, "y": 0, "scale": 1.28, "scaledDown": true},
+		},
+	}}, nil)
+	if got := texts(r); got[0] != "Page (1440x6000 at 0,0) — node 1:2, PNG, scale lowered to 1.28 to keep the long side within 7680 px" {
+		t.Fatalf("texts = %q", got)
+	}
+}

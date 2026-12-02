@@ -58,7 +58,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 			mcp.WithString("scaleMode", mcp.Description("FILL (cover, default), FIT (contain), CROP or TILE"), mcp.Enum("FILL", "FIT", "CROP", "TILE")),
 			mcp.WithString("name", mcp.Description("Layer name")),
 			mcp.WithBoolean("locked", mcp.Description("Lock the imported layer (a Reference picture)")),
-			mcp.WithBoolean("replace", mcp.Description("Remove the page's top-level nodes with the same name first — re-importing a Reference does not pile up copies")),
+			mcp.WithBoolean("replace", mcp.Description("Mark the picture as a reference and replace the earlier reference with the same name under the same parent (the page by default) — re-importing a Reference does not pile up copies. Only nodes placed this way (or older locked image references) are replaced, after the new one is created; the user's own layers with that name stay")),
 			mcp.WithNumber("x", mcp.Description("X (new rectangle, outside auto-layout)")),
 			mcp.WithNumber("y", mcp.Description("Y")),
 			mcp.WithNumber("width", mcp.Description("Width (default 200; an image over 4096px keeps its own size)")),
