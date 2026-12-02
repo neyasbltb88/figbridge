@@ -218,6 +218,9 @@ type screenshotExport struct {
 	Height   float64 `json:"height"`
 	X        float64 `json:"x"`
 	Y        float64 `json:"y"`
+	// Scale is the export scale used; ScaledDown — lowered from the one asked to fit the size cap.
+	Scale      float64 `json:"scale,omitempty"`
+	ScaledDown bool    `json:"scaledDown,omitempty"`
 }
 
 func extractScreenshotExports(data interface{}) ([]screenshotExport, error) {
@@ -266,6 +269,9 @@ func renderScreenshots(resp BridgeResponse, err error) (*mcp.CallToolResult, err
 	var content []mcp.Content
 	for _, e := range exports {
 		caption := fmt.Sprintf("%s — node %s, %s", screenshotCaption(e), e.NodeID, e.Format)
+		if e.ScaledDown {
+			caption += fmt.Sprintf(", scale lowered to %.2f to keep the long side within %d px", e.Scale, screenshotMaxSide)
+		}
 		switch e.Format {
 		case "SVG":
 			svg, err := base64.StdEncoding.DecodeString(e.Base64)

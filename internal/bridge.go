@@ -31,6 +31,10 @@ type pendingEntry struct {
 // DefaultRequestTimeout bounds a plugin request when the caller sets no timeout of its own.
 const DefaultRequestTimeout = 30 * time.Second
 
+// closeReplaced closes a plugin connection that another one took over; the plugin window shows
+// it and does not reconnect on its own.
+const closeReplaced websocket.StatusCode = 4001
+
 // progressTimeout is the minimum inactivity window after a progress update.
 const progressTimeout = 60 * time.Second
 
@@ -51,18 +55,40 @@ type Bridge struct {
 	conn    *websocket.Conn
 	pending map[string]*pendingEntry
 	counter atomic.Int64
+	// version is this server's build; pluginVersion the one the connected plugin answered hello
+	// with, once pluginHello — a plugin of an older build never answers.
+	version       string
+	pluginVersion string
+	pluginHello   bool
 }
 
-// NewBridge creates a ready-to-use Bridge.
-func NewBridge() *Bridge {
+// NewBridge creates a ready-to-use Bridge; version is this server's build, sent to the plugin.
+func NewBridge(version string) *Bridge {
 	return &Bridge{
 		pending: make(map[string]*pendingEntry),
+		version: version,
 	}
 }
 
-// HandleUpgrade upgrades an HTTP request to a WebSocket connection.
-// Only one plugin connection is maintained at a time; a new connection
-// replaces the old one (same behaviour as the TypeScript version).
+// helloMessage is the server's greeting to a new plugin connection and the plugin's answer.
+type helloMessage struct {
+	Type    string `json:"type"`
+	Version string `json:"version"`
+}
+
+// helloTimeout bounds how long a second connection may wait to answer hello before it is closed.
+const helloTimeout = 10 * time.Second
+
+// closeRefused closes a second connection that did not answer hello while another plugin is connected.
+const closeRefused websocket.StatusCode = 4002
+
+// HandleUpgrade upgrades an HTTP request to a WebSocket connection and greets it with hello.
+// Only one plugin connection is kept. The first one is used at once (a plugin of an older build
+// never answers hello); while one is connected, a new one takes over only after answering hello,
+// so a page that merely opens a socket through a sandboxed iframe ("null" origin) does not push
+// the plugin out. A page that speaks the protocol can still answer hello and take over: the
+// plugin taken over shows it and does not reconnect on its own. The connection taken over is
+// closed with closeReplaced.
 func (b *Bridge) HandleUpgrade(w http.ResponseWriter, r *http.Request) {
 	origin := r.Header.Get("Origin")
 	if !allowedOrigin(origin) {
@@ -84,21 +110,69 @@ func (b *Bridge) HandleUpgrade(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(100 * 1024 * 1024)
 
 	b.mu.Lock()
-	replaced := b.conn != nil
-	if replaced {
-		if err := b.conn.Close(websocket.StatusNormalClosure, "replaced by new connection"); err != nil {
-			bridgeLogger.Printf("close previous connection error: %v", err)
-		}
+	first := b.conn == nil
+	if first {
+		b.conn = conn
+		b.pluginVersion, b.pluginHello = "", false
 	}
-	b.conn = conn
 	b.mu.Unlock()
 
-	if replaced {
-		bridgeLogger.Printf("plugin connected (replaced previous connection) from %s", r.RemoteAddr)
-	} else {
+	if first {
 		bridgeLogger.Printf("plugin connected from %s", r.RemoteAddr)
+	} else {
+		bridgeLogger.Printf("second plugin connection from %s: waiting for its hello before it takes over", r.RemoteAddr)
+		time.AfterFunc(helloTimeout, func() {
+			b.mu.RLock()
+			active := b.conn == conn
+			b.mu.RUnlock()
+			if !active {
+				bridgeLogger.Printf("second plugin connection from %s did not answer hello in %s — closed", r.RemoteAddr, helloTimeout)
+				conn.Close(closeRefused, "another plugin is connected")
+			}
+		})
 	}
 	go b.readLoop(conn)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := wsjson.Write(ctx, conn, helloMessage{Type: "hello", Version: b.version}); err != nil {
+		bridgeLogger.Printf("send hello: %v", err)
+	}
+}
+
+// acceptHello records the plugin's answer to hello; a connection waiting to take over becomes
+// the plugin connection, and the previous one is closed.
+func (b *Bridge) acceptHello(conn *websocket.Conn, version string) {
+	b.mu.Lock()
+	previous := b.conn
+	b.conn = conn
+	b.pluginVersion, b.pluginHello = version, true
+	b.mu.Unlock()
+
+	if previous != nil && previous != conn {
+		bridgeLogger.Printf("plugin %s took over the connection", version)
+		// Close waits for the peer's close frame: not under the lock.
+		go func() {
+			if err := previous.Close(closeReplaced, "replaced"); err != nil {
+				bridgeLogger.Printf("close previous connection error: %v", err)
+			}
+		}()
+	} else {
+		bridgeLogger.Printf("plugin version %s (server %s)", version, b.version)
+	}
+}
+
+// versionHint explains an unknown request type: a plugin of another build than the server. Empty
+// when the versions match.
+func versionHint(pluginVersion string, pluginHello bool, serverVersion string) string {
+	if pluginHello && pluginVersion == serverVersion {
+		return ""
+	}
+	plugin := "plugin " + pluginVersion
+	if !pluginHello {
+		plugin = "plugin of an older build without a version"
+	}
+	return fmt.Sprintf(" (%s, server %s: update the plugin)", plugin, serverVersion)
 }
 
 // allowedOrigin reports whether a WebSocket handshake may come from origin: none (a non-browser
@@ -121,11 +195,15 @@ func allowedOrigin(origin string) bool {
 func (b *Bridge) readLoop(conn *websocket.Conn) {
 	defer func() {
 		b.mu.Lock()
-		if b.conn == conn {
+		active := b.conn == conn
+		if active {
 			b.conn = nil
+			b.pluginVersion, b.pluginHello = "", false
 		}
 		b.mu.Unlock()
-		bridgeLogger.Printf("plugin disconnected")
+		if active {
+			bridgeLogger.Printf("plugin disconnected")
+		}
 	}()
 
 	ctx := context.Background()
@@ -136,6 +214,21 @@ func (b *Bridge) readLoop(conn *websocket.Conn) {
 				bridgeLogger.Printf("read error: %v", err)
 			}
 			return
+		}
+
+		// An error reply is an older plugin answering "hello" as an unknown request: not a hello.
+		if resp.Type == "hello" && resp.RequestID == "" && resp.Error == "" {
+			b.acceptHello(conn, resp.Version)
+			continue
+		}
+
+		// Only the plugin connection answers requests; one waiting to take over has none to answer.
+		b.mu.RLock()
+		active := b.conn == conn
+		b.mu.RUnlock()
+		if !active {
+			bridgeLogger.Printf("message from a connection that has not answered hello — ignored")
+			continue
 		}
 
 		// Handle progress updates — extend timeout, do not resolve.
@@ -196,16 +289,16 @@ func (b *Bridge) SendWithTimeout(ctx context.Context, requestType string, nodeID
 		return BridgeResponse{}, errors.New("plugin not connected")
 	}
 
+	if timeout <= 0 {
+		timeout = defaultTimeoutFor(requestType)
+	}
 	requestID := b.nextID()
 	req := BridgeRequest{
 		Type:      requestType,
 		RequestID: requestID,
 		NodeIDs:   nodeIDs,
 		Params:    params,
-	}
-
-	if timeout <= 0 {
-		timeout = defaultTimeoutFor(requestType)
+		TimeoutMs: timeout.Milliseconds(),
 	}
 	ch := make(chan BridgeResponse, 1)
 	entry := &pendingEntry{ch: ch, timeout: timeout}
@@ -240,9 +333,14 @@ func (b *Bridge) SendWithTimeout(ctx context.Context, requestType string, nodeID
 	select {
 	case resp, ok := <-ch:
 		if !ok {
-			return BridgeResponse{}, fmt.Errorf("request timed out after %s", timeout)
+			return BridgeResponse{}, timeoutError(requestType, timeout)
 		}
 		bridgeLogger.Printf("→ %s %s completed in %dms", requestID, requestType, time.Since(start).Milliseconds())
+		if strings.HasPrefix(resp.Error, "Unknown request type") {
+			b.mu.RLock()
+			resp.Error += versionHint(b.pluginVersion, b.pluginHello, b.version)
+			b.mu.RUnlock()
+		}
 		return resp, nil
 	case <-ctx.Done():
 		entry.timer.Stop()
@@ -252,6 +350,27 @@ func (b *Bridge) SendWithTimeout(ctx context.Context, requestType string, nodeID
 		bridgeLogger.Printf("→ %s %s context cancelled: %v", requestID, requestType, ctx.Err())
 		return BridgeResponse{}, ctx.Err()
 	}
+}
+
+// timeoutError reports a request the plugin did not answer in time. A request that changes the
+// file may still be running in the plugin, so calling it again blindly could do the work twice.
+func timeoutError(requestType string, timeout time.Duration) error {
+	// Seconds, not Duration's "1m0s".
+	after := fmt.Sprintf("%gs", timeout.Seconds())
+	if isReadRequest(requestType) {
+		return fmt.Errorf("request timed out after %s", after)
+	}
+	return fmt.Errorf("%s timed out after %s; the plugin may still be working on it — read the canvas (get_metadata) before calling again", requestType, after)
+}
+
+// isReadRequest reports whether a request type only reads the file.
+func isReadRequest(requestType string) bool {
+	for _, prefix := range []string{"get_", "search_", "scan_"} {
+		if strings.HasPrefix(requestType, prefix) {
+			return true
+		}
+	}
+	return requestType == "lint_layout"
 }
 
 // Close shuts down the bridge, rejecting all pending requests.

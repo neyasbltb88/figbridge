@@ -23,6 +23,7 @@ import {
 } from "./typed-props.ts";
 import { buildTree, checkFills, type TreeInput, type TreeBuild } from "./typed-tree.ts";
 import { checkExpectedLines } from "./text-lines.ts";
+import { replaceableReferences, REFERENCE_DATA_KEY, REFERENCE_DATA_VALUE } from "./reference.ts";
 
 // ── Shared ──────────────────────────────────────────────────────────────────
 
@@ -587,10 +588,19 @@ const importImage = async (p: any) => {
     figma.commitUndo();
     return Object.assign(info(node), { imageHash: hash });
   }
-  // Re-importing a named picture (a Reference) replaces the page's node with that name.
+  // Re-importing a named picture (a Reference) replaces the earlier reference with that name where
+  // the new one goes — removed once the new one exists, so a failed import loses nothing.
+  let replaced: any[] = [];
   if (p.replace && p.name) {
-    for (const n of figma.currentPage.children.slice()) if (n.name === p.name) n.remove();
+    const parent: any = p.parentId ? await getParentNode(p.parentId) : figma.currentPage;
+    replaced = replaceableReferences(parent, p.name);
   }
+  const markReference = (node: any) => {
+    if (!p.replace) return;
+    node.setPluginData(REFERENCE_DATA_KEY, REFERENCE_DATA_VALUE);
+    for (const old of replaced) if (old !== node && !old.removed) old.remove();
+    figma.commitUndo();
+  };
   // An image over Figma's 4096px limit arrives cut into tiles: one frame with a rectangle
   // per tile, each with its own image hash.
   if (Array.isArray(p.tiles) && p.tiles.length) {
@@ -604,6 +614,7 @@ const importImage = async (p: any) => {
     );
     const { builds, warnings } = await runTrees({ trees: [tree], parentId: p.parentId, index: p.index, flat: true });
     const node = builds[0].root.node;
+    markReference(node);
     const tiles = (node.children || []).map((c: any) => {
       const paint = (c.fills || []).find((f: any) => f.type === "IMAGE");
       return { id: c.id, imageHash: paint ? paint.imageHash : undefined };
@@ -614,6 +625,7 @@ const importImage = async (p: any) => {
   const tree = Object.assign({ type: "image", width: 200, height: 200 }, omit(p, PLACEMENT.concat(["nodeId", "filePath", "replace"])));
   const { builds, warnings } = await runTrees({ trees: [tree], parentId: p.parentId, index: p.index, flat: true });
   const node = builds[0].root.node;
+  markReference(node);
   // The hash lets use_figma scripts and create_tree (imageHash) reuse the image without re-reading the file.
   const paint = (node.fills || []).find((f: any) => f.type === "IMAGE");
   return withWarnings(Object.assign(info(node), { imageHash: paint ? paint.imageHash : undefined }), warnings);

@@ -6,6 +6,9 @@ type BridgeRequest struct {
 	RequestID string                 `json:"requestId"`
 	NodeIDs   []string               `json:"nodeIds,omitempty"`
 	Params    map[string]interface{} `json:"params,omitempty"`
+	// TimeoutMs is the request's effective inactivity timeout: the plugin refuses a request that
+	// arrives while the call ahead of it has outlived its own.
+	TimeoutMs int64 `json:"timeoutMs,omitempty"`
 }
 
 // BridgeResponse is received from the Figma plugin over WebSocket.
@@ -17,6 +20,8 @@ type BridgeResponse struct {
 	// Progress fields — sent mid-operation for long-running commands
 	Progress int    `json:"progress,omitempty"`
 	Message  string `json:"message,omitempty"`
+	// Version is the plugin's build, in its answer to the server's hello.
+	Version string `json:"version,omitempty"`
 }
 
 // RPCRequest is the wire format for follower → leader /rpc calls.

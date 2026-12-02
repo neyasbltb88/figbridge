@@ -3,7 +3,7 @@
 
 import { serializeNode, getBounds, serializeStyles, serializeVariableValue, serializePaints, toHex } from "./serializers";
 import { metadataXml } from "./metadata-xml";
-import { exportWithTimeout } from "./export-utils";
+import { exportWithTimeout, screenshotScale } from "./export-utils";
 
 const requireNode = async (nodeId: string) => {
   const node = await figma.getNodeByIdAsync(nodeId);
@@ -331,10 +331,13 @@ export const handleReadRequest = async (request: any) => {
         request.params && request.params.format
           ? request.params.format
           : "PNG";
-      const scale =
+      const askedScale =
         request.params && request.params.scale != null
           ? request.params.scale
-          : 2;
+          : undefined;
+      // get_screenshot sends the size limits; save_screenshots does not and keeps scale 2.
+      const fitSide = (request.params && request.params.fitSide) || 0;
+      const maxSide = (request.params && request.params.maxSide) || 0;
       let targetNodes: any[];
       if (request.nodeIds && request.nodeIds.length > 0) {
         const nodes = await Promise.all(
@@ -352,6 +355,7 @@ export const handleReadRequest = async (request: any) => {
         );
       const exports = await Promise.all(
         targetNodes.map(async (node: any) => {
+          const { scale, scaledDown } = screenshotScale(node.width, node.height, askedScale, fitSide, maxSide);
           const settings: any =
             format === "SVG"
               ? { format: "SVG" }
@@ -378,6 +382,9 @@ export const handleReadRequest = async (request: any) => {
             height: node.height,
             x: box.x,
             y: box.y,
+            scale,
+            // SVG and PDF ignore the scale.
+            scaledDown: scaledDown && format !== "SVG" && format !== "PDF",
           };
         }),
       );

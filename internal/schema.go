@@ -53,7 +53,7 @@ var numericParamKeys = []string{
 	"paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
 	"paragraphSpacing",
 	"strokeWeight", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight",
-	"index", "depth", "limit", "scale", "maxFindings", "maxSide",
+	"index", "depth", "limit", "scale", "maxFindings", "maxSide", "fitSide",
 }
 
 // coerceNumericStrings converts string-encoded numbers (e.g. "24") to float64 in place.
@@ -101,6 +101,13 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if format, ok := params["format"].(string); ok {
 			if !validExportFormat(format) {
 				return fmt.Sprintf("format must be PNG, SVG, JPG, or PDF, got: %s", format)
+			}
+		}
+		for _, key := range []string{"scale", "fitSide", "maxSide"} {
+			if v, ok := params[key]; ok {
+				if f, isNum := v.(float64); !isNum || f <= 0 {
+					return fmt.Sprintf("%s must be a positive number, got: %v", key, v)
+				}
 			}
 		}
 

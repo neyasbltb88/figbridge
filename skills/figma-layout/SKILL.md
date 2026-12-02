@@ -50,7 +50,7 @@ Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_
     - equal columns → `FILL` on each; a grid of cards → `layoutWrap: "WRAP"` with fixed-width items; a column as tall as its row → `layoutSizingVertical: "FILL"`;
     - an icon or simple graphic → `svg` with `viewBox`, `width`, `height` and real colours (`currentColor` imports as black); never assembled from rectangles;
     - a name says what the layer is: `Header`, `Card / Price`, `Nav / Orders`.
-4. A failed `create_tree` creates nothing: fix the node named in the error and send the tree again. The same error twice → reread the tool description; a third time → build that part another way.
+4. A failed `create_tree` creates nothing: fix the node named in the error and send the tree again. A timeout is not a failure — the build may still be running: `get_metadata` of the parent before sending again. The same error twice → reread the tool description; a third time → build that part another way.
 
 ## Check and stop
 
@@ -59,7 +59,7 @@ Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_
     - If `findings` only has `visual_diff` without a named element or differences under 8 px → stop and list them; never write image comparisons of your own.
     - `total` below the threshold and fewer than 3 scorings done → fix what `findings` and `lintFindings` name (several nodes with one change in one `update_node` via `nodeIds`) and score again; ask or report a shortfall only after the 3rd scoring.
     - `total` at or above the threshold → fix any `text-wrap-mismatch` in `lintFindings` and any `element_missing`, `element_position` or `element_size` on a `TEXT` node in `findings` in one pass, then go to step 3 (no further `score_layout`). Fix findings, not the number: never nudge layers to raise it.
-3. One `get_screenshot` of the root after the last scoring, with `scale` so its longer side is at most 1600px (0.5 for a 1280-wide screen; a page taller than 3200px — one screenshot per half), checked for what the score does not see: wrong, cut-off or overlapping text, placeholders. The font family is checked with `get_fonts`, not by eye. A layout from a description → this screenshot is the whole check: missing or extra elements, sizes and gaps; fix with `update_node` and take one more.
+3. One `get_screenshot` of the root without `scale` after the last scoring (its longer side comes at most 1600px; a page taller than 3200px — one screenshot per half), checked for what the score does not see: wrong, cut-off or overlapping text, placeholders. The font family is checked with `get_fonts`, not by eye. A layout from a description → this screenshot is the whole check: missing or extra elements, sizes and gaps; fix with `update_node` and take one more.
 4. Answer with what was built (page, `Reference` id, root id, components), the score (`total`, the threshold, reached or not), the findings left and the font substitutions.
 
 ## Changing an existing screen

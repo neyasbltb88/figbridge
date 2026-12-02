@@ -61,8 +61,11 @@ jobs:
             done
           done
 
+      # The plugin carries the same version, so the server can tell an outdated plugin.
       - name: Build plugin
         working-directory: plugin
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
         run: bun run build
 
       - name: Package plugin

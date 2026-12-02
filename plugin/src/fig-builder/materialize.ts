@@ -12,6 +12,7 @@ import { applyProps, splitParentDependent, isStyleHandle } from "../set-props";
 import { toRgba } from "../color";
 import { figmaSetEnv, screenshotNode, ensurePatched } from "../runtime-polyfills";
 import { markMutated, getCallContext } from "../call-context";
+import { tickProgress, yieldToUI } from "../progress";
 import {
   PlanBuilder,
   PlanNode,
@@ -33,7 +34,8 @@ type Flush = {
   deferred: Promise<void>[];
   propTasks: { layer: any; component: PlanNode; kind: string; name: string }[];
   instanceProps: { node: any; props: Record<string, any> }[];
-
+  // Nodes created so far, for progress updates.
+  built: number;
 };
 
 const flushEnv = (flush: Flush) =>
@@ -60,6 +62,14 @@ const register = (flush: Flush, n: PlanNode, real: any) => {
   flush.builder.result.created[real.id] = real.name;
   const ctx = getCallContext();
   if (ctx) ctx.nodes.set(real.id, real);
+  flush.built++;
+};
+
+// Reports the build's progress to a waiting typed request; yields when an update went out so it
+// leaves before the build goes on.
+const reportProgress = async (flush: Flush) => {
+  const total = flush.builder.created.length;
+  if (tickProgress(flush.built, `built ${flush.built} of ${total} nodes`, total)) await yieldToUI();
 };
 
 // ── Fonts ───────────────────────────────────────────────────────────────────
@@ -372,6 +382,7 @@ const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boo
     applyProps(real, later, env);
     register(flush, n, real);
     if (isRoot) placeRoot(real, n.opts);
+    await reportProgress(flush);
     return real;
   }
 
@@ -397,6 +408,7 @@ const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boo
     flush.propTasks.push({ layer: real, component: p!, kind: ref.kind, name: ref.name });
   }
   if (instanceProps) flush.instanceProps.push({ node: real, props: instanceProps });
+  await reportProgress(flush);
   for (const c of n.children) await buildNode(flush, c, real, false);
   return real;
 };
@@ -607,7 +619,7 @@ export const materialize = async (builder: PlanBuilder): Promise<FigDoneResult> 
   const warnings = validatePlan(builder);
   const ctx = getCallContext();
   if (ctx) for (const w of warnings) if (ctx.warnings.indexOf(w) < 0) ctx.warnings.push(w);
-  const flush: Flush = { builder, deferred: [], propTasks: [], instanceProps: [] };
+  const flush: Flush = { builder, deferred: [], propTasks: [], instanceProps: [], built: 0 };
   markMutated();
   builder.flushedOnce = true;
   await collectFonts(flush);

@@ -75,3 +75,17 @@ func TestCoerceNumericStringsAndPathAlias(t *testing.T) {
 		t.Fatalf("import_svg filePath = %v", svg["filePath"])
 	}
 }
+
+func TestValidateScreenshotSizeParams(t *testing.T) {
+	if msg := ValidateRPC("get_screenshot", []string{"1:2"}, map[string]interface{}{"scale": "4", "fitSide": float64(1600), "maxSide": float64(7680)}); msg != "" {
+		t.Fatalf("valid size params: %s", msg)
+	}
+	for _, key := range []string{"scale", "fitSide", "maxSide"} {
+		if msg := ValidateRPC("get_screenshot", nil, map[string]interface{}{key: float64(0)}); !strings.Contains(msg, key+" must be a positive number") {
+			t.Errorf("%s=0: %q", key, msg)
+		}
+		if msg := ValidateRPC("get_screenshot", nil, map[string]interface{}{key: "big"}); !strings.Contains(msg, key+" must be a positive number") {
+			t.Errorf("%s=big: %q", key, msg)
+		}
+	}
+}
