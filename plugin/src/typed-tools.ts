@@ -21,7 +21,7 @@ import {
   type FontRef,
   type NormalizeEnv,
 } from "./typed-props.ts";
-import { buildTree, checkFills, type TreeInput, type TreeBuild } from "./typed-tree.ts";
+import { buildTree, checkFills, imageHashes, type TreeInput, type TreeBuild } from "./typed-tree.ts";
 import { checkExpectedLines } from "./text-lines.ts";
 import { replaceableReferences, REFERENCE_DATA_KEY, REFERENCE_DATA_VALUE } from "./reference.ts";
 
@@ -158,7 +158,8 @@ const postChecks = (builder: PlanBuilder) => {
 const imageHash = (base64: string) => figma.createImage(base64ToBytes(base64)).hash;
 
 // flat: the trees come from a single-node tool's own params, so errors drop the "tree…" path.
-type TreeRun = { trees: TreeInput[]; parentId?: string; index?: number; flat?: boolean };
+// images: create_tree's table of the pictures its imageRef values name.
+type TreeRun = { trees: TreeInput[]; images?: Record<string, unknown>; parentId?: string; index?: number; flat?: boolean };
 
 // Builds one or more trees under one parent in a single flush.
 const runTrees = async (run: TreeRun) => {
@@ -167,9 +168,10 @@ const runTrees = async (run: TreeRun) => {
   const nested = parent.type !== "PAGE";
   const env = await typedEnv(run.trees);
   const builder = new PlanBuilder(host);
+  const treeEnv = Object.assign(imageHashes(imageHash, run.images), env);
   const builds = run.trees.map((tree, i) => {
     try {
-      return buildTree(builder, tree, Object.assign({ imageHash }, env), { nested });
+      return buildTree(builder, tree, treeEnv, { nested });
     } catch (err: any) {
       const msg = run.flat ? String(err.message).replace(/^tree( \("[^"]*"\))?: /, "") : err.message;
       throw new Error(run.trees.length > 1 ? `item ${i}: ${msg}` : msg);
@@ -222,7 +224,7 @@ const PLACEMENT = ["parentId", "index"];
 const createTree = async (p: any) => {
   if (!p.tree || typeof p.tree !== "object" || Array.isArray(p.tree))
     throw new Error('tree is required: one root node object like {"type": "autoLayout", "children": [...]}');
-  const { builds, builder, warnings } = await runTrees({ trees: [p.tree], parentId: p.parentId, index: p.index });
+  const { builds, builder, warnings } = await runTrees({ trees: [p.tree], images: p.images, parentId: p.parentId, index: p.index });
   const b = builds[0];
   let root = b.root.node;
   const ids = keyedIds(b);

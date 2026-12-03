@@ -27,7 +27,9 @@ With the plugin connected the tool also places the references on the current pag
 
 Next: 1) install the fonts the summary marks "NOT in Figma" (or agree on substitutes with the user); 2) create_tree with treePath = the tree.json path from the summary and keys = the screen key (and the Components key) — the summary names them; 3) lint_layout on the screen frame, then score_layout with referencePath = reference.png (a board: score_layout of each frame against its own frames/NN.png); fix details with update_node by the ids of the keys. The HTML and tree.json stay on disk — a node in full comes from this tool with key.
 
-A page made of iframes (a board of slides) becomes one frame per slide; frames picks some of them.`
+A page made of iframes (a board of slides) becomes one frame per slide; frames picks some of them.
+
+Only HTML you trust — your own or generated pages, not a page from an unknown source: the browser runs its scripts with access to the local files (file://) and to the network.`
 
 func registerHTMLTools(s *server.MCPServer, node *Node) {
 	s.AddTool(mcp.NewTool("html_to_tree",

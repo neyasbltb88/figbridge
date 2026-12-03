@@ -15,10 +15,34 @@ import (
 	"github.com/vkhanhqui/figma-mcp-go/internal/prompts"
 )
 
+// Tool profiles (--tools / FIGMA_MCP_TOOLS): all is every tool; core leaves out the narrow tools
+// whose work create_tree and update_node do, so the model has fewer tools to choose from.
+const (
+	ToolsAll  = "all"
+	ToolsCore = "core"
+)
+
+// coreHiddenTools are the tools the core profile leaves out.
+var coreHiddenTools = []string{
+	"create_frame", "create_rectangle", "create_ellipse", "create_text",
+	"set_text", "set_fills", "set_strokes", "move_nodes", "resize_nodes", "rename_node",
+}
+
+// ParseToolsProfile reads a --tools / FIGMA_MCP_TOOLS value; empty means all.
+func ParseToolsProfile(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", ToolsAll:
+		return ToolsAll, nil
+	case ToolsCore:
+		return ToolsCore, nil
+	}
+	return "", fmt.Errorf("unknown tool profile %q: use all (every tool) or core (without %s)", v, strings.Join(coreHiddenTools, ", "))
+}
+
 // RegisterTools registers all MCP tools on the server.
 func RegisterTools(s *server.MCPServer, node *Node, opts RegisterOptions) {
 	registerReadTools(s, node)
-	registerWriteTools(s, node)
+	registerWriteTools(s, node, opts.Tools == ToolsCore)
 	registerLintTools(s, node)
 	registerImageTools(s)
 	registerScoreTools(s, node)
@@ -107,9 +131,21 @@ type saveResult struct {
 }
 
 func executeSaveScreenshots(ctx context.Context, node *Node, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	rawItems, _ := req.GetArguments()["items"].([]interface{})
-	defaultFormat, _ := req.GetArguments()["format"].(string)
-	defaultScale, _ := req.GetArguments()["scale"].(float64)
+	args := req.GetArguments()
+	rawItems, _ := args["items"].([]interface{})
+	for _, raw := range rawItems {
+		if m, ok := raw.(map[string]interface{}); ok {
+			if id, ok := m["nodeId"].(string); ok {
+				m["nodeId"] = NormalizeNodeID(id)
+			}
+		}
+	}
+	if msg := ValidateRPC("save_screenshots", nil, args); msg != "" {
+		return mcp.NewToolResultError(msg), nil
+	}
+	defaultFormat, _ := args["format"].(string)
+	defaultScale, _ := args["scale"].(float64)
+	overwrite, _ := args["overwrite"].(bool)
 
 	workDir, err := os.Getwd()
 	if err != nil {
@@ -127,7 +163,7 @@ func executeSaveScreenshots(ctx context.Context, node *Node, req mcp.CallToolReq
 			continue
 		}
 
-		r := saveScreenshotItem(ctx, node, item, i, workDir, defaultFormat, defaultScale)
+		r := saveScreenshotItem(ctx, node, item, i, workDir, defaultFormat, defaultScale, overwrite)
 		results = append(results, r)
 		if r.Success {
 			succeeded++
@@ -149,7 +185,7 @@ func executeSaveScreenshots(ctx context.Context, node *Node, req mcp.CallToolReq
 	return mcp.NewToolResultText(string(out)), nil
 }
 
-func saveScreenshotItem(ctx context.Context, node *Node, item saveItem, index int, workDir, defaultFormat string, defaultScale float64) saveResult {
+func saveScreenshotItem(ctx context.Context, node *Node, item saveItem, index int, workDir, defaultFormat string, defaultScale float64, overwrite bool) saveResult {
 	resolvedPath, err := resolveOutputPath(item.OutputPath, workDir)
 	if err != nil {
 		return saveResult{Index: index, NodeID: item.NodeID, OutputPath: item.OutputPath, Error: err.Error()}
@@ -166,6 +202,11 @@ func saveScreenshotItem(ctx context.Context, node *Node, item saveItem, index in
 	if inferredFormat != "" && format != inferredFormat {
 		return saveResult{Index: index, NodeID: item.NodeID, OutputPath: resolvedPath,
 			Error: fmt.Sprintf("format %s conflicts with file extension %s", format, inferredFormat)}
+	}
+	if overwrite {
+		if err := checkOverwriteTarget(resolvedPath); err != nil {
+			return saveResult{Index: index, NodeID: item.NodeID, OutputPath: resolvedPath, Error: err.Error()}
+		}
 	}
 
 	scale := item.Scale
@@ -191,9 +232,13 @@ func saveScreenshotItem(ctx context.Context, node *Node, item saveItem, index in
 		return saveResult{Index: index, NodeID: item.NodeID, OutputPath: resolvedPath, Error: err.Error()}
 	}
 
-	bytes, err := writeBase64(export.Base64, resolvedPath)
+	bytes, err := writeBase64(export.Base64, resolvedPath, overwrite)
 	if err != nil {
-		return saveResult{Index: index, NodeID: item.NodeID, OutputPath: resolvedPath, Error: err.Error()}
+		msg := err.Error()
+		if errors.Is(err, errOutputExists) && inferredFormat != "" {
+			msg += " (pass overwrite: true to replace it)"
+		}
+		return saveResult{Index: index, NodeID: item.NodeID, OutputPath: resolvedPath, Error: msg}
 	}
 
 	return saveResult{
@@ -304,7 +349,27 @@ func withNativeParams(opts ...mcp.ToolOption) []mcp.ToolOption {
 	)
 }
 
-func writeBase64(b64, outputPath string) (int, error) {
+// errOutputExists is writeBase64's error for a path that already holds a file.
+var errOutputExists = errors.New("file already exists at outputPath")
+
+// checkOverwriteTarget lets overwrite replace only an existing regular image file: a new path
+// passes; a symlink, a folder or a file of another kind is refused.
+func checkOverwriteTarget(path string) error {
+	fi, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !fi.Mode().IsRegular() || inferFormat(path) == "" {
+		return fmt.Errorf("overwrite replaces only an existing image file (.png, .jpg, .jpeg, .svg, .pdf), not %s", path)
+	}
+	return nil
+}
+
+// writeBase64 writes decoded base64 to outputPath; an existing file is errOutputExists unless overwrite.
+func writeBase64(b64, outputPath string, overwrite bool) (int, error) {
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		return 0, fmt.Errorf("base64 decode: %w", err)
@@ -312,10 +377,14 @@ func writeBase64(b64, outputPath string) (int, error) {
 	if err := os.MkdirAll(filepath.Dir(outputPath), 0755); err != nil {
 		return 0, fmt.Errorf("mkdir: %w", err)
 	}
-	f, err := os.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	if overwrite {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	}
+	f, err := os.OpenFile(outputPath, flags, 0644)
 	if err != nil {
 		if os.IsExist(err) {
-			return 0, fmt.Errorf("file already exists at outputPath: %s", outputPath)
+			return 0, fmt.Errorf("%w: %s", errOutputExists, outputPath)
 		}
 		return 0, err
 	}

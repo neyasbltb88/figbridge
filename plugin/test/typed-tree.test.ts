@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PlanBuilder, validatePlan, type FigHost } from "../src/fig-builder/plan.ts";
-import { buildTree, checkFills } from "../src/typed-tree.ts";
+import { buildTree, checkFills, imageHashes } from "../src/typed-tree.ts";
 import { hexToRgba } from "../src/color.ts";
 
 const host: FigHost = {
@@ -176,4 +176,28 @@ test("unwrap is a structural key allowed only on the root container as a boolean
   );
   assert.throws(() => build({ type: "autoLayout", unwrap: "yes" }), /unwrap must be true or false/);
   assert.throws(() => build({ type: "text", text: "x", unwrap: true }), /unwrap only works on a container node/);
+});
+
+test("imageRef reads the request's images table; each picture is hashed once", () => {
+  let calls = 0;
+  const hashes = imageHashes((b64) => (calls++, `hash:${b64}`), { img1: "AAAA", img2: "BBBB" });
+  const refEnv = Object.assign({ hexToRgba }, hashes);
+  const tree = {
+    type: "autoLayout",
+    children: ["a", "b", "c", "d", "e", "f"].map((key, i) => ({
+      type: "image",
+      key,
+      ...[{ imageRef: "img1" }, { imageRef: "img1" }, { imageData: "AAAA" }, { imageRef: "img2" }, { imageData: "CCCC" }, { imageData: "CCCC" }][i],
+    })),
+  };
+  const t = buildTree(new PlanBuilder(host), tree, refEnv, { nested: false });
+  const hashOf = (k: string) => t.keys.get(k)!.opts.fills[0].imageHash;
+  assert.deepEqual(["a", "b", "c", "d", "e", "f"].map(hashOf), ["hash:AAAA", "hash:AAAA", "hash:AAAA", "hash:BBBB", "hash:CCCC", "hash:CCCC"]);
+  assert.equal(calls, 3);
+  assert.equal("imageRef" in t.keys.get("a")!.opts, false);
+
+  const one = (input: any, e: any = refEnv) => buildTree(new PlanBuilder(host), input, e, { nested: false });
+  assert.throws(() => one({ type: "image", imageRef: "img9" }), /^Error: tree: imageRef "img9" is not in the request's images$/);
+  assert.throws(() => one({ type: "image", imageRef: "constructor" }), /imageRef "constructor" is not in/);
+  assert.throws(() => one({ type: "image", imageRef: "img1" }, env), /imageRef "img1" is not in the request's images/);
 });

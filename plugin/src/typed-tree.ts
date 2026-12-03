@@ -13,6 +13,9 @@ export type TreeInput = Record<string, any>;
 export type TreeEnv = NormalizeEnv & {
   // Image bytes (base64) → an image hash; plugin side calls figma.createImage.
   imageHash?(base64: string): string;
+  // An imageRef of the request's images table (one entry per picture file the server read) → its
+  // hash; undefined when the table has no such ref.
+  imageRef?(ref: string): string | undefined;
 };
 
 export type TreeBuild = {
@@ -41,10 +44,36 @@ const NODE_TYPE: Record<string, string> = {
 
 const CONTAINERS = ["frame", "autoLayout", "component"];
 const STRUCTURE_KEYS = ["type", "key", "children", "textProperty", "visibleProperty", "swapProperty", "lines", "unwrap"];
-const IMAGE_KEYS = ["imageData", "imageHash", "scaleMode", "filePath"];
+const IMAGE_KEYS = ["imageData", "imageHash", "imageRef", "scaleMode", "filePath"];
 const SCALE_MODES = ["FILL", "FIT", "CROP", "TILE"];
 
 const pathOf = (path: string, key?: string) => (key ? `${path} ("${key}")` : path);
+
+// imageHashes hashes each picture of a call once: an imageRef of the images table once per ref, an
+// inline imageData once per distinct string (an inline tree may repeat one).
+export const imageHashes = (hash: (base64: string) => string, images?: Record<string, unknown>) => {
+  const byData = new Map<string, string>();
+  const byRef = new Map<string, string>();
+  const imageHash = (base64: string) => {
+    let h = byData.get(base64);
+    if (h === undefined) {
+      h = hash(base64);
+      byData.set(base64, h);
+    }
+    return h;
+  };
+  const imageRef = (ref: string) => {
+    let h = byRef.get(ref);
+    if (h === undefined) {
+      const data = images && Object.prototype.hasOwnProperty.call(images, ref) ? images[ref] : undefined;
+      if (typeof data !== "string" || !data) return undefined;
+      h = imageHash(data);
+      byRef.set(ref, h);
+    }
+    return h;
+  };
+  return { imageHash, imageRef };
+};
 
 export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, opts: { nested: boolean }): TreeBuild => {
   const keys = new Map<string, PlanNode>();
@@ -121,7 +150,10 @@ export const buildTree = (builder: PlanBuilder, tree: TreeInput, env: TreeEnv, o
       const scaleMode = input.scaleMode !== undefined ? String(input.scaleMode).toUpperCase() : "FILL";
       if (SCALE_MODES.indexOf(scaleMode) < 0) throw new Error(`${where}.scaleMode must be one of ${SCALE_MODES.join(", ")}`);
       let hash = input.imageHash;
-      if (hash === undefined) {
+      if (hash === undefined && input.imageRef !== undefined) {
+        hash = env.imageRef ? env.imageRef(String(input.imageRef)) : undefined;
+        if (hash === undefined) throw new Error(`${where}: imageRef ${JSON.stringify(input.imageRef)} is not in the request's images`);
+      } else if (hash === undefined) {
         if (typeof input.imageData !== "string" || !input.imageData)
           throw new Error(`${where}: an image needs filePath (a PNG/JPG on disk), imageData (base64) or imageHash`);
         if (!env.imageHash) throw new Error(`${where}: images are not available here`);

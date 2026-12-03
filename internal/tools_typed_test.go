@@ -24,6 +24,8 @@ func TestValidateTypedTools(t *testing.T) {
 		{"update_node", nil, map[string]interface{}{"width": 10.0}, "nodeId (or nodeIds) is required"},
 		{"update_node", []string{"1:2"}, map[string]interface{}{}, "nothing to change"},
 		{"update_node", []string{"1:2"}, map[string]interface{}{"itemSpacing": 4.0}, ""},
+		{"update_node", []string{"1:2"}, map[string]interface{}{"locked": true}, ""},
+		{"update_node", []string{"1:2"}, map[string]interface{}{"locked": "yes"}, "locked must be true or false"},
 		{"reparent_nodes", []string{"1:2"}, map[string]interface{}{}, "parentId is required"},
 		{"reparent_nodes", []string{"bad"}, map[string]interface{}{"parentId": "1:3"}, "invalid node id: bad"},
 		{"create_component", nil, map[string]interface{}{}, "pass nodeId"},
@@ -98,7 +100,7 @@ func TestResolveTreeFiles(t *testing.T) {
 			map[string]interface{}{"type": "instance", "componentId": "5-6"},
 		},
 	}
-	if err := resolveTreeFiles(tree, "tree", ""); err != nil {
+	if err := resolveTreeFiles(tree, "tree", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	kids := tree["children"].([]interface{})
@@ -114,11 +116,11 @@ func TestResolveTreeFiles(t *testing.T) {
 	}
 
 	bad := map[string]interface{}{"type": "frame", "children": []interface{}{map[string]interface{}{"type": "image", "filePath": txtPath}}}
-	if err := resolveTreeFiles(bad, "tree", ""); err == nil || !strings.Contains(err.Error(), "tree.children[0]: filePath") || !strings.Contains(err.Error(), "not a PNG, JPG or GIF") {
+	if err := resolveTreeFiles(bad, "tree", "", nil); err == nil || !strings.Contains(err.Error(), "tree.children[0]: filePath") || !strings.Contains(err.Error(), "not a PNG, JPG or GIF") {
 		t.Fatalf("err = %v", err)
 	}
 	wrong := map[string]interface{}{"type": "frame", "filePath": pngPath}
-	if err := resolveTreeFiles(wrong, "tree", ""); err == nil || !strings.Contains(err.Error(), "image and svg nodes") {
+	if err := resolveTreeFiles(wrong, "tree", "", nil); err == nil || !strings.Contains(err.Error(), "image and svg nodes") {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := readImageFile(filepath.Join(dir, "missing.png")); err == nil {
@@ -144,17 +146,18 @@ func TestTreePathWithRelativeFiles(t *testing.T) {
 	if base != dir {
 		t.Fatalf("base = %s, want %s", base, dir)
 	}
-	if err := resolveTreeFiles(tree, "tree", base); err != nil {
+	images := newTreeImages()
+	if err := resolveTreeFiles(tree, "tree", base, images); err != nil {
 		t.Fatal(err)
 	}
 	kids := tree["children"].([]interface{})
-	if kids[0].(map[string]interface{})["imageData"] != base64.StdEncoding.EncodeToString(png) {
-		t.Errorf("image = %v", kids[0])
+	if kids[0].(map[string]interface{})["imageRef"] != "img1" || images.table["img1"] != base64.StdEncoding.EncodeToString(png) {
+		t.Errorf("image = %v, images = %v", kids[0], images.table)
 	}
 	if !strings.Contains(kids[1].(map[string]interface{})["svg"].(string), "<svg") {
 		t.Errorf("svg = %v", kids[1])
 	}
-	if ValidateRPC("create_tree", nil, map[string]interface{}{"tree": tree}) != "" {
+	if ValidateRPC("create_tree", nil, map[string]interface{}{"tree": tree, "images": images.table}) != "" {
 		t.Error("a tree read from treePath should validate")
 	}
 
@@ -198,5 +201,61 @@ func TestAllArraySchemasDeclareItems(t *testing.T) {
 		name := tool["name"].(string)
 		schema := tool["inputSchema"].(map[string]interface{})
 		check(name, schema)
+	}
+}
+
+func TestTreeImagesShareFiles(t *testing.T) {
+	dir := t.TempDir()
+	a := []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1}
+	b := []byte{0xFF, 0xD8, 0xFF, 2}
+	os.WriteFile(filepath.Join(dir, "a.png"), a, 0o644)
+	os.WriteFile(filepath.Join(dir, "b.jpg"), b, 0o644)
+	card := func(path string) interface{} {
+		return map[string]interface{}{"type": "frame", "children": []interface{}{map[string]interface{}{"type": "image", "filePath": path}}}
+	}
+	// The same picture by a relative path, a ./ path and an absolute one; another picture once.
+	tree := map[string]interface{}{"type": "autoLayout", "children": []interface{}{
+		card("a.png"), card("./a.png"), card(filepath.Join(dir, "a.png")), card("b.jpg"),
+	}}
+	images := newTreeImages()
+	if err := resolveTreeFiles(tree, "tree", dir, images); err != nil {
+		t.Fatal(err)
+	}
+	var refs []string
+	for _, c := range tree["children"].([]interface{}) {
+		img := c.(map[string]interface{})["children"].([]interface{})[0].(map[string]interface{})
+		if img["imageData"] != nil || img["filePath"] != nil {
+			t.Fatalf("image node = %v", img)
+		}
+		refs = append(refs, img["imageRef"].(string))
+	}
+	if strings.Join(refs, ",") != "img1,img1,img1,img2" || len(images.table) != 2 || images.nodes != 4 {
+		t.Fatalf("refs %v, table %v, nodes %d", refs, images.table, images.nodes)
+	}
+	a64, b64 := base64.StdEncoding.EncodeToString(a), base64.StdEncoding.EncodeToString(b)
+	if images.table["img1"] != a64 || images.table["img2"] != b64 || images.size() != len(a64)+len(b64) || images.inline != 3*len(a64)+len(b64) {
+		t.Fatalf("table %v, size %d, inline %d", images.table, images.size(), images.inline)
+	}
+
+	cases := []struct {
+		params  map[string]interface{}
+		wantErr string
+	}{
+		{map[string]interface{}{"tree": tree, "images": images.table}, ""},
+		{map[string]interface{}{"tree": tree}, `tree.children[0].children[0].imageRef "img1" is not in images`},
+		{map[string]interface{}{"tree": tree, "images": map[string]interface{}{"img1": a64}}, `tree.children[3].children[0].imageRef "img2" is not in images`},
+		{map[string]interface{}{"tree": tree, "images": []interface{}{a64}}, "images must be an object"},
+		{map[string]interface{}{"tree": tree, "images": map[string]interface{}{"img1": a64, "img2": ""}}, `images["img2"] must be a base64 image`},
+		{map[string]interface{}{"tree": map[string]interface{}{"type": "image", "imageRef": 3.0}, "images": images.table}, "tree.imageRef 3 is not in images"},
+	}
+	for _, c := range cases {
+		got := ValidateRPC("create_tree", nil, c.params)
+		if (c.wantErr == "") != (got == "") || !strings.Contains(got, c.wantErr) {
+			t.Errorf("ValidateRPC(%v) = %q, want %q", c.params["images"], got, c.wantErr)
+		}
+	}
+
+	if err := resolveTreeFiles(card("missing.png"), "tree", dir, newTreeImages()); err == nil || !strings.Contains(err.Error(), "tree.children[0]: filePath") {
+		t.Errorf("missing file: %v", err)
 	}
 }

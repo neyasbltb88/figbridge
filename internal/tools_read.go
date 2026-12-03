@@ -270,7 +270,7 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(mcp.NewTool("save_screenshots",
-		mcp.WithDescription("Export screenshots for multiple nodes and save them to the local filesystem. Returns metadata only (no base64)."),
+		mcp.WithDescription("Export screenshots of nodes to files inside the server's working directory — the images never pass through your context; the answer is metadata only. An item whose file already exists fails unless it is an image file and overwrite is true."),
 		mcp.WithArray("items",
 			mcp.Required(),
 			mcp.Description("List of {nodeId, outputPath, format?, scale?} objects"),
@@ -281,6 +281,9 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		),
 		mcp.WithNumber("scale",
 			mcp.Description("Default export scale for raster formats (default 2)"),
+		),
+		mcp.WithBoolean("overwrite",
+			mcp.Description("Replace image files (.png, .jpg, .jpeg, .svg, .pdf) that already exist at the outputPaths (default false); any other existing file stays an error"),
 		),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return executeSaveScreenshots(ctx, node, req)
