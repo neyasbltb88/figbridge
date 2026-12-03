@@ -201,3 +201,17 @@ test("imageRef reads the request's images table; each picture is hashed once", (
   assert.throws(() => one({ type: "image", imageRef: "constructor" }), /imageRef "constructor" is not in/);
   assert.throws(() => one({ type: "image", imageRef: "img1" }, env), /imageRef "img1" is not in the request's images/);
 });
+
+test("mask node in create_tree", () => {
+  const { t } = build({
+    type: "frame",
+    children: [
+      { type: "rectangle", key: "m", isMask: true, maskType: "LUMINANCE", blendMode: "MULTIPLY" },
+      { type: "rectangle", key: "fg", width: 50, height: 50 },
+    ],
+  });
+  const m = t.keys.get("m")!;
+  assert.equal(m.opts.isMask, true);
+  assert.equal(m.opts.maskType, "LUMINANCE");
+  assert.equal(m.opts.blendMode, "MULTIPLY");
+});

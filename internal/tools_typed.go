@@ -48,6 +48,9 @@ func commonProps() []mcp.ToolOption {
 		mcp.WithArray("effects", mcp.Description("[{type: DROP_SHADOW|INNER_SHADOW|LAYER_BLUR|BACKGROUND_BLUR, color: \"#00000026\", offsetX, offsetY, radius, spread}]; [] clears"), mcp.Items(map[string]any{"type": "object"})),
 		mcp.WithNumber("opacity", mcp.Description("0–1")),
 		mcp.WithBoolean("visible", mcp.Description("false hides the layer")),
+		mcp.WithString("blendMode", mcp.Description("Layer blend mode"), mcp.Enum("PASS_THROUGH", "NORMAL", "DARKEN", "MULTIPLY", "LINEAR_BURN", "COLOR_BURN", "LIGHTEN", "SCREEN", "LINEAR_DODGE", "COLOR_DODGE", "OVERLAY", "SOFT_LIGHT", "HARD_LIGHT", "DIFFERENCE", "EXCLUSION", "HUE", "SATURATION", "COLOR", "LUMINOSITY")),
+		mcp.WithBoolean("isMask", mcp.Description("true turns the node into a mask for following siblings")),
+		mcp.WithString("maskType", mcp.Description("Mask mode (requires isMask: true on new nodes)"), mcp.Enum("ALPHA", "VECTOR", "LUMINANCE")),
 	}
 }
 
@@ -406,7 +409,7 @@ const createTreeDescription = `Build a whole section — or a whole screen — i
 Node: {"type": ..., "key": "unique-name", ...properties, "children": [...]}
 - type: autoLayout (a frame with auto-layout; layoutMode HORIZONTAL by default, give "VERTICAL" for a stack), frame, component, text, rectangle, ellipse, image, svg, instance. Only autoLayout, frame and component take children.
 - key: your own name for the node; the result maps every key to its new node id ("ids").
-- properties: the same as update_node — layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects, and on text nodes text, fontFamily, fontStyle, fontSize, lineHeight, ranges. On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
+- properties: the same as update_node — layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects, opacity, visible, blendMode, isMask, maskType, and on text nodes text, fontFamily, fontStyle, fontSize, lineHeight, ranges. On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
 - image: filePath (PNG/JPG on disk; a file shown by many nodes is read and sent once) or imageData (base64) or imageHash, + scaleMode and size.
 - svg: svg markup or filePath (.svg) — icons and simple graphics, sized by width/height.
 - unwrap (root only, boolean): after building, moves the root's children directly onto its parent at the same coordinates and removes the wrapper (used by html_to_tree so the screen and Components sit directly on the page).

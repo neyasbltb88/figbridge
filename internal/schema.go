@@ -230,6 +230,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if pid, ok := params["parentId"].(string); ok && pid != "" && !ValidNodeID(pid) {
 			return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", pid)
 		}
+		if msg := validateCommonVisualProps(params, true); msg != "" {
+			return msg
+		}
 
 	case "create_rectangle", "create_ellipse":
 		if msg := optionalIndex(params); msg != "" {
@@ -244,6 +247,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if pid, ok := params["parentId"].(string); ok && pid != "" && !ValidNodeID(pid) {
 			return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", pid)
 		}
+		if msg := validateCommonVisualProps(params, true); msg != "" {
+			return msg
+		}
 
 	case "create_text":
 		if text, _ := params["text"].(string); text == "" {
@@ -254,6 +260,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		}
 		if pid, ok := params["parentId"].(string); ok && pid != "" && !ValidNodeID(pid) {
 			return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", pid)
+		}
+		if msg := validateCommonVisualProps(params, true); msg != "" {
+			return msg
 		}
 
 	case "set_text":
@@ -442,6 +451,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return "locked must be true or false"
 			}
 		}
+		if msg := validateCommonVisualProps(params, false); msg != "" {
+			return msg
+		}
 
 	case "reparent_nodes":
 		if msg := idsRequired(nodeIDs, "nodeIds"); msg != "" {
@@ -475,6 +487,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return `textProperties must be a list of text layer names, or "all"`
 			}
 		}
+		if msg := validateCommonVisualProps(params, true); msg != "" {
+			return msg
+		}
 		return placementErrors(params)
 
 	case "create_instance":
@@ -495,6 +510,9 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 					return fmt.Sprintf(`items[%d] must be an object like {"texts": {"Title": "…"}}`, i)
 				}
 			}
+		}
+		if msg := validateCommonVisualProps(params, true); msg != "" {
+			return msg
 		}
 		return placementErrors(params)
 
@@ -733,4 +751,42 @@ func validExportFormat(f string) bool {
 		return true
 	}
 	return false
+}
+
+func validateCommonVisualProps(params map[string]interface{}, creating bool) string {
+	if bm, ok := params["blendMode"]; ok {
+		s, isStr := bm.(string)
+		if !isStr {
+			return fmt.Sprintf("blendMode must be a string, got: %v", bm)
+		}
+		switch strings.ToUpper(s) {
+		case "PASS_THROUGH", "NORMAL", "DARKEN", "MULTIPLY", "LINEAR_BURN", "COLOR_BURN",
+			"LIGHTEN", "SCREEN", "LINEAR_DODGE", "COLOR_DODGE", "OVERLAY", "SOFT_LIGHT",
+			"HARD_LIGHT", "DIFFERENCE", "EXCLUSION", "HUE", "SATURATION", "COLOR", "LUMINOSITY":
+		default:
+			return fmt.Sprintf("blendMode must be a valid Figma blend mode, got: %s", s)
+		}
+	}
+	if im, ok := params["isMask"]; ok {
+		if _, isBool := im.(bool); !isBool {
+			return "isMask must be true or false"
+		}
+	}
+	if mt, ok := params["maskType"]; ok {
+		s, isStr := mt.(string)
+		if !isStr {
+			return fmt.Sprintf("maskType must be a string, got: %v", mt)
+		}
+		switch strings.ToUpper(s) {
+		case "ALPHA", "VECTOR", "LUMINANCE":
+		default:
+			return fmt.Sprintf("maskType must be ALPHA, VECTOR, or LUMINANCE, got: %s", s)
+		}
+		if creating {
+			if im, _ := params["isMask"].(bool); !im {
+				return "maskType requires isMask: true"
+			}
+		}
+	}
+	return ""
 }
