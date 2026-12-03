@@ -39,8 +39,8 @@ func TestToolsProfile(t *testing.T) {
 		return s.ListTools()
 	}
 	all, core := list(ToolsAll), list(ToolsCore)
-	if len(all) != 50 || len(core) != 40 || len(list("")) != 50 {
-		t.Fatalf("all: %d tools, core: %d, default: %d — want 50, 40, 50", len(all), len(core), len(list("")))
+	if len(all) != 50 || len(core) != 40 || len(list("")) != 40 {
+		t.Fatalf("all: %d tools, core: %d, default: %d — want 50, 40, 40", len(all), len(core), len(list("")))
 	}
 	for _, name := range coreHiddenTools {
 		if all[name] == nil {
@@ -51,12 +51,12 @@ func TestToolsProfile(t *testing.T) {
 		}
 	}
 
-	for in, want := range map[string]string{"": ToolsAll, "all": ToolsAll, " Core ": ToolsCore} {
+	for in, want := range map[string]string{"": ToolsCore, " All ": ToolsAll, "core": ToolsCore} {
 		if got, err := ParseToolsProfile(in); err != nil || got != want {
 			t.Errorf("ParseToolsProfile(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	if _, err := ParseToolsProfile("foo"); err == nil || !strings.Contains(err.Error(), "use all (every tool) or core") {
+	if _, err := ParseToolsProfile("foo"); err == nil || !strings.Contains(err.Error(), "use core (the default) or all") {
 		t.Errorf("ParseToolsProfile(foo): %v", err)
 	}
 }

@@ -15,34 +15,34 @@ import (
 	"github.com/vkhanhqui/figma-mcp-go/internal/prompts"
 )
 
-// Tool profiles (--tools / FIGMA_MCP_TOOLS): all is every tool; core leaves out the narrow tools
-// whose work create_tree and update_node do, so the model has fewer tools to choose from.
+// Tool profiles (--tools / FIGMA_MCP_TOOLS): core, the default, leaves out the narrow tools whose
+// work create_tree and update_node do, so the model has fewer tools to choose from; all adds them.
 const (
 	ToolsAll  = "all"
 	ToolsCore = "core"
 )
 
-// coreHiddenTools are the tools the core profile leaves out.
+// coreHiddenTools are the tools only the all profile offers.
 var coreHiddenTools = []string{
 	"create_frame", "create_rectangle", "create_ellipse", "create_text",
 	"set_text", "set_fills", "set_strokes", "move_nodes", "resize_nodes", "rename_node",
 }
 
-// ParseToolsProfile reads a --tools / FIGMA_MCP_TOOLS value; empty means all.
+// ParseToolsProfile reads a --tools / FIGMA_MCP_TOOLS value; empty means core.
 func ParseToolsProfile(v string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "", ToolsAll:
-		return ToolsAll, nil
-	case ToolsCore:
+	case "", ToolsCore:
 		return ToolsCore, nil
+	case ToolsAll:
+		return ToolsAll, nil
 	}
-	return "", fmt.Errorf("unknown tool profile %q: use all (every tool) or core (without %s)", v, strings.Join(coreHiddenTools, ", "))
+	return "", fmt.Errorf("unknown tool profile %q: use core (the default) or all (core plus %s)", v, strings.Join(coreHiddenTools, ", "))
 }
 
 // RegisterTools registers all MCP tools on the server.
 func RegisterTools(s *server.MCPServer, node *Node, opts RegisterOptions) {
 	registerReadTools(s, node)
-	registerWriteTools(s, node, opts.Tools == ToolsCore)
+	registerWriteTools(s, node, opts.Tools != ToolsAll)
 	registerLintTools(s, node)
 	registerImageTools(s)
 	registerScoreTools(s, node)

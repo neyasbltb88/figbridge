@@ -277,12 +277,12 @@ Supported: auto-layout from flex/grid/flow geometry (uneven gaps become spacers 
 
 ## Available Tools
 
-### Tool profiles — `--tools core`
+### Tool profiles — `--tools all`
 
-By default the server offers every tool below. `--tools core` (or `FIGMA_MCP_TOOLS=core`) leaves out ten single-purpose tools whose work `create_tree` and `update_node` do: `create_frame`, `create_rectangle`, `create_ellipse`, `create_text`, `set_text`, `set_fills`, `set_strokes`, `move_nodes`, `resize_nodes`, `rename_node`. The model then chooses among fewer tools with no near-duplicates, and the tool list sent with every request shrinks by a quarter (about 55 KB instead of 73 KB); the tool descriptions, prompts and skills never point at a hidden tool. Any other value stops the server with an error naming the allowed ones.
+By default the server leaves out ten single-purpose tools whose work `create_tree` and `update_node` do: `create_frame`, `create_rectangle`, `create_ellipse`, `create_text`, `set_text`, `set_fills`, `set_strokes`, `move_nodes`, `resize_nodes`, `rename_node`. The model chooses among fewer tools with no near-duplicates, and the tool list sent with every request is a quarter shorter (about 55 KB instead of 73 KB); the tool descriptions, prompts and skills never point at the ten. `--tools all` (or `FIGMA_MCP_TOOLS=all`) adds them back, for prompts and scripts written for them; `--tools core` is the default. Any other value stops the server with an error naming the allowed ones.
 
 ```json
-"args": ["-y", "@vkhanhqui/figma-mcp-go", "--tools", "core"]
+"args": ["-y", "@vkhanhqui/figma-mcp-go", "--tools", "all"]
 ```
 
 ### Run code — `use_figma`
@@ -310,10 +310,10 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | Tool | Description |
 |------|-------------|
 | `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (the HTML converter's), with a short answer and `keys` picking the ids to return; repeated items as components and instances; optional `unwrap: true` on the root promotes its children directly onto the parent; optional `lines` on text nodes checks line-wrap count (`text-wrap-mismatch` in `lint_layout`) |
-| `create_frame` | Create a frame with optional auto-layout, fill, and parent |
-| `create_rectangle` | Create a rectangle with optional fill and corner radius |
-| `create_ellipse` | Create an ellipse or circle |
-| `create_text` | Create a text node (font loaded automatically) |
+| `create_frame` | Create a frame with optional auto-layout, fill, and parent — only with `--tools all` |
+| `create_rectangle` | Create a rectangle with optional fill and corner radius — only with `--tools all` |
+| `create_ellipse` | Create an ellipse or circle — only with `--tools all` |
+| `create_text` | Create a text node (font loaded automatically) — only with `--tools all` |
 | `import_image` | Import a PNG/JPG/GIF from disk or base64 as a rectangle or a node's fill; a picture over Figma's 4096px limit comes in as a frame of tiles (a fill is scaled down); `locked` and `replace` for reference pictures — `replace` swaps the reference placed before under the same parent, not the user's layers of that name |
 | `import_svg` | Create vector layers from SVG markup or an `.svg` file (`filePath` or `path`) — icons, logos, simple graphics |
 | `create_page` | Create a page, with an optional canvas `background`, and switch to it |
@@ -333,12 +333,12 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | Tool | Description |
 |------|-------------|
 | `update_node` | Change existing nodes — geometry, auto-layout, sizing, fills, strokes and stroke sides, corner radius, effects, opacity, visibility, `locked`, name, text and its styling; instances also take `texts` and `props`; `nodeIds` changes several nodes the same way |
-| `set_text` | Update text content of an existing TEXT node |
-| `set_fills` | Set solid fill color (hex) on a node |
-| `set_strokes` | Set solid stroke color and weight on a node |
-| `move_nodes` | Move nodes to an absolute x/y position |
-| `resize_nodes` | Resize nodes by width and/or height |
-| `rename_node` | Rename a node |
+| `set_text` | Update text content of an existing TEXT node — only with `--tools all` |
+| `set_fills` | Set solid fill color (hex) on a node — only with `--tools all` |
+| `set_strokes` | Set solid stroke color and weight on a node — only with `--tools all` |
+| `move_nodes` | Move nodes to an absolute x/y position — only with `--tools all` |
+| `resize_nodes` | Resize nodes by width and/or height — only with `--tools all` |
+| `rename_node` | Rename a node — only with `--tools all` |
 | `clone_node` | Clone a node, optionally repositioning or reparenting |
 | `reparent_nodes` | Move nodes into another parent and/or to a position among its children — also to reorder them |
 | `wrap_in_auto_layout` | Wrap siblings placed by x/y into a new auto-layout frame in their place, the direction and gap read from how they are arranged |
