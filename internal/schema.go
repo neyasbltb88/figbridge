@@ -134,6 +134,11 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return fmt.Sprintf("items[%d].outputPath is required", i)
 			}
 		}
+		if v, ok := params["overwrite"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "overwrite must be true or false"
+			}
+		}
 
 	case "use_figma":
 		code, _ := params["code"].(string)
@@ -408,6 +413,21 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if t, _ := tree["type"].(string); t == "" {
 			return "tree.type is required (autoLayout, frame, component, text, rectangle, ellipse, image, svg or instance)"
 		}
+		var images map[string]interface{}
+		if raw, ok := params["images"]; ok {
+			images, ok = raw.(map[string]interface{})
+			if !ok {
+				return "images must be an object of imageRef → base64 image"
+			}
+			for ref, v := range images {
+				if s, _ := v.(string); s == "" {
+					return fmt.Sprintf("images[%q] must be a base64 image", ref)
+				}
+			}
+		}
+		if msg := treeImageRefs(tree, "tree", images); msg != "" {
+			return msg
+		}
 		return placementErrors(params)
 
 	case "update_node":
@@ -416,6 +436,11 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		}
 		if len(params) == 0 {
 			return `nothing to change: pass at least one property, e.g. "layoutMode": "VERTICAL"`
+		}
+		if v, ok := params["locked"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "locked must be true or false"
+			}
 		}
 
 	case "reparent_nodes":
@@ -640,6 +665,27 @@ func ValidateHTMLToTree(params map[string]interface{}) string {
 	if key, _ := params["key"].(string); key != "" {
 		if v, _ := params["assetsOnly"].(bool); v {
 			return "key reads the tree.json of an earlier run — drop assetsOnly"
+		}
+	}
+	return ""
+}
+
+// treeImageRefs checks that every imageRef in a create_tree tree names a picture of images.
+func treeImageRefs(n interface{}, path string, images map[string]interface{}) string {
+	m, ok := n.(map[string]interface{})
+	if !ok {
+		return ""
+	}
+	if raw, has := m["imageRef"]; has {
+		ref, _ := raw.(string)
+		if _, found := images[ref]; ref == "" || !found {
+			return fmt.Sprintf("%s.imageRef %s is not in images", path, summarizeValue(raw))
+		}
+	}
+	children, _ := m["children"].([]interface{})
+	for i, c := range children {
+		if msg := treeImageRefs(c, fmt.Sprintf("%s.children[%d]", path, i), images); msg != "" {
+			return msg
 		}
 	}
 	return ""

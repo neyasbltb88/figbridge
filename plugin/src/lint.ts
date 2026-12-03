@@ -152,7 +152,7 @@ export const lint = (root: LNode, components: LComponent[] = [], opts?: { compon
           "A9",
           n,
           `"${n.name}" is a default name — the layers panel says nothing about what this is`,
-          'rename_node (e.g. "Header", "Card / Price", "Divider")',
+          'update_node with name (e.g. "Header", "Card / Price", "Divider")',
         );
       }
     }
@@ -301,7 +301,7 @@ export const lint = (root: LNode, components: LComponent[] = [], opts?: { compon
             "A3",
             run[0],
             `${run.length} text layers (${names(run)}) are one paragraph cut into lines`,
-            'one create_text (or update_node on the first) with the whole paragraph, width + textAutoResize "HEIGHT"; delete_nodes the rest',
+            'update_node on the first with the whole paragraph as text, width + textAutoResize "HEIGHT"; delete_nodes the rest',
             run,
           );
         }
@@ -352,7 +352,7 @@ export const lint = (root: LNode, components: LComponent[] = [], opts?: { compon
             "A3",
             chain[0],
             `${chain.length} text layers (${names(chain)}) are glued into one line by position`,
-            "one create_text with ranges (e.g. ranges: [{text: \"…\", fillColor: \"#…\"}]) for the differently styled part",
+            "update_node on the first with the whole line as text and ranges for the differently styled part (e.g. ranges: [{text: \"…\", fillColor: \"#…\"}]); delete_nodes the rest",
             chain,
           );
         }

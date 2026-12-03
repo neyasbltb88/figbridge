@@ -50,7 +50,7 @@ get_node(nodeId: "node-id")  // optional for extra context
 clone_node(nodeId: "selected-node-id", x: newX, y: newY)
 
 // Replace text one node at a time or in batches
-set_text(nodeId: "node-id", text: "New text")
+update_node(nodeId: "node-id", text: "New text")
 
 // Verify chunk with targeted image export
 get_screenshot(nodeIds: ["chunk-node-id"], format: "PNG", scale: 0.5)

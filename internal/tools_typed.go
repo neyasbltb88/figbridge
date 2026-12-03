@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,62 +28,62 @@ func placementProps() []mcp.ToolOption {
 
 func commonProps() []mcp.ToolOption {
 	return []mcp.ToolOption{
-		mcp.WithString("name", mcp.Description("Layer name — say what it is: \"Header\", \"Card / Price\"")),
-		mcp.WithNumber("x", mcp.Description("X inside the parent. Ignored inside auto-layout (unless layoutPositioning ABSOLUTE)")),
-		mcp.WithNumber("y", mcp.Description("Y inside the parent. Ignored inside auto-layout (unless layoutPositioning ABSOLUTE)")),
-		mcp.WithNumber("width", mcp.Description("Width in px. On auto-layout frames a given width is kept (FIXED); leave it out to hug the content")),
-		mcp.WithNumber("height", mcp.Description("Height in px. On auto-layout frames a given height is kept (FIXED); leave it out to hug the content")),
-		mcp.WithString("layoutSizingHorizontal", mcp.Description("FIXED (keep width), HUG (fit content: auto-layout frames and text) or FILL (stretch to the auto-layout parent)"), mcp.Enum("FIXED", "HUG", "FILL")),
-		mcp.WithString("layoutSizingVertical", mcp.Description("FIXED, HUG or FILL — as layoutSizingHorizontal, for height"), mcp.Enum("FIXED", "HUG", "FILL")),
-		mcp.WithString("layoutPositioning", mcp.Description("ABSOLUTE takes a child out of its auto-layout parent's flow (decorations only; then x/y apply). AUTO puts it back"), mcp.Enum("AUTO", "ABSOLUTE")),
-		mcp.WithString("fillColor", mcp.Description("Fill as hex \"#RRGGBB\" or \"#RRGGBBAA\"; \"none\" for no fill. New nested frames have no fill by default")),
-		mcp.WithString("fillStyle", mcp.Description("Name or id of a local color style to fill with")),
-		mcp.WithString("strokeColor", mcp.Description("Stroke (border) color as hex; \"none\" removes it")),
-		mcp.WithNumber("strokeWeight", mcp.Description("Stroke width in px on all sides")),
-		mcp.WithNumber("strokeTopWeight", mcp.Description("Top stroke only (px); with strokeColor. Sides you do not give get 0 on new nodes")),
-		mcp.WithNumber("strokeRightWeight", mcp.Description("Right stroke only (px)")),
-		mcp.WithNumber("strokeBottomWeight", mcp.Description("Bottom stroke only (px) — a divider under a list item")),
-		mcp.WithNumber("strokeLeftWeight", mcp.Description("Left stroke only (px)")),
-		mcp.WithString("strokeAlign", mcp.Description("INSIDE (default for frames), OUTSIDE or CENTER"), mcp.Enum("INSIDE", "OUTSIDE", "CENTER")),
-		mcp.WithArray("effects", mcp.Description("Shadows/blurs: [{type: DROP_SHADOW|INNER_SHADOW|LAYER_BLUR|BACKGROUND_BLUR, color: \"#00000026\", offsetX, offsetY, radius, spread}]; [] clears"), mcp.Items(map[string]any{"type": "object"})),
-		mcp.WithNumber("opacity", mcp.Description("Layer opacity 0–1")),
+		mcp.WithString("name", mcp.Description("Layer name: what it is (\"Header\", \"Card / Price\")")),
+		mcp.WithNumber("x", mcp.Description("X in the parent; ignored inside auto-layout unless layoutPositioning ABSOLUTE")),
+		mcp.WithNumber("y", mcp.Description("Y, as x")),
+		mcp.WithNumber("width", mcp.Description("Width (px), kept FIXED; leave it out to hug the content")),
+		mcp.WithNumber("height", mcp.Description("Height (px), as width")),
+		mcp.WithString("layoutSizingHorizontal", mcp.Description("HUG fits the content (auto-layout frames, text); FILL stretches in an auto-layout parent"), mcp.Enum("FIXED", "HUG", "FILL")),
+		mcp.WithString("layoutSizingVertical", mcp.Description("As layoutSizingHorizontal, for height"), mcp.Enum("FIXED", "HUG", "FILL")),
+		mcp.WithString("layoutPositioning", mcp.Description("ABSOLUTE: out of the auto-layout flow, placed by x/y (decorations only); AUTO: back in"), mcp.Enum("AUTO", "ABSOLUTE")),
+		mcp.WithString("fillColor", mcp.Description("Hex \"#RRGGBB\" or \"#RRGGBBAA\", \"none\" for no fill; nested frames have none by default")),
+		mcp.WithString("fillStyle", mcp.Description("Local color style (name or id)")),
+		mcp.WithString("strokeColor", mcp.Description("Border hex; \"none\" removes it")),
+		mcp.WithNumber("strokeWeight", mcp.Description("Border width (px), all sides")),
+		mcp.WithNumber("strokeTopWeight", mcp.Description("Top side only (px); sides not given get 0 on new nodes")),
+		mcp.WithNumber("strokeRightWeight", mcp.Description("Right side only (px)")),
+		mcp.WithNumber("strokeBottomWeight", mcp.Description("Bottom side only (px): a divider under a list item")),
+		mcp.WithNumber("strokeLeftWeight", mcp.Description("Left side only (px)")),
+		mcp.WithString("strokeAlign", mcp.Description("Default INSIDE on frames"), mcp.Enum("INSIDE", "OUTSIDE", "CENTER")),
+		mcp.WithArray("effects", mcp.Description("[{type: DROP_SHADOW|INNER_SHADOW|LAYER_BLUR|BACKGROUND_BLUR, color: \"#00000026\", offsetX, offsetY, radius, spread}]; [] clears"), mcp.Items(map[string]any{"type": "object"})),
+		mcp.WithNumber("opacity", mcp.Description("0–1")),
 		mcp.WithBoolean("visible", mcp.Description("false hides the layer")),
 	}
 }
 
 func frameProps() []mcp.ToolOption {
 	return []mcp.ToolOption{
-		mcp.WithString("layoutMode", mcp.Description("Auto-layout direction: VERTICAL (stack), HORIZONTAL (row) or NONE. Use auto-layout for anything whose children line up"), mcp.Enum("HORIZONTAL", "VERTICAL", "NONE")),
-		mcp.WithString("layoutWrap", mcp.Description("WRAP lets a HORIZONTAL row wrap onto new lines (tags, grids)"), mcp.Enum("NO_WRAP", "WRAP")),
-		mcp.WithString("primaryAxisAlignItems", mcp.Description("Along the direction: MIN (start), CENTER, MAX (end), SPACE_BETWEEN (first and last at the edges — logo left, menu right)"), mcp.Enum("MIN", "CENTER", "MAX", "SPACE_BETWEEN")),
-		mcp.WithString("counterAxisAlignItems", mcp.Description("Across the direction: MIN, CENTER, MAX, BASELINE. There is no STRETCH — give children FILL instead"), mcp.Enum("MIN", "CENTER", "MAX", "BASELINE")),
+		mcp.WithString("layoutMode", mcp.Description("Auto-layout: VERTICAL (stack), HORIZONTAL (row); use it whenever children line up"), mcp.Enum("HORIZONTAL", "VERTICAL", "NONE")),
+		mcp.WithString("layoutWrap", mcp.Description("WRAP: a HORIZONTAL row wraps onto new lines (tags, grids)"), mcp.Enum("NO_WRAP", "WRAP")),
+		mcp.WithString("primaryAxisAlignItems", mcp.Description("Along the direction; SPACE_BETWEEN puts the first and last at the edges (logo left, menu right)"), mcp.Enum("MIN", "CENTER", "MAX", "SPACE_BETWEEN")),
+		mcp.WithString("counterAxisAlignItems", mcp.Description("Across the direction; no STRETCH: give the children FILL"), mcp.Enum("MIN", "CENTER", "MAX", "BASELINE")),
 		mcp.WithNumber("itemSpacing", mcp.Description("Gap between children (px)")),
-		mcp.WithNumber("counterAxisSpacing", mcp.Description("Gap between wrapped lines (layoutWrap WRAP)")),
-		mcp.WithAny("padding", mcp.Description("Inner padding: 24, [vertical, horizontal] or [top, right, bottom, left]")),
-		mcp.WithNumber("paddingTop", mcp.Description("Top padding (overrides padding)")),
-		mcp.WithNumber("paddingRight", mcp.Description("Right padding")),
-		mcp.WithNumber("paddingBottom", mcp.Description("Bottom padding")),
-		mcp.WithNumber("paddingLeft", mcp.Description("Left padding")),
-		mcp.WithAny("cornerRadius", mcp.Description("Corner radius: 12, or [topLeft, topRight, bottomRight, bottomLeft]")),
+		mcp.WithNumber("counterAxisSpacing", mcp.Description("Gap between wrapped lines")),
+		mcp.WithAny("padding", mcp.Description("24, [vertical, horizontal] or [top, right, bottom, left]")),
+		mcp.WithNumber("paddingTop", mcp.Description("Overrides padding on its side; so do paddingRight/Bottom/Left")),
+		mcp.WithNumber("paddingRight"),
+		mcp.WithNumber("paddingBottom"),
+		mcp.WithNumber("paddingLeft"),
+		mcp.WithAny("cornerRadius", mcp.Description("12 or [topLeft, topRight, bottomRight, bottomLeft]")),
 		mcp.WithBoolean("clipsContent", mcp.Description("Clip children to the frame")),
 	}
 }
 
 func textProps() []mcp.ToolOption {
 	return []mcp.ToolOption{
-		mcp.WithString("fontFamily", mcp.Description("Font family (default Inter). get_fonts lists the fonts used in the file")),
-		mcp.WithString("fontStyle", mcp.Description("Font style exactly as Figma names it: \"Regular\", \"Bold\", \"Semi Bold\" (with a space for Inter). A wrong name fails with the nearest real ones")),
-		mcp.WithNumber("fontSize", mcp.Description("Font size in px")),
-		mcp.WithAny("lineHeight", mcp.Description("Line height: px (24), percent (\"150%\") or \"AUTO\"")),
-		mcp.WithAny("letterSpacing", mcp.Description("Letter spacing: px (-0.5) or percent (\"2%\")")),
-		mcp.WithNumber("paragraphSpacing", mcp.Description("Space between paragraphs (px)")),
-		mcp.WithString("textAlignHorizontal", mcp.Description("LEFT, CENTER, RIGHT or JUSTIFIED"), mcp.Enum("LEFT", "CENTER", "RIGHT", "JUSTIFIED")),
-		mcp.WithString("textAlignVertical", mcp.Description("TOP, CENTER or BOTTOM"), mcp.Enum("TOP", "CENTER", "BOTTOM")),
-		mcp.WithString("textCase", mcp.Description("ORIGINAL, UPPER, LOWER, TITLE"), mcp.Enum("ORIGINAL", "UPPER", "LOWER", "TITLE", "SMALL_CAPS", "SMALL_CAPS_FORCED")),
-		mcp.WithString("textDecoration", mcp.Description("NONE, UNDERLINE, STRIKETHROUGH"), mcp.Enum("NONE", "UNDERLINE", "STRIKETHROUGH")),
-		mcp.WithString("textAutoResize", mcp.Description("WIDTH_AND_HEIGHT (one line, grows sideways), HEIGHT (wraps at the width — paragraphs), NONE (fixed box). Default: HEIGHT when a width or FILL is given"), mcp.Enum("NONE", "WIDTH_AND_HEIGHT", "HEIGHT", "TRUNCATE")),
-		mcp.WithString("textStyle", mcp.Description("Name or id of a local text style")),
-		mcp.WithArray("ranges", mcp.Description("Style parts of the text: [{text: \"банк\", fillColor: \"#00B3A4\"}] or [{start: 0, end: 7, fontStyle: \"Bold\"}]; keys: fillColor, fontFamily, fontStyle, fontSize, textCase, textDecoration, letterSpacing, lineHeight. One text node with ranges instead of several text nodes side by side"), mcp.Items(map[string]any{"type": "object"})),
+		mcp.WithString("fontFamily", mcp.Description("Default Inter; get_fonts lists the file's fonts")),
+		mcp.WithString("fontStyle", mcp.Description("Exact Figma style name: \"Regular\", \"Bold\", \"Semi Bold\" (with the space in Inter); a wrong one fails with the nearest real ones")),
+		mcp.WithNumber("fontSize", mcp.Description("px")),
+		mcp.WithAny("lineHeight", mcp.Description("24 (px), \"150%\" or \"AUTO\"")),
+		mcp.WithAny("letterSpacing", mcp.Description("-0.5 (px) or \"2%\"")),
+		mcp.WithNumber("paragraphSpacing", mcp.Description("Between paragraphs (px)")),
+		mcp.WithString("textAlignHorizontal", mcp.Enum("LEFT", "CENTER", "RIGHT", "JUSTIFIED")),
+		mcp.WithString("textAlignVertical", mcp.Enum("TOP", "CENTER", "BOTTOM")),
+		mcp.WithString("textCase", mcp.Enum("ORIGINAL", "UPPER", "LOWER", "TITLE", "SMALL_CAPS", "SMALL_CAPS_FORCED")),
+		mcp.WithString("textDecoration", mcp.Enum("NONE", "UNDERLINE", "STRIKETHROUGH")),
+		mcp.WithString("textAutoResize", mcp.Description("WIDTH_AND_HEIGHT: one line; HEIGHT: wraps at the width (paragraphs; the default when a width or FILL is given); NONE: a fixed box"), mcp.Enum("NONE", "WIDTH_AND_HEIGHT", "HEIGHT", "TRUNCATE")),
+		mcp.WithString("textStyle", mcp.Description("Local text style (name or id)")),
+		mcp.WithArray("ranges", mcp.Description("Styled parts of this one text node, never neighbouring nodes: [{text: \"банк\", fillColor: \"#00B3A4\"}] or [{start: 0, end: 7, fontStyle: \"Bold\"}]; keys fillColor, fontFamily, fontStyle, fontSize, textCase, textDecoration, letterSpacing, lineHeight"), mcp.Items(map[string]any{"type": "object"})),
 	}
 }
 
@@ -247,10 +248,57 @@ func readTreeFile(path string) (map[string]interface{}, string, error) {
 	return tree, filepath.Dir(abs), nil
 }
 
+var treeLogger = log.New(os.Stderr, "[create_tree] ", 0)
+
+// treeImages is the images table of a create_tree request: each picture file is read and sent
+// once, and every image node showing it points at it by imageRef.
+type treeImages struct {
+	refs  map[string]string      // absolute file path → ref
+	table map[string]interface{} // ref → base64
+	// nodes counts the image nodes pointing into the table; inline is what they would carry
+	// as imageData each.
+	nodes, inline int
+}
+
+func newTreeImages() *treeImages {
+	return &treeImages{refs: map[string]string{}, table: map[string]interface{}{}}
+}
+
+// add reads the picture at path unless the table has it already and returns its ref.
+func (t *treeImages) add(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	ref, ok := t.refs[abs]
+	if !ok {
+		b64, err := readImageFile(abs)
+		if err != nil {
+			return "", err
+		}
+		ref = fmt.Sprintf("img%d", len(t.refs)+1)
+		t.refs[abs] = ref
+		t.table[ref] = b64
+	}
+	t.nodes++
+	t.inline += len(t.table[ref].(string))
+	return ref, nil
+}
+
+// size is the base64 the table carries.
+func (t *treeImages) size() int {
+	n := 0
+	for _, v := range t.table {
+		n += len(v.(string))
+	}
+	return n
+}
+
 // resolveTreeFiles replaces filePath on image/svg nodes of a create_tree tree with their content
 // and fixes hyphen component ids. A relative filePath is taken from baseDir when one is given
-// (the folder of a treePath file), else from the working directory.
-func resolveTreeFiles(n interface{}, path, baseDir string) error {
+// (the folder of a treePath file), else from the working directory. With images, a picture goes
+// into that table and its node gets an imageRef; without, the node carries it as imageData.
+func resolveTreeFiles(n interface{}, path, baseDir string, images *treeImages) error {
 	m, ok := n.(map[string]interface{})
 	if !ok {
 		return nil
@@ -264,6 +312,14 @@ func resolveTreeFiles(n interface{}, path, baseDir string) error {
 		}
 		switch m["type"] {
 		case "image":
+			if images != nil {
+				ref, err := images.add(fp)
+				if err != nil {
+					return fmt.Errorf("%s: %v", path, err)
+				}
+				m["imageRef"] = ref
+				break
+			}
 			b64, err := readImageFile(fp)
 			if err != nil {
 				return fmt.Errorf("%s: %v", path, err)
@@ -282,7 +338,7 @@ func resolveTreeFiles(n interface{}, path, baseDir string) error {
 	}
 	if children, ok := m["children"].([]interface{}); ok {
 		for i, c := range children {
-			if err := resolveTreeFiles(c, fmt.Sprintf("%s.children[%d]", path, i), baseDir); err != nil {
+			if err := resolveTreeFiles(c, fmt.Sprintf("%s.children[%d]", path, i), baseDir, images); err != nil {
 				return err
 			}
 		}
@@ -350,8 +406,8 @@ const createTreeDescription = `Build a whole section — or a whole screen — i
 Node: {"type": ..., "key": "unique-name", ...properties, "children": [...]}
 - type: autoLayout (a frame with auto-layout; layoutMode HORIZONTAL by default, give "VERTICAL" for a stack), frame, component, text, rectangle, ellipse, image, svg, instance. Only autoLayout, frame and component take children.
 - key: your own name for the node; the result maps every key to its new node id ("ids").
-- properties: the same as create_frame (layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects) and create_text (text, fontFamily, fontStyle, fontSize, lineHeight, ranges…). On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
-- image: filePath (PNG/JPG on disk) or imageData (base64) or imageHash, + scaleMode and size.
+- properties: the same as update_node — layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects, and on text nodes text, fontFamily, fontStyle, fontSize, lineHeight, ranges. On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
+- image: filePath (PNG/JPG on disk; a file shown by many nodes is read and sent once) or imageData (base64) or imageHash, + scaleMode and size.
 - svg: svg markup or filePath (.svg) — icons and simple graphics, sized by width/height.
 - unwrap (root only, boolean): after building, moves the root's children directly onto its parent at the same coordinates and removes the wrapper (used by html_to_tree so the screen and Components sit directly on the page).
 - instance: componentId (an existing component) or componentKey (the key of a component in this tree); texts {"Layer name": "text"} and props {"Property": value} set its content.
@@ -394,8 +450,14 @@ func registerTypedTools(s *server.MCPServer, node *Node) {
 			short = true
 		}
 		delete(args, "treePath")
-		if err := resolveTreeFiles(args["tree"], "tree", baseDir); err != nil {
+		images := newTreeImages()
+		if err := resolveTreeFiles(args["tree"], "tree", baseDir, images); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
+		}
+		if len(images.table) > 0 {
+			args["images"] = images.table
+			treeLogger.Printf("%d image nodes share %d files: %s sent (%s inline)",
+				images.nodes, len(images.table), formatSize(images.size()), formatSize(images.inline))
 		}
 		keys, msg := treeKeys(args, short)
 		if msg != "" {
@@ -420,7 +482,7 @@ func registerTypedTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(tool("update_node",
-		`Change properties of existing nodes: geometry, auto-layout (layoutMode, padding, itemSpacing, alignment), sizing (FIXED/HUG/FILL), fills, strokes and stroke sides, corner radius, effects, opacity, visibility, and on text nodes the text and its styling (font, size, lineHeight, ranges). Takes the same properties as create_frame / create_text, applied in the right order (layout mode → size → font → the rest → text → ranges); a size change keeps the other axis hugging if it did. Instances also take texts {"Layer name": "text"} and props.
+		`Change properties of existing nodes: geometry, auto-layout (layoutMode, padding, itemSpacing, alignment), sizing (FIXED/HUG/FILL), fills, strokes and stroke sides, corner radius, effects, opacity, visibility, locking, and on text nodes the text and its styling (font, size, lineHeight, ranges). Takes the same properties as the nodes of create_tree, applied in the right order (layout mode → size → font → the rest → text → ranges); a size change keeps the other axis hugging if it did. Instances also take texts {"Layer name": "text"} and props.
 
 Use it to fix what lint_layout reports, e.g. {"nodeId": "12:34", "layoutMode": "VERTICAL", "itemSpacing": 16} or {"nodeIds": [...], "layoutSizingHorizontal": "FILL"}. To move a node into another parent use reparent_nodes. Undo: Ctrl+Z in Figma.`,
 		[]mcp.ToolOption{
@@ -429,6 +491,7 @@ Use it to fix what lint_layout reports, e.g. {"nodeId": "12:34", "layoutMode": "
 			mcp.WithString("text", mcp.Description("New text of a TEXT node")),
 			mcp.WithObject("texts", mcp.Description("Instances/frames: {\"Layer name\": \"new text\"} for text layers inside")),
 			mcp.WithObject("props", mcp.Description("Instances: component property values {\"Label\": \"Buy\", \"State\": \"Hover\"}")),
+			mcp.WithBoolean("locked", mcp.Description("true locks the layer on the canvas (a reference picture), false unlocks it")),
 		},
 		commonProps(), frameProps(), textProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -451,7 +514,7 @@ Use it to fix what lint_layout reports, e.g. {"nodeId": "12:34", "layoutMode": "
 	})
 
 	s.AddTool(tool("wrap_in_auto_layout",
-		"Wrap sibling nodes that sit side by side or stacked by x/y into a new auto-layout frame, in their place. Direction and gap are read from how they are arranged now (stacked → VERTICAL, side by side → HORIZONTAL) unless given; children are ordered by position. The quickest fix for lint_layout's no-auto-layout. Takes the frame properties of create_frame for the new wrapper.",
+		"Wrap sibling nodes that sit side by side or stacked by x/y into a new auto-layout frame, in their place. Direction and gap are read from how they are arranged now (stacked → VERTICAL, side by side → HORIZONTAL) unless given; children are ordered by position. The quickest fix for lint_layout's no-auto-layout. Takes frame properties (padding, alignment, fillColor…) for the new wrapper.",
 		[]mcp.ToolOption{
 			mcp.WithArray("nodeIds", mcp.Required(), mcp.Description("Siblings to wrap (same parent)"), mcp.WithStringItems()),
 		},
@@ -477,7 +540,7 @@ Then place copies with create_instance (items: one entry per copy, each with its
 		placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
-		if err := resolveTreeFiles(args["tree"], "tree", ""); err != nil {
+		if err := resolveTreeFiles(args["tree"], "tree", "", nil); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 		return sendTyped(ctx, node, "create_component", nil, args)
@@ -597,7 +660,7 @@ Then place copies with create_instance (items: one entry per copy, each with its
 	})
 
 	s.AddTool(tool("create_style",
-		"Create a local style to reuse: PAINT (color), TEXT (font, size, line height…) or EFFECT (shadows). Apply it by name with fillStyle / strokeStyle / textStyle / effectStyle in create_tree, create_frame, create_text and update_node.",
+		"Create a local style to reuse: PAINT (color), TEXT (font, size, line height…) or EFFECT (shadows). Apply it by name with fillStyle / strokeStyle / textStyle / effectStyle in create_tree and update_node.",
 		[]mcp.ToolOption{
 			mcp.WithString("styleType", mcp.Required(), mcp.Description("PAINT, TEXT or EFFECT"), mcp.Enum("PAINT", "TEXT", "EFFECT")),
 			mcp.WithString("name", mcp.Required(), mcp.Description("Style name; \"/\" groups, e.g. \"Brand/Primary\", \"Heading/H1\"")),

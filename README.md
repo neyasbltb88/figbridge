@@ -269,11 +269,21 @@ bin/figma-mcp-go html-to-tree deck.html --width 1920 --height 1080 --frames 1,2
 
 The converter renders the file in the installed Chrome or Edge (headless; `FIGMA_MCP_BROWSER` points at another browser) and writes `page.figma/`: `tree.json` (built in Figma with `create_tree`'s `treePath`), `reference.png` (the browser's screenshot — the reference picture `score_layout` compares against), `summary.json` and the `icons/`, `images/`, `fonts/` the tree uses. With the plugin connected `html_to_tree` also places the references on the current page itself, locked and left of the layout: one `Reference` the size of reference.png, or — for a board of slides — one `Reference / <frame>` per frame, each with its own screenshot in `frames/`; a repeated call replaces the reference it placed before (never a layer of yours with the same name), and `placeReference: false` turns the placement off. The summary lists the outline of the tree with node keys, the fonts with their status in Figma (install the TTF of every face marked missing, then restart Figma), the components built from repeated blocks — masters in a `Components` frame (with "Компоненты" and "Иконки" sections), copies as instances with text, boolean and icon-swap properties — and the repeats left as plain copies, with the reason; `components: false` skips building components and leaves plain frames.
 
+Convert only HTML you trust — your own or generated pages, not one from an unknown source: the browser runs the page's scripts with access to the local files (`file://`) and to the network.
+
 Supported: auto-layout from flex/grid/flow geometry (uneven gaps become spacers or nested stacks), text with mixed styling as ranges, backgrounds (including repeating gradients), borders, shadows, corner radii, icons as SVG, SVG curved text (`<textPath>`) as glyph outlines (or rotated character layers when the font file is missing), rotated graphic subtrees, pictures, a board of iframes as one frame per slide. The summary's warnings name what did not convert: rotated blocks with text are built upright, blend modes are dropped, geometry that does not line up falls back to coordinates. Copies that differ in more than texts, optional children and icons (a photo, a style) stay plain nodes.
 
 ---
 
 ## Available Tools
+
+### Tool profiles — `--tools core`
+
+By default the server offers every tool below. `--tools core` (or `FIGMA_MCP_TOOLS=core`) leaves out ten single-purpose tools whose work `create_tree` and `update_node` do: `create_frame`, `create_rectangle`, `create_ellipse`, `create_text`, `set_text`, `set_fills`, `set_strokes`, `move_nodes`, `resize_nodes`, `rename_node`. The model then chooses among fewer tools with no near-duplicates, and the tool list sent with every request shrinks by a quarter (about 55 KB instead of 73 KB); the tool descriptions, prompts and skills never point at a hidden tool. Any other value stops the server with an error naming the allowed ones.
+
+```json
+"args": ["-y", "@vkhanhqui/figma-mcp-go", "--tools", "core"]
+```
 
 ### Run code — `use_figma`
 
@@ -305,11 +315,24 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `create_ellipse` | Create an ellipse or circle |
 | `create_text` | Create a text node (font loaded automatically) |
 | `import_image` | Import a PNG/JPG/GIF from disk or base64 as a rectangle or a node's fill; a picture over Figma's 4096px limit comes in as a frame of tiles (a fill is scaled down); `locked` and `replace` for reference pictures — `replace` swaps the reference placed before under the same parent, not the user's layers of that name |
+| `import_svg` | Create vector layers from SVG markup or an `.svg` file (`filePath` or `path`) — icons, logos, simple graphics |
+| `create_page` | Create a page, with an optional canvas `background`, and switch to it |
+| `create_style` | Create a local paint, text or effect style, applied by name in `create_tree` and `update_node` |
+
+### Components
+
+| Tool | Description |
+|------|-------------|
+| `create_component` | Make a component from a frame (`nodeId`) or from a tree in the `create_tree` format (`tree`); `textProperties` turns text layers into text properties |
+| `create_instance` | Place instances of a component — several in one call with `items`, each with its own `texts` and `props` |
+| `set_instance_properties` | Set component properties (`props`: text, boolean, variant) and texts by layer name (`texts`) on one or several instances |
+| `combine_as_variants` | Join components named `Property=Value` into a component set laid out as an auto-layout row; `variantNames` renames them in the same call |
 
 ### Write — Modify
 
 | Tool | Description |
 |------|-------------|
+| `update_node` | Change existing nodes — geometry, auto-layout, sizing, fills, strokes and stroke sides, corner radius, effects, opacity, visibility, `locked`, name, text and its styling; instances also take `texts` and `props`; `nodeIds` changes several nodes the same way |
 | `set_text` | Update text content of an existing TEXT node |
 | `set_fills` | Set solid fill color (hex) on a node |
 | `set_strokes` | Set solid stroke color and weight on a node |
@@ -317,6 +340,9 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `resize_nodes` | Resize nodes by width and/or height |
 | `rename_node` | Rename a node |
 | `clone_node` | Clone a node, optionally repositioning or reparenting |
+| `reparent_nodes` | Move nodes into another parent and/or to a position among its children — also to reorder them |
+| `wrap_in_auto_layout` | Wrap siblings placed by x/y into a new auto-layout frame in their place, the direction and gap read from how they are arranged |
+| `set_effects` | Replace the shadows and blurs of nodes (`[]` removes them) |
 
 ### Write — Delete
 
@@ -331,6 +357,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `get_document` | Full current page tree |
 | `get_metadata` | File name, pages, current page; with `nodeId` — the subtree as XML (id, name, type, position, size) |
 | `get_pages` | All pages (IDs + names) — lightweight, no tree loading |
+| `set_current_page` | Switch the current page by id or name |
 | `get_selection` | Currently selected nodes |
 | `get_node` | Single node by ID |
 | `get_nodes_info` | Multiple nodes by ID |
@@ -356,9 +383,15 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | Tool | Description |
 |------|-------------|
 | `get_screenshot` | Image export of a node (`nodeId`), several nodes or the selection, returned as images with a caption; without `scale` the long side is at most 1600 px (scale up to 2), a given `scale` is lowered past 7680 px and the caption says so |
-| `save_screenshots` | Export images to disk (server-side, no API call) |
+| `save_screenshots` | Export images of nodes to files inside the working directory (server-side, the images do not pass through the model); an existing image file is replaced only with `overwrite: true` |
 | `inspect_image` | Measure a reference picture on disk: size, section bands, palette, text lines with line height; crop a part (with boxes painted over) to look at it or to import it as a photo |
-| `html_to_tree` | Convert an HTML file (`filePath` or `path`) into a create_tree tree on disk — tree.json, reference.png (the browser's screenshot), icons, images, fonts to install — place the references on the current page, and return the summary: outline with keys, fonts with their Figma status, components built from repeats (`components: false` skips components) |
+| `html_to_tree` | Convert an HTML file (`filePath` or `path`) into a create_tree tree on disk — tree.json, reference.png (the browser's screenshot), icons, images, fonts to install — place the references on the current page, and return the summary: outline with keys, fonts with their Figma status, components built from repeats (`components: false` skips components); only for HTML you trust — the page's scripts run with access to local files and the network |
+
+### Check
+
+| Tool | Description |
+|------|-------------|
+| `lint_layout` | Audit a layout's structure — rows placed by hand, a paragraph cut into lines, text lying on a rectangle, repeats that are not components, default names, clipped text… — each finding with its node and the tool that fixes it |
 | `score_layout` | Score a built screen against its reference (a file or a node on the canvas): `total` 0–100 = structure (`lint_layout`, pass `components: false` when built without components) + similarity (sections, elements, sizes, colours, type, SSIM), and the differences to fix with the nodes they are in |
 
 ### MCP Prompts

@@ -82,8 +82,18 @@ func main() {
 	}
 	noExec := flag.Bool("no-exec", false, "do not expose use_figma (running JavaScript in the Figma plugin) to this client; other clients' server processes still may — to refuse it for all, untick Allow code execution in the plugin; also FIGMA_MCP_NO_EXEC=1")
 	noSkills := flag.Bool("no-skills", false, "do not serve the skills (resources, prompts, instructions, pointers to them in tool descriptions) — for eval runs without them; also FIGMA_MCP_NO_SKILLS=1")
+	toolsFlag := flag.String("tools", "", "tool profile: all (default) or core — core leaves out create_frame, create_rectangle, create_ellipse, create_text, set_text, set_fills, set_strokes, move_nodes, resize_nodes and rename_node, whose work create_tree and update_node do; also FIGMA_MCP_TOOLS=core")
 	flag.Parse()
 	withSkills := !*noSkills && !envFlag("FIGMA_MCP_NO_SKILLS")
+	toolsValue := *toolsFlag
+	if toolsValue == "" {
+		toolsValue = os.Getenv("FIGMA_MCP_TOOLS")
+	}
+	tools, err := internal.ParseToolsProfile(toolsValue)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "figma-mcp-go: --tools / FIGMA_MCP_TOOLS: %v\n", err)
+		os.Exit(2)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -104,9 +114,12 @@ func main() {
 		logger.Printf("skills not served (--no-skills / FIGMA_MCP_NO_SKILLS)")
 	}
 	s := server.NewMCPServer("figma-mcp-go", version, serverOpts...)
-	opts := internal.RegisterOptions{NoExec: *noExec || envFlag("FIGMA_MCP_NO_EXEC"), WithSkills: withSkills}
+	opts := internal.RegisterOptions{NoExec: *noExec || envFlag("FIGMA_MCP_NO_EXEC"), WithSkills: withSkills, Tools: tools}
 	if opts.NoExec {
 		logger.Printf("use_figma disabled (--no-exec / FIGMA_MCP_NO_EXEC)")
+	}
+	if tools != internal.ToolsAll {
+		logger.Printf("tool profile: %s (--tools / FIGMA_MCP_TOOLS)", tools)
 	}
 	internal.RegisterTools(s, node, opts)
 	if err := internal.RegisterPrompts(s, withSkills); err != nil {

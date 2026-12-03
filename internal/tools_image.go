@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -148,7 +149,10 @@ func inspectImage(args map[string]interface{}, workDir string) (*mcp.CallToolRes
 			if err := png.Encode(&buf, crop); err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
-			if _, err := writeBase64(base64.StdEncoding.EncodeToString(buf.Bytes()), resolved); err != nil {
+			if _, err := writeBase64(base64.StdEncoding.EncodeToString(buf.Bytes()), resolved, false); err != nil {
+				if errors.Is(err, errOutputExists) {
+					return mcp.NewToolResultError(err.Error() + " — save the crop under another name"), nil
+				}
 				return mcp.NewToolResultError(err.Error()), nil
 			}
 			return mcp.NewToolResultText(fmt.Sprintf(`{"outputPath":%q,"width":%d,"height":%d}`, resolved, region.Dx(), region.Dy())), nil

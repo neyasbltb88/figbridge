@@ -2,17 +2,26 @@ package internal
 
 import (
 	"context"
+	"slices"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
 
-func registerWriteTools(s *server.MCPServer, node *Node) {
+// registerWriteTools registers the write tools; core leaves out coreHiddenTools.
+func registerWriteTools(s *server.MCPServer, node *Node, core bool) {
 	registerTypedTools(s, node)
+
+	add := func(t mcp.Tool, h server.ToolHandlerFunc) {
+		if core && slices.Contains(coreHiddenTools, t.Name) {
+			return
+		}
+		s.AddTool(t, h)
+	}
 
 	// ── Write — Create ───────────────────────────────────────────────────
 
-	s.AddTool(tool("create_frame",
+	add(tool("create_frame",
 		`Create one frame — with auto-layout when its children line up (layoutMode VERTICAL for a stack, HORIZONTAL for a row): then itemSpacing, padding and alignment place the children, and a given width/height is kept while a missing one hugs the content. To build a section with its content in one go, use create_tree instead — it is one call instead of one per layer.
 
 Typical: {"name": "Card", "layoutMode": "VERTICAL", "width": 360, "padding": 24, "itemSpacing": 12, "cornerRadius": 16, "fillColor": "#FFFFFF"}. Button: {"layoutMode": "HORIZONTAL", "padding": [12, 24], "cornerRadius": 999, "fillColor": "#111111", "primaryAxisAlignItems": "CENTER", "counterAxisAlignItems": "CENTER"} and the label as a create_text inside it — never a text placed over a rectangle.
@@ -22,21 +31,21 @@ Mistakes to avoid: FILL on a child of a frame without layoutMode (FILL needs an 
 		return sendTyped(ctx, node, "create_frame", nil, req.GetArguments())
 	})
 
-	s.AddTool(tool("create_rectangle",
+	add(tool("create_rectangle",
 		"Create a rectangle — for plain shapes and image areas only. A background, a button or a card is a frame (create_frame / create_tree) with fillColor and cornerRadius, not a rectangle with layers on top; a divider is a strokeBottomWeight on the item above it, or a 1px-high rectangle inside an auto-layout stack.",
 		commonProps(), []mcp.ToolOption{mcp.WithAny("cornerRadius", mcp.Description("Corner radius: 8 or [topLeft, topRight, bottomRight, bottomLeft]"))}, placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return sendTyped(ctx, node, "create_rectangle", nil, req.GetArguments())
 	})
 
-	s.AddTool(tool("create_ellipse",
+	add(tool("create_ellipse",
 		"Create an ellipse (circle when width = height) — dots, avatars' masks, decorative shapes.",
 		commonProps(), placementProps(),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return sendTyped(ctx, node, "create_ellipse", nil, req.GetArguments())
 	})
 
-	s.AddTool(tool("create_text",
+	add(tool("create_text",
 		`Create one text node. A paragraph is ONE node: give it a width (or layoutSizingHorizontal "FILL" inside auto-layout) and it wraps by itself (textAutoResize HEIGHT) — never one node per line, never manual line breaks to wrap. Differently styled parts (a colored word, a bold name) are ranges of the same node, not neighbouring nodes. Short labels without a width stay on one line.
 
 fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter); a wrong one fails and lists the real ones. In layouts of several layers prefer create_tree.`,
@@ -48,7 +57,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		return sendTyped(ctx, node, "create_text", nil, req.GetArguments())
 	})
 
-	s.AddTool(tool("import_image",
+	add(tool("import_image",
 		"Put a photo or picture into the design: into an existing node as its fill (nodeId — e.g. an image placeholder) or as a new rectangle. Give filePath to a PNG/JPG/GIF on disk — the server reads it, so the image never passes through your context; imageData (base64) only for small images you already have. Raster images are for photos only: UI (buttons, text, cards) is built from layers, icons from SVG (import_svg). Figma takes at most 4096px a side: a bigger file comes in as a frame of tiles (a fill of nodeId is scaled down instead — the answer says so). The result carries imageHash: reuse it in create_tree (image imageHash) or use_figma ({type: \"IMAGE\", imageHash}) without reading the file again.",
 		[]mcp.ToolOption{
 			mcp.WithString("filePath", mcp.Description("Path to a PNG/JPG/GIF (absolute, or relative to the server's working directory); alias: path")),
@@ -86,7 +95,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 
 	// ── Write — Modify ───────────────────────────────────────────────────
 
-	s.AddTool(mcp.NewTool("set_text",
+	add(mcp.NewTool("set_text",
 		mcp.WithDescription("Replace the text of a TEXT node (its fonts are loaded for you). For an instance's texts use set_instance_properties; to restyle text use update_node."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
@@ -103,7 +112,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(mcp.NewTool("set_fills",
+	add(mcp.NewTool("set_fills",
 		mcp.WithDescription("Set a node's fill to one solid color. To remove a fill use update_node with fillColor \"none\"; for images use import_image with nodeId."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
@@ -126,7 +135,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(mcp.NewTool("set_strokes",
+	add(mcp.NewTool("set_strokes",
 		mcp.WithDescription("Set a stroke (border) on all sides of a node. For one side only (a divider under a row) use update_node with strokeColor and strokeBottomWeight."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
@@ -149,7 +158,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(mcp.NewTool("move_nodes",
+	add(mcp.NewTool("move_nodes",
 		mcp.WithDescription("Set the x/y of nodes inside their parent. Has no effect on children of auto-layout frames (their place comes from the order: use reparent_nodes with index), and does not change the parent — moving a node into another frame is reparent_nodes."),
 		mcp.WithArray("nodeIds",
 			mcp.Required(),
@@ -172,7 +181,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(mcp.NewTool("resize_nodes",
+	add(mcp.NewTool("resize_nodes",
 		mcp.WithDescription("Resize nodes to a fixed size. This makes both axes FIXED: on auto-layout frames and children prefer update_node (width/height keep the other axis hugging, layoutSizingHorizontal/Vertical FILL or HUG)."),
 		mcp.WithArray("nodeIds",
 			mcp.Required(),
@@ -195,7 +204,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(mcp.NewTool("rename_node",
+	add(mcp.NewTool("rename_node",
 		mcp.WithDescription("Rename a node. Name layers by what they are (\"Header\", \"Card / Title\"), not \"Frame 12\" — lint_layout reports default names."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
@@ -212,7 +221,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 		return renderResponse(resp, err)
 	})
 
-	s.AddTool(tool("clone_node",
+	add(tool("clone_node",
 		"Duplicate a node with everything inside it. The result lists the copy's descendants with the ids of the layers they were copied from (descendants: [{sourceId, id, name}]), so you can edit the copy without reading it again. For repeated elements prefer a component and create_instance — copies are not linked.",
 		[]mcp.ToolOption{
 			mcp.WithString("nodeId", mcp.Required(), mcp.Description("Node to copy")),
@@ -230,7 +239,7 @@ fontStyle must be the exact Figma style name ("Semi Bold" with a space for Inter
 
 	// ── Write — Delete ───────────────────────────────────────────────────
 
-	s.AddTool(mcp.NewTool("delete_nodes",
+	add(mcp.NewTool("delete_nodes",
 		mcp.WithDescription("Delete nodes and everything inside them. Each call is one undo step: the user can bring the nodes back with Ctrl+Z (Cmd+Z) in Figma, so deleting a badly built part and building it again properly is fine."),
 		mcp.WithArray("nodeIds",
 			mcp.Required(),

@@ -48,6 +48,9 @@ type RegisterOptions struct {
 	NoExec bool
 	// WithSkills means the skills are served; tool descriptions may then point at them.
 	WithSkills bool
+	// Tools is the tool profile: ToolsAll (also "") or ToolsCore (the --tools flag /
+	// FIGMA_MCP_TOOLS).
+	Tools string
 }
 
 func useFigmaDescriptionFor(withSkills bool) string {
