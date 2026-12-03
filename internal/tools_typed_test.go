@@ -176,7 +176,7 @@ func TestTreePathWithRelativeFiles(t *testing.T) {
 
 func TestAllArraySchemasDeclareItems(t *testing.T) {
 	s := server.NewMCPServer("figma-mcp-go", "test")
-	RegisterTools(s, nil, RegisterOptions{WithSkills: true})
+	RegisterTools(s, nil, RegisterOptions{WithSkills: true, Tools: ToolsAll})
 	list := call(t, s, "tools/list", `{}`)
 	var check func(path string, node map[string]interface{})
 	check = func(path string, node map[string]interface{}) {

@@ -48,7 +48,7 @@ type RegisterOptions struct {
 	NoExec bool
 	// WithSkills means the skills are served; tool descriptions may then point at them.
 	WithSkills bool
-	// Tools is the tool profile: ToolsAll (also "") or ToolsCore (the --tools flag /
+	// Tools is the tool profile: ToolsCore (also "") or ToolsAll (the --tools flag /
 	// FIGMA_MCP_TOOLS).
 	Tools string
 }

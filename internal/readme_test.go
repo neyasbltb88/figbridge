@@ -10,10 +10,10 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-// The tool tables of both READMEs list every tool (profile all) and every prompt, and nothing else.
+// The tool tables of both READMEs list every tool of the all profile and every prompt, and nothing else.
 func TestReadmeToolTables(t *testing.T) {
 	s := server.NewMCPServer("figma-mcp-go", "test")
-	RegisterTools(s, nil, RegisterOptions{WithSkills: true})
+	RegisterTools(s, nil, RegisterOptions{WithSkills: true, Tools: ToolsAll})
 	if err := RegisterPrompts(s, true); err != nil {
 		t.Fatal(err)
 	}
