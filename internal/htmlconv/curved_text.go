@@ -20,8 +20,8 @@ type curvedEntry struct {
 	textPaths []TextPathInfo
 }
 
-// systemFontDirs returns OS directories where installed TTF/OTF fonts live.
-func systemFontDirs() []string {
+// SystemFontDirs returns OS directories where installed TTF/OTF fonts live.
+func SystemFontDirs() []string {
 	var dirs []string
 	if wd := os.Getenv("WINDIR"); wd != "" {
 		dirs = append(dirs, filepath.Join(wd, "Fonts"))
@@ -298,7 +298,7 @@ func (res *Result) ResolveCurvedText(fontDirs []string, outDir string) {
 		return
 	}
 	if len(fontDirs) == 0 {
-		fontDirs = systemFontDirs()
+		fontDirs = SystemFontDirs()
 	}
 	usedKeys := map[string]int{}
 	var collectKeys func(n *Node)

@@ -137,7 +137,7 @@ func ConvertFile(ctx context.Context, o RunOptions) (*Summary, error) {
 	if err := assets.Write(ctx, res, out); err != nil {
 		return nil, err
 	}
-	fontDirs := append([]string{filepath.Join(out, "fonts")}, systemFontDirs()...)
+	fontDirs := append([]string{filepath.Join(out, "fonts")}, SystemFontDirs()...)
 	res.ResolveCurvedText(fontDirs, out)
 	if !o.NoComponents {
 		res.BuildComponents(o.ExcludeComponents)

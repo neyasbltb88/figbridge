@@ -18,9 +18,10 @@ type Summary struct {
 	Tree   string `json:"tree,omitempty"`
 	// Reference is the browser screenshot of the page (reference.png) — the picture to import
 	// as Reference and to score against. ReferenceW/H are its pixel size.
-	Reference  string        `json:"reference,omitempty"`
-	ReferenceW int           `json:"referenceW,omitempty"`
-	ReferenceH int           `json:"referenceH,omitempty"`
+	Reference     string        `json:"reference,omitempty"`
+	ReferenceW    int           `json:"referenceW,omitempty"`
+	ReferenceH    int           `json:"referenceH,omitempty"`
+	ReferenceWhat string        `json:"referenceWhat,omitempty"`
 	Root       OutlineNode   `json:"root"`
 	Outline    []OutlineNode `json:"outline"`
 	Depth      int           `json:"depth"`
@@ -141,9 +142,12 @@ func (s *Summary) Text(w io.Writer) {
 			dim = fmt.Sprintf(" (%d×%d)", s.ReferenceW, s.ReferenceH)
 		}
 		// Placing the references is html_to_tree's part: it places them or prints the calls.
-		what := "the browser's screenshot — the reference to score against"
-		if len(s.FrameRefs) > 0 {
-			what = "the browser's screenshot of the whole board — each frame is scored against its own frames/ file"
+		what := s.ReferenceWhat
+		if what == "" {
+			what = "the browser's screenshot — the reference to score against"
+			if len(s.FrameRefs) > 0 {
+				what = "the browser's screenshot of the whole board — each frame is scored against its own frames/ file"
+			}
 		}
 		fmt.Fprintf(w, "reference: %s%s (%s)\n", s.Reference, dim, what)
 	}
