@@ -35,6 +35,7 @@ type converter struct {
 	opts  Options
 	scale float64
 	res   *htmlconv.Result
+	fonts *fontResolver
 	imgs  []ImageRequest
 	svgs  []SVGRequest
 	abBox map[string]Rect
@@ -57,6 +58,7 @@ func Convert(doc *PsdDoc, opts Options) *ConvertResult {
 		opts:  opts,
 		scale: scale,
 		res:   &htmlconv.Result{},
+		fonts: newFontResolver(opts),
 		abBox: make(map[string]Rect),
 		used:  make(map[string]int),
 	}
@@ -118,6 +120,7 @@ func Convert(doc *PsdDoc, opts Options) *ConvertResult {
 
 	c.res.Root = root
 	c.res.Screen = root.Key
+	c.res.Fonts = c.fonts.order
 	return &ConvertResult{
 		Result:       c.res,
 		Scale:        scale,
@@ -567,11 +570,7 @@ func round3(v float64) float64 {
 	return math.Round(v*1000) / 1000
 }
 
-// Stubs implemented in text.go (item 7), shape.go (item 8), and effects.go (item 8).
-func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htmlconv.Node {
-	return c.convertRaster(l, "raw", parentLeft, parentTop)
-}
-
+// Stubs implemented in shape.go (item 8) and effects.go (item 8).
 func (c *converter) convertShape(l *PsdLayer, parentLeft, parentTop float64) *htmlconv.Node {
 	return c.convertRaster(l, "raw", parentLeft, parentTop)
 }
