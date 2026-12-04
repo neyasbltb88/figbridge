@@ -449,12 +449,7 @@ function normalizeEffects(info: LayerInfo, globalAngle: number): Effect[] {
     };
     if (sk.color) fx.color = rgbToRgba(sk.color, 255);
     if (sk.gradient) {
-      fx.gradient = normalizeGradient(sk.gradient, {
-        style: sk.gradientStyle,
-        angle: sk.gradientAngle,
-        scale: sk.gradientScale,
-        reverse: sk.gradientReverse,
-      });
+      fx.gradient = normalizeGradient(sk.gradient, {});
     }
     out.push(fx);
   }
