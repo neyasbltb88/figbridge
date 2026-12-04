@@ -30,8 +30,6 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
-      - uses: oven-sh/setup-bun@v2
-
       - name: Extract version
         id: version
         run: |
@@ -54,7 +52,7 @@ jobs:
       - name: Test plugin
         working-directory: plugin
         run: |
-          bun install --frozen-lockfile
+          npm ci
           node --test test/*.test.ts
 
       - name: Build binaries
@@ -83,7 +81,7 @@ jobs:
         working-directory: plugin
         env:
           VERSION: ${{ steps.version.outputs.value }}
-        run: bun run build
+        run: npm run build
 
       - name: Package plugin
         run: |

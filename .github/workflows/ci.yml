@@ -23,8 +23,6 @@ jobs:
         with:
           node-version: '24'
 
-      - uses: oven-sh/setup-bun@v2
-
       - name: Build and test server
         run: |
           go build ./...
@@ -34,9 +32,9 @@ jobs:
       - name: Test and build plugin
         working-directory: plugin
         run: |
-          bun install --frozen-lockfile
+          npm ci
           node --test test/*.test.ts
-          bun run build
+          npm run build
 
       - name: Test scripts
         run: node --test scripts/bench/test/*.test.mjs scripts/sessions/test/*.test.mjs

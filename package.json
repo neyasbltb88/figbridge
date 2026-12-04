@@ -3,10 +3,10 @@
   "private": true,
   "description": "Local build scripts for the figbridge server and Figma plugin",
   "scripts": {
-    "install:plugin": "cd plugin && bun install",
+    "install:plugin": "cd plugin && npm install",
     "build": "npm run build:server && npm run build:plugin",
     "build:server": "go build -o bin/ ./cmd/figbridge && node scripts/make-wrappers.cjs",
-    "build:plugin": "cd plugin && bun run build",
+    "build:plugin": "cd plugin && npm run build",
     "bench": "node scripts/bench/run.mjs"
   }
 }

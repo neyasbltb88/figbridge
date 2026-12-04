@@ -170,7 +170,6 @@ Build the server and the plugin yourself instead of using the npm package and `p
 ### Requirements
 
 - [Go](https://go.dev/dl/) 1.26.1 or newer
-- [Bun](https://bun.sh/)
 - [Node.js](https://nodejs.org/) 18 or newer
 - Figma Desktop (development plugins can't be imported in the browser)
 

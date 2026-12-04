@@ -170,7 +170,6 @@ OpenCode загружает скиллы из `.claude/skills` проекта и
 ### Требования
 
 - [Go](https://go.dev/dl/) 1.26.1 или новее
-- [Bun](https://bun.sh/)
 - [Node.js](https://nodejs.org/) 18 или новее
 - Figma Desktop (в браузерной версии плагины для разработки не импортируются)
 
