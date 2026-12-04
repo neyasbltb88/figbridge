@@ -1,6 +1,6 @@
 {
   "name": "@neyasbltb_88/figbridge",
-  "version": "0.0.1-alpha",
+  "version": "0.1.0",
   "description": "A zero-cost, unlimited Figma MCP server — no API key, no rate limits",
   "mcpName": "io.github.neyasbltb88/figbridge",
   "bin": {

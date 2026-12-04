@@ -2,8 +2,8 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
@@ -11,15 +11,35 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
-  id-token: write
-
 jobs:
-  release:
+  release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release-please
+    if: ${{ !cancelled() && ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name || github.ref }}
 
       - uses: actions/setup-go@v5
         with:
@@ -36,7 +56,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             RAW="${{ inputs.version }}"
           else
-            RAW="${GITHUB_REF_NAME#v}"
+            RAW="${{ needs.release-please.outputs.version }}"
           fi
           if [ -z "$RAW" ] || [[ "$RAW" == v* ]]; then
             echo "Invalid version '$RAW': must be non-empty and without 'v' prefix" >&2
@@ -91,12 +111,12 @@ jobs:
           cp plugin/dist/index.html plugin-dist/
           zip -r plugin.zip plugin-dist/
 
-      - name: Create GitHub release
+      - name: Upload plugin to GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.value }}
           files: plugin.zip
-          generate_release_notes: true
+          generate_release_notes: ${{ github.event_name == 'workflow_dispatch' }}
 
       - name: Publish to npm
         working-directory: npm
