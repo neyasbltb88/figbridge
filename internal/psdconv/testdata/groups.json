@@ -1,0 +1,105 @@
+{
+  "width": 300,
+  "height": 200,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": true,
+  "iccProfile": "srgb",
+  "globalAngle": 120,
+  "layers": [
+    {
+      "id": 5,
+      "name": "Group 1",
+      "kind": "group",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "passthru",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 11,
+        "right": 273,
+        "bottom": 200
+      },
+      "hasPixels": false,
+      "effects": [],
+      "children": [
+        {
+          "id": 3,
+          "name": "Layer 1",
+          "kind": "pixel",
+          "visible": true,
+          "opacity": 1,
+          "fillOpacity": 1,
+          "blendMode": "normal",
+          "clipped": false,
+          "bounds": {
+            "left": 24,
+            "top": 11,
+            "right": 268,
+            "bottom": 168
+          },
+          "hasPixels": true,
+          "effects": []
+        },
+        {
+          "id": 4,
+          "name": "Layer 3",
+          "kind": "pixel",
+          "visible": true,
+          "opacity": 1,
+          "fillOpacity": 1,
+          "blendMode": "normal",
+          "clipped": false,
+          "bounds": {
+            "left": 0,
+            "top": 15,
+            "right": 273,
+            "bottom": 200
+          },
+          "hasPixels": true,
+          "effects": []
+        },
+        {
+          "id": 7,
+          "name": "Group 2",
+          "kind": "group",
+          "visible": false,
+          "opacity": 0.5019607843137255,
+          "fillOpacity": 1,
+          "blendMode": "passthru",
+          "clipped": false,
+          "bounds": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "hasPixels": false,
+          "effects": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Layer 0",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 36,
+        "top": 0,
+        "right": 279,
+        "bottom": 200
+      },
+      "hasPixels": true,
+      "effects": []
+    }
+  ]
+}

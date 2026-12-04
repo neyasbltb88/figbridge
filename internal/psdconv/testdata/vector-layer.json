@@ -1,0 +1,58 @@
+{
+  "width": 200,
+  "height": 200,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": true,
+  "iccProfile": "srgb",
+  "globalAngle": 120,
+  "layers": [
+    {
+      "id": 3,
+      "name": "Rectangle 1",
+      "kind": "shape",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 37,
+        "top": 52,
+        "right": 162,
+        "bottom": 134
+      },
+      "hasPixels": true,
+      "effects": [],
+      "mask": {
+        "bounds": {
+          "left": 37,
+          "top": 52,
+          "right": 162,
+          "bottom": 134
+        },
+        "defaultColor": 0,
+        "density": 1,
+        "feather": 0
+      },
+      "shape": {
+        "paths": [
+          {
+            "op": 1,
+            "d": "M38 53C38 53 161 53 161 53C161 53 161 133 161 133C161 133 38 133 38 133C38 133 38 53 38 53Z"
+          }
+        ],
+        "fill": {
+          "type": "solid",
+          "color": [
+            186,
+            65,
+            65,
+            255
+          ]
+        }
+      }
+    }
+  ]
+}

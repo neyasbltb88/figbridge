@@ -1,0 +1,68 @@
+{
+  "width": 200,
+  "height": 200,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": false,
+  "iccProfile": "srgb",
+  "globalAngle": 120,
+  "layers": [
+    {
+      "id": 5,
+      "name": "Group 2",
+      "kind": "group",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "hasPixels": false,
+      "effects": [],
+      "children": []
+    },
+    {
+      "id": 3,
+      "name": "Group 1",
+      "kind": "group",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "passthru",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "hasPixels": false,
+      "effects": [],
+      "children": []
+    },
+    {
+      "id": 2,
+      "name": "Layer 1",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "hasPixels": false,
+      "effects": []
+    }
+  ]
+}

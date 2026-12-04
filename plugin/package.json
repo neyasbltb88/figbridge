@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "concurrently \"vite build --watch\" \"vite build --watch -c vite.config.main.ts\"",
     "build": "vite build && vite build -c vite.config.main.ts && vite build -c vite.config.psd.ts",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "psd:golden": "node scripts/psd-golden.mjs"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1",

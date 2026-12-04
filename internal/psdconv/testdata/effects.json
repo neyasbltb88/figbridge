@@ -1,0 +1,284 @@
+{
+  "width": 200,
+  "height": 200,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": true,
+  "iccProfile": "srgb",
+  "globalAngle": 132,
+  "layers": [
+    {
+      "id": 8,
+      "name": "solid fill",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 19,
+        "top": 7,
+        "right": 96,
+        "bottom": 34
+      },
+      "hasPixels": true,
+      "effects": []
+    },
+    {
+      "id": 7,
+      "name": "bevel",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 4,
+        "top": 166,
+        "right": 64,
+        "bottom": 196
+      },
+      "hasPixels": true,
+      "effects": [
+        {
+          "type": "bevel",
+          "blendMode": "screen",
+          "opacity": 0.75,
+          "size": 5,
+          "angle": 132
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "inner outer glow",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 121,
+        "top": 80,
+        "right": 184,
+        "bottom": 113
+      },
+      "hasPixels": true,
+      "effects": [
+        {
+          "type": "outerGlow",
+          "blendMode": "screen",
+          "opacity": 0.75,
+          "size": 5,
+          "spread": 0,
+          "color": [
+            255,
+            93,
+            226,
+            255
+          ]
+        },
+        {
+          "type": "innerGlow",
+          "blendMode": "normal",
+          "opacity": 0.75,
+          "size": 4,
+          "choke": 2,
+          "source": "edge",
+          "color": [
+            252,
+            252,
+            252,
+            255
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "inner shadow",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 9,
+        "top": 6,
+        "right": 163,
+        "bottom": 89
+      },
+      "hasPixels": true,
+      "effects": [
+        {
+          "type": "innerShadow",
+          "blendMode": "multiply",
+          "opacity": 0.63,
+          "color": [
+            50,
+            200,
+            68,
+            255
+          ],
+          "angle": 61,
+          "distance": 14,
+          "size": 4,
+          "choke": 11
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "drop shadow",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 22,
+        "top": 117,
+        "right": 176,
+        "bottom": 180
+      },
+      "hasPixels": true,
+      "effects": [
+        {
+          "type": "dropShadow",
+          "blendMode": "multiply",
+          "opacity": 0.75,
+          "color": [
+            144,
+            58,
+            58,
+            255
+          ],
+          "angle": 132,
+          "distance": 5,
+          "size": 5,
+          "spread": 2
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "other",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 11,
+        "top": 93,
+        "right": 76,
+        "bottom": 121
+      },
+      "hasPixels": true,
+      "effects": [
+        {
+          "type": "gradientOverlay",
+          "blendMode": "normal",
+          "opacity": 1,
+          "gradient": {
+            "style": "linear",
+            "angle": 90,
+            "scale": 1,
+            "reverse": false,
+            "stops": [
+              {
+                "position": 0,
+                "color": [
+                  0,
+                  0,
+                  0,
+                  255
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "satin",
+          "blendMode": "multiply",
+          "opacity": 0.5,
+          "color": [
+            204,
+            92,
+            92,
+            255
+          ],
+          "angle": 19,
+          "distance": 11,
+          "size": 14
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "other2",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 157,
+        "top": 54,
+        "right": 200,
+        "bottom": 77
+      },
+      "hasPixels": true,
+      "effects": [
+        {
+          "type": "gradientOverlay",
+          "blendMode": "normal",
+          "opacity": 0.9,
+          "gradient": {
+            "style": "radial",
+            "angle": 90,
+            "scale": 1.12,
+            "reverse": false,
+            "stops": [
+              {
+                "position": 0,
+                "color": [
+                  10,
+                  0,
+                  178,
+                  255
+                ]
+              },
+              {
+                "position": 0.5,
+                "color": [
+                  255,
+                  0,
+                  0,
+                  255
+                ]
+              },
+              {
+                "position": 1,
+                "color": [
+                  255,
+                  252,
+                  0,
+                  255
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
