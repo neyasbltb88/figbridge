@@ -386,6 +386,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `save_screenshots` | Export images of nodes to files inside the working directory (server-side, the images do not pass through the model); an existing image file is replaced only with `overwrite: true` |
 | `inspect_image` | Measure a reference picture on disk: size, section bands, palette, text lines with line height; crop a part (with boxes painted over) to look at it or to import it as a photo |
 | `html_to_tree` | Convert an HTML file (`filePath` or `path`) into a create_tree tree on disk — tree.json, reference.png (the browser's screenshot), icons, images, fonts to install — place the references on the current page, and return the summary: outline with keys, fonts with their Figma status, components built from repeats (`components: false` skips components); only for HTML you trust — the page's scripts run with access to local files and the network |
+| `psd_to_tree` | Convert a Photoshop `.psd`/`.psb` file (`filePath` or `path`) into a create_tree tree on disk — tree.json, reference.png (PSD composite), images, icons — place the references on the current page, and return the summary with keys, fonts, and fallback warnings |
 
 ### Check
 

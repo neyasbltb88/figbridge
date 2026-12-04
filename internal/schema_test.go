@@ -107,3 +107,21 @@ func TestValidateBlendAndMask(t *testing.T) {
 		t.Fatalf("invalid maskType: %q", msg)
 	}
 }
+
+func TestValidatePSDToTree(t *testing.T) {
+	if msg := ValidatePSDToTree(map[string]interface{}{"path": "design.PSB", "scale": "0.5", "depth": "4", "hidden": false}); msg != "" {
+		t.Fatalf("valid psd_to_tree: %s", msg)
+	}
+	if msg := ValidatePSDToTree(map[string]interface{}{"filePath": "a.png"}); !strings.Contains(msg, ".psd") {
+		t.Fatalf("non-psd extension: %q", msg)
+	}
+	if msg := ValidatePSDToTree(map[string]interface{}{"filePath": "a.psd", "scale": 0.0}); !strings.Contains(msg, "scale must be a positive number") {
+		t.Fatalf("scale=0: %q", msg)
+	}
+	if msg := ValidatePSDToTree(map[string]interface{}{"filePath": "a.psd", "artboards": []interface{}{1}}); !strings.Contains(msg, "artboards must be a list of strings") {
+		t.Fatalf("non-string artboards: %q", msg)
+	}
+	if msg := ValidatePSDToTree(map[string]interface{}{"filePath": "a.psd", "hidden": "yes"}); !strings.Contains(msg, "hidden must be true or false") {
+		t.Fatalf("non-bool hidden: %q", msg)
+	}
+}
