@@ -127,9 +127,12 @@ func (r *fontResolver) ensureScanned() {
 			sf := &scannedFont{
 				psName:  ps,
 				family:  fam,
-				style:   normalizeStyleName(sub),
+				style:   sub,
 				path:    full,
 				metrics: m,
+			}
+			if sf.style == "" {
+				sf.style = "Regular"
 			}
 			if _, ok := r.byPS[ps]; !ok {
 				r.byPS[ps] = sf
@@ -214,6 +217,15 @@ func (r *fontResolver) matchFigmaStyle(family, style string) string {
 	for _, s := range styles {
 		if squashName(s) == want {
 			return s
+		}
+	}
+	if want == "regular" {
+		for _, alt := range []string{"normal", "book", "roman"} {
+			for _, s := range styles {
+				if squashName(s) == alt {
+					return s
+				}
+			}
 		}
 	}
 	return style
