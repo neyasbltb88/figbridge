@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"runtime/debug"
+	"strings"
 	"testing"
 )
 
@@ -21,5 +23,27 @@ func TestDevVersion(t *testing.T) {
 		if got := devVersion("dev", c.settings); got != c.want {
 			t.Errorf("devVersion(%v) = %q, want %q", c.settings, got, c.want)
 		}
+	}
+}
+
+func TestPSDToTreeCLIUsageAndFlags(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := runPSDToTree([]string{"--help"}, &out, &errBuf); code != 0 {
+		t.Fatalf("--help exit = %d, stderr = %s", code, errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "figma-mcp-go psd-to-tree") {
+		t.Fatalf("unexpected usage: %s", errBuf.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := runPSDToTree([]string{"--bogus-flag"}, &out, &errBuf); code != 2 {
+		t.Fatalf("bad flag exit = %d, want 2", code)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := runPSDToTree(nil, &out, &errBuf); code != 2 {
+		t.Fatalf("no args exit = %d, want 2", code)
 	}
 }

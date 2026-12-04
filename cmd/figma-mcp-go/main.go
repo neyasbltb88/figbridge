@@ -75,9 +75,12 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "html-to-tree" {
 		os.Exit(runHTMLToTree(os.Args[2:], os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "psd-to-tree" {
+		os.Exit(runPSDToTree(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
-		fmt.Fprintf(out, "Usage: figma-mcp-go [flags]          — the MCP server (stdio)\n       figma-mcp-go score [flags]    — score a screen against its reference (figma-mcp-go score --help)\n       figma-mcp-go html-to-tree <file.html> [flags] — an HTML page as a create_tree tree (figma-mcp-go html-to-tree --help)\n\nFlags:\n")
+		fmt.Fprintf(out, "Usage: figma-mcp-go [flags]          — the MCP server (stdio)\n       figma-mcp-go score [flags]    — score a screen against its reference (figma-mcp-go score --help)\n       figma-mcp-go html-to-tree <file.html> [flags] — an HTML page as a create_tree tree (figma-mcp-go html-to-tree --help)\n       figma-mcp-go psd-to-tree <file.psd> [flags]   — a PSD/PSB file as a create_tree tree (figma-mcp-go psd-to-tree --help)\n\nFlags:\n")
 		flag.PrintDefaults()
 	}
 	noExec := flag.Bool("no-exec", false, "do not expose use_figma (running JavaScript in the Figma plugin) to this client; other clients' server processes still may — to refuse it for all, untick Allow code execution in the plugin; also FIGMA_MCP_NO_EXEC=1")
