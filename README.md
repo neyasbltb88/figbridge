@@ -1,25 +1,26 @@
 # figbridge
 
+**English** | [Русский](README.ru.md)
+
 Figma MCP — Free, No Rate Limits
 
-Open-source Figma MCP server with full read/write access via plugin — no REST API, no rate limits. Turn text into designs and designs into real code. Works with Cursor, Claude, GitHub Copilot, and any MCP-compatible AI tool.
+Open-source Figma MCP server with full read/write access via plugin — no REST API, no rate limits. Turn text, pictures, HTML, or PSD into editable Figma designs and designs into real code. Works with Claude Code, OpenCode, Cursor, VS Code, GitHub Copilot, and any MCP-compatible AI tool.
 
 **Highlights**
 - No Figma API token required
 - No rate limits — free plan friendly
-- **Read and Write** live Figma data via plugin bridge
-- Supports multiple AI tools simultaneously
+- **Read and Write** live Figma data via local plugin bridge
+- Declarative `create_tree` builder and `use_figma` JS runtime (compatible with Figma's `figma-use` / `$fig`)
+- Lay out editable screens from **plain images/screenshots** (`inspect_image`, auto-layout, components) as well as one-pass **HTML** (`html_to_tree`) and **PSD/PSB** (`psd_to_tree`) conversion
+- Built-in layout quality checks (`lint_layout`, `score_layout`) and embedded skills
+- Supports multiple AI tools simultaneously (leader election on port 1994)
 - Written in Go, distributed via npm
-
-https://github.com/user-attachments/assets/17bda971-0e83-4f18-8758-8ac2b8dcba62
 
 ---
 
 ## Why this exists
 
-Most Figma MCP servers rely on the **Figma REST API**.
-
-That sounds fine… until you hit this:
+Most Figma MCP servers rely on the **Figma REST API**, which is read-only and imposes strict rate limits:
 
 | Plan | Limit |
 |------|-------|
@@ -27,10 +28,7 @@ That sounds fine… until you hit this:
 | Pro / Org (Dev seat) | 200 tool calls/day |
 | Enterprise | 600 tool calls/day |
 
-If you're experimenting with AI tools, you'll burn through that in minutes.
-
-I didn't have enough money to pay for higher limits.
-So I built something that **doesn't use the API at all**.
+Experimenting with AI tools burns through that quota in minutes. `figbridge` **doesn't use the REST API at all** — it connects directly to the open Figma file through a local plugin over WebSocket for full read/write access with no API token and no rate limits.
 
 ---
 
@@ -103,13 +101,40 @@ The plugin window follows Figma's theme and shows the connection, the plugin's a
 
 ---
 
+## Example Prompts
+
+Once the plugin is connected, you can ask your AI tool in plain language. Examples for the main workflows:
+
+**Lay out a screen from an image or screenshot**
+> Lay out `reference.png` on a new Figma page using auto-layout and components for repeated elements. Measure the image with `inspect_image`, extract any photos from it, and verify the result with `score_layout` (target 85+).
+
+**Convert an HTML page to Figma**
+> Convert `landing.html` into an editable Figma layout via `html_to_tree`, check for any missing fonts, build the tree on the current page, and compare against the reference with `score_layout`.
+
+**Convert a Photoshop `.psd` / `.psb` file to Figma**
+> Import `design.psd` into Figma using `psd_to_tree` and `create_tree`, list any fallback warnings or missing fonts, and verify the resulting frame with `score_layout`.
+
+**Create a UI section or component system from a description**
+> Build a pricing section with 3 plan cards (Free, Pro, Enterprise) and a Monthly/Yearly toggle. Turn the card into a component with variants and text/boolean properties, and lay out the section with auto-layout.
+
+**Inspect a Figma design and turn it into code**
+> Inspect the currently selected frame in Figma (`get_design_context`, `get_styles`, `get_variable_defs`, `get_screenshot`) and implement it as a responsive React/Tailwind component matching the exact spacing, typography, and colors.
+
+**Audit and fix an existing layout**
+> Run `lint_layout` on the selected frame and fix all structural issues — replace manual x/y positioning with auto-layout (`wrap_in_auto_layout`), merge split text lines, convert repeated cards into component instances, and give layers meaningful names.
+
+**Run bulk edits via Plugin API (`use_figma`)**
+> Using `use_figma`, find all text nodes on the current page with font size 14 and color `#666666`, bind them to the `Text/Muted` local style, and rename their parent frames to match their section headings.
+
+---
+
 ## Skills
 
 Skills teach the model how to use the tools well — above all, how to lay out a screen from a picture so that the result is editable: auto-layout instead of hand-set positions, one text node per paragraph, components and instances for everything that repeats.
 
 | Skill | Load it |
 |-------|---------|
-| `figma-layout` | before laying out a screen, a section or a card from a picture or a description |
+| `figma-layout` | before laying out a screen, a section or a card from a picture, an HTML/PSD file, or a description |
 | `figma-components` | before building anything that repeats or has states |
 | `figma-plugin-api` | before the first `use_figma` call that changes the file |
 | `figma-read` | before inspecting or analysing a design |
@@ -150,7 +175,7 @@ Clients without skill support read the `instructions` and fetch a skill as the r
 
 ### Results
 
-Three reference screens ([`benchmark/`](benchmark/)) laid out from a picture, scored by `lint_layout` (structure, out of 66):
+Three reference screens ([`benchmark/`](benchmark/README.md)) laid out from a picture, scored by `lint_layout` (structure, out of 66):
 
 | Model | without skills | with skills |
 |-------|----------------|-------------|
@@ -320,7 +345,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 
 | Tool | Description |
 |------|-------------|
-| `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (the HTML converter's), with a short answer and `keys` picking the ids to return; repeated items as components and instances; optional `unwrap: true` on the root promotes its children directly onto the parent; optional `lines` on text nodes checks line-wrap count (`text-wrap-mismatch` in `lint_layout`) |
+| `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (from `html_to_tree` or `psd_to_tree`), with a short answer and `keys` picking the ids to return; repeated items as components and instances; optional `unwrap: true` on the root promotes its children directly onto the parent; optional `lines` on text nodes checks line-wrap count (`text-wrap-mismatch` in `lint_layout`) |
 | `create_frame` | Create a frame with optional auto-layout, fill, and parent — only with `--tools all` |
 | `create_rectangle` | Create a rectangle with optional fill and corner radius — only with `--tools all` |
 | `create_ellipse` | Create an ellipse or circle — only with `--tools all` |

@@ -7,7 +7,7 @@
   "permissions": [],
   "networkAccess": {
     "allowedDomains": ["ws://localhost:1994"],
-    "reasoning": "Connects to local MCP server via WebSocket to stream Figma document data to AI tools"
+    "reasoning": "Connects to the local figbridge MCP server via WebSocket to read and edit Figma documents for AI tools"
   },
   "documentAccess": "dynamic-page",
   "editorType": ["figma", "dev"],

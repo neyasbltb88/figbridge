@@ -1,7 +1,7 @@
 {
   "name": "@neyasbltb_88/figbridge",
   "version": "0.1.0",
-  "description": "A zero-cost, unlimited Figma MCP server — no API key, no rate limits",
+  "description": "Open-source Figma MCP server with full read/write access via local plugin — no API key, no rate limits, layout from images/HTML/PSD, linting and skills",
   "mcpName": "io.github.neyasbltb88/figbridge",
   "bin": {
     "figbridge": "bin/run.js"
@@ -20,8 +20,14 @@
     "mcp",
     "model-context-protocol",
     "ai",
-    "design"
+    "design",
+    "figma-plugin",
+    "html-to-figma",
+    "psd-to-figma",
+    "auto-layout",
+    "skills"
   ],
+  "author": "neyasbltb88",
   "license": "MIT",
   "repository": {
     "type": "git",

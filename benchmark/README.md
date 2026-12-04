@@ -1,29 +1,31 @@
-# Бенчмарк вёрстки
+# Layout Benchmark
 
-Модель верстает экран в Figma по картинке-исходнику, без подсказок о структуре. Результат оценивает `score_layout` (подкоманда `figbridge score`), процесс — по журналу агента: вызовы, ошибки, переделки, токены, время и стоимость. Рубрика — [RUBRIC.md](RUBRIC.md).
+**English** | [Русский](README.ru.md)
 
-## Структура
+The model lays out a screen in Figma from a reference picture without hints about structure. The result is scored by `score_layout` (subcommand `figbridge score`), and the process is analyzed from the agent's log: tool calls, errors, rework, tokens, time, and cost. See [RUBRIC.md](RUBRIC.md) for the scoring rubric.
 
-- `config.json` — что запускать. В гит не входит; образец — [`config.example.json`](config.example.json).
-- `sources/` — исходники: `catalog.png`, `dashboard.png`, `landing-bank.png`, HTML-источники `catalog.html`, `dashboard.html` и папка `coffe-html/`. В гит не входят.
-- `results/` — отчёты прогонов, сводки запусков, `runs.jsonl` со всеми прогонами, `screens/` со скриншотами, `sessions/` с разбором сессий (в гит не входит) и `legacy/` со старыми результатами.
-- `scripts/bench/` — харнес: `run.mjs` (запуск), `config.mjs` (конфиг и имена), `logs.mjs` (журналы), `report.mjs` (отчёт и сводка). Тесты — `node --test scripts/bench/test/*.test.mjs`.
-- `scripts/sessions/analyze-session.mjs` — разбор сессий Claude Code и OpenCode (отчёт, `--json`, `--dump`). Тесты — `node --test scripts/sessions/test/*.test.mjs`.
+## Structure
 
-## Эталоны
+- `config.json` — what to run. Not tracked in git; see [`config.example.json`](config.example.json) for a template.
+- `sources/` — reference files: `catalog.png`, `dashboard.png`, `landing-bank.png`, HTML sources `catalog.html`, `dashboard.html`, and `coffe-html/`. Not tracked in git.
+- `results/` — run reports, run summaries, `runs.jsonl` with all runs, `screens/` with screenshots, `sessions/` with session analyses (not tracked in git), and `legacy/` with older results.
+- `scripts/bench/` — harness: `run.mjs` (runner), `config.mjs` (config and naming), `logs.mjs` (logs), `report.mjs` (report and summary), `live.mjs` (live progress line in the terminal). Tests: `node --test scripts/bench/test/*.test.mjs`.
+- `scripts/sessions/analyze-session.mjs` — session analyzer for Claude Code and OpenCode (report, `--json`, `--dump`). Tests: `node --test scripts/sessions/test/*.test.mjs`.
 
-| Эталон | Размер | Шрифт | Что проверяет |
+## References
+
+| Reference | Size | Font | What it tests |
 |---|---|---|---|
-| [`landing-bank.png`](sources/landing-bank.png) | 1280×4880 | гротеск (в оригинале не Inter) | Длинная страница из 6 секций: абзацы с переносом, текст в два цвета, кнопки, нумерованный список с разделителями, растровые фото рядом с UI-элементами (банковские карты в герое — UI, а не фото), промо-блок с двумя одинаковыми показателями |
-| [`catalog.png`](sources/catalog.png) | 1280×1316 | Arial | Компонентизация: 8 карточек товара одной структуры (картинка, необязательный бейдж скидки, название в 1–2 строки, рейтинг, цена и необязательная старая цена, кнопка), группы чекбоксов, пагинация. Иконки — SVG |
-| [`dashboard.png`](sources/dashboard.png) | 1440×1158 | Segoe UI | Вложенный auto-layout и FILL: боковое меню на всю высоту с пользователем внизу, ряд из 4 KPI-карточек равной ширины, две карточки 2:1, таблица из 6 строк со статусами трёх видов, сегментированный переключатель |
-| [`slides/Promo.dc.html`](sources/coffe-html/slides/Promo.dc.html) | 1920×1080 | Manrope, Cormorant Garamond (Google Fonts через `<link>`) | HTML-прогон: веб-шрифты с чужого origin (вариативный файл, начертания по весу), Reference ставит конвертер |
-| [`slides/SlideGraphics.dc.html`](sources/coffe-html/slides/SlideGraphics.dc.html) | 1920×1080 | Manrope, Cormorant Garamond | HTML-прогон: Reference 1920×1080 без растяжения и обрезки |
-| [`slides/SlideLogo.dc.html`](sources/coffe-html/slides/SlideLogo.dc.html) | 1920×1080 | Cormorant Garamond | HTML-прогон: крупный логотип, веб-шрифты |
+| [`landing-bank.png`](sources/landing-bank.png) | 1280×4880 | sans-serif (not Inter in original) | Long 6-section page: wrapped paragraphs, two-color text, buttons, numbered list with dividers, raster photos next to UI elements (bank cards in the hero are UI, not a photo), promo block with two identical metrics |
+| [`catalog.png`](sources/catalog.png) | 1280×1316 | Arial | Componentization: 8 product cards of the same structure (image, optional discount badge, 1–2 line title, rating, price and optional old price, button), checkbox groups, pagination. Icons as SVG |
+| [`dashboard.png`](sources/dashboard.png) | 1440×1158 | Segoe UI | Nested auto-layout and FILL: full-height sidebar with user at the bottom, row of 4 equal-width KPI cards, two 2:1 cards, 6-row table with three status variants, segmented control |
+| [`slides/Promo.dc.html`](sources/coffe-html/slides/Promo.dc.html) | 1920×1080 | Manrope, Cormorant Garamond (Google Fonts via `<link>`) | HTML run: cross-origin web fonts (variable font, weight styles), Reference placed by the converter |
+| [`slides/SlideGraphics.dc.html`](sources/coffe-html/slides/SlideGraphics.dc.html) | 1920×1080 | Manrope, Cormorant Garamond | HTML run: 1920×1080 Reference without stretching or clipping |
+| [`slides/SlideLogo.dc.html`](sources/coffe-html/slides/SlideLogo.dc.html) | 1920×1080 | Cormorant Garamond | HTML run: large logo, web fonts |
 
-Для `catalog` и `dashboard` HTML-источник лежит рядом (`sources/catalog.html`, `sources/dashboard.html`): по нему видна задуманная структура — какие элементы повторяются, что относится к одному компоненту. В прогоне по картинке модели отдаётся **только PNG**; HTML — для того, кто оценивает, и для прогона «HTML-источник» (ниже).
+For `catalog` and `dashboard`, the HTML source sits right alongside (`sources/catalog.html`, `sources/dashboard.html`): it shows the intended structure — which elements repeat and what belongs to one component. In image-based runs, the model receives **only the PNG**; the HTML is for the evaluator and for HTML-source runs (below).
 
-PNG сняты безголовым Edge (`--force-device-scale-factor=1`, ширина = ширине страницы):
+The PNGs were captured with headless Edge (`--force-device-scale-factor=1`, width = page width):
 
 ```bash
 msedge --headless=new --hide-scrollbars --force-device-scale-factor=1 \
@@ -32,34 +34,34 @@ msedge --headless=new --hide-scrollbars --force-device-scale-factor=1 \
   --window-size=1440,1158 --screenshot=sources/dashboard.png file:///…/benchmark/sources/dashboard.html
 ```
 
-## Запуск
+## Running
 
-Перед запуском: собран `bin/figbridge.exe` (`npm.cmd run build:server`), в Figma открыт файл и запущен плагин figbridge, окно Figma на экране. Харнес сам проверяет сборку, ответ сервера на `/ping` и подключение плагина — при провале ничего не запускается.
+Before running: `bin/figbridge.exe` must be built (`npm.cmd run build:server`), a file must be open in Figma with the figbridge plugin running, and the Figma window must be visible on screen. The harness checks the build, the server's `/ping` response, and the plugin connection — if any check fails, nothing starts.
 
 ```bash
-npm.cmd run bench -- --dry-run              # раскрытый список прогонов, без запуска
-npm.cmd run bench                          # все записи benchmark/config.json
-npm.cmd run bench -- --only 2              # только запись 2
-npm.cmd run bench -- --config other.json   # другой файл конфига
+npm.cmd run bench -- --dry-run              # expanded list of runs without executing
+npm.cmd run bench                          # all entries in benchmark/config.json
+npm.cmd run bench -- --only 2              # only entry 2
+npm.cmd run bench -- --config other.json   # another config file
 ```
 
-Прогоны идут строго по одному: Figma переключает текущую страницу, поэтому во время запуска не переключайте файл и не трогайте Figma. Модель создаёт страницу «Bench `<YYYY-MM-DD HH:MM>` · `<модель>` · `<effort>` · `<исходник>` · t`<порог>`» и верстает на ней; страница остаётся в файле после прогона. Промпт называет порог `score_layout`, скилл `figma-layout` берёт его из задачи.
+Runs execute strictly one at a time: Figma switches the current page, so do not switch files or touch Figma while running. The model creates a page named `Bench <YYYY-MM-DD HH:MM> · <model> · <effort> · <source> · t<threshold>` and builds on it; the page remains in the file after the run. The prompt states the `score_layout` threshold, and the `figma-layout` skill picks it up from the task.
 
-В терминале прогон показывает живую строку `⏱ <время> · <фаза> · <действие> · <вызовы> · score <балл> < <порог>` (или `≥`) и пять шагов: Подготовка, Агент, Оценка, Отчёт, Итог. `⌛` — шаг идёт, `✅` — прошёл, `❌` — упал, `⚠️` — прошёл с оговоркой (таймаут, журнал не разобрался, порог не достигнут), `·` — не начат или пропущен. Время считается от начала текущего прогона и обновляется раз в секунду; если вывод перенаправлен в файл, строка печатается только при смене действия.
+In the terminal, a run displays a live line `⏱ <time> · <phase> · <action> · <calls> · score <score> < <threshold>` (or `≥`) and five steps: Setup, Agent, Score, Report, Summary. `⌛` means in progress, `✅` passed, `❌` failed, `⚠️` passed with a caveat (timeout, log failed to parse, threshold not met), `·` not started or skipped. Elapsed time is measured from the start of the current run and updates every second; when output is redirected to a file, the line is printed only when the action changes.
 
-## Прогон по HTML-источнику
+## HTML-Source Runs
 
-Рядом с прогоном по картинке есть прогон по HTML: в `source` указывается `.html` из `sources/` или его подпапки (например, `"catalog.html"` или `"coffe-html/Nitro Coffee.html"`). Харнес копирует файл — а для исходника в подпапке всю подпапку (без старых папок `*.figma/`) — в рабочую папку прогона `%TEMP%/figma-bench/<имя>/` и даёт модели запрос «Сверстай макет в Figma из файла `<file>` (лежит в текущей папке)» без прикладывания сырого HTML в контекст. Модель верстает через `html_to_tree` → шрифты → `create_tree` с `treePath` → проверка; вывод конвертера `<name>.figma/` ложится рядом с копией исходника.
+Alongside image-based runs, HTML runs are supported: `source` points to an `.html` file in `sources/` or a subfolder (e.g. `"catalog.html"` or `"coffe-html/Nitro Coffee.html"`). The harness copies the file — or the whole subfolder for nested sources (excluding old `*.figma/` folders) — into the run's working directory `%TEMP%/figma-bench/<name>/` and prompts the model to lay out the design in Figma from `<file>` in the current directory without embedding raw HTML into context. The model runs `html_to_tree` → fonts → `create_tree` with `treePath` → check; the converter output `<name>.figma/` is written next to the copied source.
 
-Для колод слайдов с фиксированным размером задаётся необязательное поле `viewport: "1920x1080"` — харнес добавляет размер слайда в промпт, чтобы модель передала `width`/`height` в `html_to_tree`.
+For slide decks with fixed dimensions, set the optional `viewport: "1920x1080"` field — the harness passes the slide size in the prompt so the model forwards `width`/`height` to `html_to_tree`.
 
-Оценка читает `<name>.figma/summary.json` в рабочей папке и вызывает `bin/figbridge score --page <страница> --name <фрейм>`:
+Scoring reads `<name>.figma/summary.json` in the working directory and invokes `bin/figbridge score --page <page> --name <frame>`:
 
-- обычная страница — экранный фрейм (по имени из сводки, мимо обёртки с `Components`) против `reference.png` конвертера;
-- доска слайдов (`frameRefs`) — каждый кадр по его заголовку против своего `frames/NN-*.png`: в отчёт пишется таблица по всем кадрам, итоговый `total` прогона и строка в сводке берутся по худшему кадру;
-- нет `summary.json` (модель не вызвала `html_to_tree`) — шаг «Оценка» завершается с причиной, разбор сессии при этом сохраняется.
+- single page — the screen frame (by name from the summary, skipping the `Components` wrapper) against the converter's `reference.png`;
+- slide deck (`frameRefs`) — each frame by its title against its `frames/NN-*.png`: the report includes a per-frame table, and the overall `total` and summary row use the worst-scoring frame;
+- missing `summary.json` (the model did not call `html_to_tree`) — the Score step fails with a reason while still saving the session analysis.
 
-Пример конфига с обычной страницей и доской слайдов:
+Example config with a regular page and a slide deck:
 
 ```json
 {
@@ -71,7 +73,7 @@ npm.cmd run bench -- --config other.json   # другой файл конфиг�
 }
 ```
 
-## Конфиг
+## Config
 
 ```json
 {
@@ -83,64 +85,64 @@ npm.cmd run bench -- --config other.json   # другой файл конфиг�
 }
 ```
 
-| Поле | Что означает |
+| Field | Meaning |
 |---|---|
-| `agent` | `claude` (Claude Code) или `opencode` |
-| `model` | модель агента; у OpenCode — `провайдер/модель` |
-| `effort` | вариант рассуждений: `--effort` у Claude, `#effort` у OpenCode; необязательно |
-| `threshold` | порог `score_layout` для задачи, 0–100 |
-| `timeoutMin` | сколько ждать агента, минут |
-| `source` | путь к файлу в `sources/` (`.png`, `.html`, в том числе в подпапке) или их массив: массив раскрывается в прогон на каждый исходник |
-| `viewport` | размер слайда `"ШxВ"` (например, `"1920x1080"`) для HTML-источников; необязательно |
+| `agent` | `claude` (Claude Code) or `opencode` |
+| `model` | agent model; for OpenCode — `provider/model` |
+| `effort` | reasoning effort: `--effort` for Claude, `#effort` for OpenCode; optional |
+| `threshold` | `score_layout` target threshold, 0–100 |
+| `timeoutMin` | agent timeout in minutes |
+| `source` | path to a file in `sources/` (`.png`, `.html`, including subfolders) or an array of paths (expanded into one run per source) |
+| `viewport` | slide dimensions `"WxH"` (e.g. `"1920x1080"`) for HTML sources; optional |
 
-Поля записи перекрывают `defaults`. До первого прогона конфиг проверяется целиком: неизвестный агент, отсутствующий исходник, порог вне 0–100 и запись без модели выводятся одним списком, и ничего не запускается. Нет `config.json` — сообщение «скопируйте `config.example.json`».
+Entry fields override `defaults`. Before the first run, the entire config is validated: unknown agent, missing source, threshold outside 0–100, and entry without a model are listed together and nothing starts. If `config.json` is missing, it prompts you to copy `config.example.json`.
 
-`effort` в имени отчёта и на странице есть всегда, даже когда в конфиге его нет. Без явного значения Claude берёт уровень из `~/.claude/settings.json` — `modelSettings.<модель>.effortLevel`, затем общий `effortLevel`, иначе `auto`; OpenCode — вариант `default`. Это разрешённое значение и попадает в имя и страницу.
+`effort` is always present in the report name and on the Figma page, even when omitted in config. Without an explicit value, Claude reads `~/.claude/settings.json` (`modelSettings.<model>.effortLevel`, then global `effortLevel`, else `auto`); OpenCode uses `default`. This resolved value is what appears in the filename and page name.
 
-## Что и где пишется
+## Outputs
 
-Рабочая папка прогона — `%TEMP%/figma-bench/<имя прогона>/`: туда копируется исходник, пишутся `mcp.json` и `opencode.json` (подключение этого `bin/figbridge.exe`), `log.jsonl`, `err.txt`, `score/score.json` и `score/result.png`. Папка вне репозитория, чтобы модель не читала `AGENTS.md` и `.claude/`.
+The run working directory is `%TEMP%/figma-bench/<run-name>/`: the source is copied there, along with `mcp.json` and `opencode.json` (pointing to this `bin/figbridge.exe`), `log.jsonl`, `err.txt`, `score/score.json`, and `score/result.png`. Keeping it outside the repository prevents the model from reading `AGENTS.md` and `.claude/`.
 
-В `results/` (в гит):
+In `results/` (tracked in git):
 
-- `<YYYY-MM-DD-HHMM>-<модель>-<effort>-<исходник>-t<порог>.md` — отчёт прогона: параметры, ссылка на папку разбора сессии, итог (для доски — таблица по кадрам и худший кадр) и проходы `score_layout`, процесс, находки `score.json`, финальный ответ модели и оба скриншота с подписями;
-- `screens/<имя отчёта>-source.png` и `screens/<имя отчёта>-result.png`;
-- `<YYYY-MM-DD-HHMM>-summary.md` — сводка запуска, пишется и при Ctrl+C;
-- `runs.jsonl` — по строке на прогон за всё время.
+- `<YYYY-MM-DD-HHMM>-<model>-<effort>-<source>-t<threshold>.md` — run report: parameters, link to the session analysis folder, outcome (per-frame table and worst frame for slide decks) and `score_layout` passes, process metrics, `score.json` findings, final model response, and both captioned screenshots;
+- `screens/<report-name>-source.png` and `screens/<report-name>-result.png`;
+- `<YYYY-MM-DD-HHMM>-summary.md` — batch summary, written even on Ctrl+C;
+- `runs.jsonl` — one line per run across all time.
 
-В `results/sessions/<имя прогона>/` (в `.gitignore`, пишется после завершения агента даже если оценка упала):
+In `results/sessions/<run-name>/` (in `.gitignore`, written after the agent exits even if scoring fails):
 
-- `analysis.txt` и `analysis.json` — разбор сессии: время (модель / инструменты / ожидание), токены, вызовы по инструментам, стоимость реплик, повторы, ошибки и таймлайн;
-- `dump.txt` — полный ход сессии по шагам: промпты, рассуждения, вызовы с аргументами и обрезанные результаты;
-- `log.jsonl` и `err.txt` — сырой журнал агента и поток ошибок из рабочей папки прогона.
+- `analysis.txt` and `analysis.json` — session analysis: time (model / tools / waiting), tokens, calls by tool, per-turn cost, rework, errors, and timeline;
+- `dump.txt` — full step-by-step session transcript: prompts, reasoning, calls with arguments, and truncated results;
+- `log.jsonl` and `err.txt` — raw agent log and stderr from the run working directory.
 
-Ошибка разбора сессии прогон не роняет: шаг «Отчёт» помечается `⚠️` с причиной.
+A session-analysis failure does not fail the run: the Report step is marked `⚠️` with the reason.
 
-Модель в имени — часть после последнего `/`, исходник — имя файла без расширения (пробелы заменяются на `-`).
+The model name in filenames is the part after the last `/`; the source is the filename stem (spaces replaced with `-`).
 
-### Ручной разбор сессии
+### Manual Session Analysis
 
-Любую сессию Claude Code или OpenCode (прогон харнеса или ручную из терминала) можно разобрать напрямую через `scripts/sessions/analyze-session.mjs`:
+Any Claude Code or OpenCode session (harness run or manual terminal session) can be analyzed directly via `scripts/sessions/analyze-session.mjs`:
 
 ```bash
 node scripts/sessions/analyze-session.mjs --list
-node scripts/sessions/analyze-session.mjs --agent claude --project <папка запуска> --session <uuid>
+node scripts/sessions/analyze-session.mjs --agent claude --project <run-dir> --session <uuid>
 node scripts/sessions/analyze-session.mjs --agent opencode --session <ses_...> --dump --max-result 4000
 node scripts/sessions/analyze-session.mjs --help
 ```
 
-## Как читать балл
+## Reading the Score
 
-`score_layout` даёт `total` 0–100: `structure` (рубрика A, до 70) + `0.3 × similarity` (B1–B4, 0–100). Порог из конфига — это порог для `total`; достигнут он или нет, видно в отчёте и сводке. Подробности частей A и B — в [RUBRIC.md](RUBRIC.md). Балл C (процесс) в `total` не входит: бенчмарк даёт для него всё нужное — вызовы, ошибки, `lint_layout`/`score_layout` и их баллы.
+`score_layout` returns `total` from 0–100: `structure` (rubric A, up to 70) + `0.3 × similarity` (B1–B4, 0–100). The config threshold applies to `total`; whether it was met is shown in the report and summary. Details of parts A and B are in [RUBRIC.md](RUBRIC.md). Score C (process) is not part of `total`: the benchmark records everything needed for it — calls, errors, `lint_layout`/`score_layout` invocations, and their scores.
 
-## Ограничения
+## Limitations
 
-- Один прогон за раз; Figma должна быть на экране, файл не переключать.
-- Ctrl+C останавливает текущий прогон на любом шаге: он пишется в сводку как «прерван», сводка сохраняется.
-- Агент с кодом ≠ 0, но с финальным ответом в журнале не выбрасывается: страница оценивается, в отчёте и сводке стоит ⚠️, причина (например, `provider.transport`) берётся из журнала.
-- Переделки в журналах OpenCode считаются по литеральным `nodeId`/`nodeIds` в коде `execute`: если модель передала узел переменной, повторная правка не видна.
-- Прогон, упавший у агента или на оценке, не останавливает остальные: в сводке он идёт строкой с причиной.
+- One run at a time; Figma must stay on screen and the active file must not be switched.
+- Ctrl+C stops the current run at any step: it is recorded in the summary as interrupted, and the summary is saved.
+- An agent exiting with non-zero status that still produced a final response in the log is not discarded: the page is scored, the report and summary show `⚠️`, and the reason (e.g. `provider.transport`) is pulled from the log.
+- Rework in OpenCode logs is counted by literal `nodeId`/`nodeIds` in `execute` code: if the model passed a node via a variable, repeated edits are not counted.
+- A run that fails in the agent or during scoring does not stop subsequent runs: it appears in the summary as a row with the failure reason.
 
-## Старые результаты
+## Legacy Results
 
-Прогоны 2026-11-25 и 2026-11-26 лежат в [`results/legacy/`](results/legacy/): те же картинки «эталон | результат» в `legacy/assets/` и отчёты, оценённые вручную по прежней рубрике.
+Runs from 2026-11-25 and 2026-11-26 live in [`results/legacy/`](results/legacy/): side-by-side "reference | result" images in `legacy/assets/` and reports scored manually under the previous rubric.

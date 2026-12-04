@@ -1,38 +1,41 @@
-# Исследование: родной Figma MCP, его скиллы и вёрстка слабой модели
+# Research: Native Figma MCP, Its Skills, and Weak-Model Layout
 
-Дата: 2026-11-25. Документы:
+**English** | [Русский](README.ru.md)
 
-- [native-vs-ours.md](native-vs-ours.md) — сравнение инструментов родного MCP и figbridge, решение по каждому.
-- [use-figma-runtime.md](use-figma-runtime.md) — что должен уметь наш `use_figma`, чтобы код по скиллам Figma выполнялся без правок (ТЗ для [2]).
-- [skills-digest.md](skills-digest.md) — 70 идей скиллов Figma своими словами, с пометкой, как применить у нас.
-- [weak-model-landing-audit.md](weak-model-landing-audit.md) — разбор вёрстки слабой модели и базовый прогон текущими инструментами.
-- [score-layout-calibration.md](score-layout-calibration.md) — калибровка `score_layout` на 27 прошлых прогонах: ручная оценка сходства против инструмента, пороги 70 / 85 / 95 (2026-11-27).
-- [psd-import.md](psd-import.md) — вёрстка по .psd: рыночные плагины, источники визуальных ошибок, библиотеки разбора, инструмент `psd_to_tree` по образцу `html_to_tree` (2026-12-04).
-- [`benchmark/`](../../benchmark/README.md) — три эталона, бенчмарк прогонов и [рубрика](../../benchmark/RUBRIC.md).
+Date: 2026-11-25. Documents:
 
-## Выводы
+- [native-vs-ours.md](native-vs-ours.md) — comparison of native MCP and figbridge tools, with a decision on each.
+- [use-figma-runtime.md](use-figma-runtime.md) — what our `use_figma` must support so Figma skills code runs unchanged (spec for [2]).
+- [skills-digest.md](skills-digest.md) — 70 ideas from Figma skills in our own words, noting how to apply each here.
+- [skills-coverage.md](skills-coverage.md) — mapping of the 70 ideas from `skills-digest.md` to the skills in `skills/`.
+- [weak-model-landing-audit.md](weak-model-landing-audit.md) — audit of a weak model's layout and baseline run with the then-current tools.
+- [score-layout-calibration.md](score-layout-calibration.md) — calibration of `score_layout` across 27 past runs: manual similarity score vs. tool score, thresholds 70 / 85 / 95 (2026-11-27).
+- [psd-import.md](psd-import.md) — layout from `.psd`: market plugins, sources of visual errors, parsing libraries, and the `psd_to_tree` tool modeled on `html_to_tree` (2026-12-04).
+- [`benchmark/`](../../benchmark/README.md) — references (PNG and HTML), benchmark runs, and [rubric](../../benchmark/RUBRIC.md).
 
-1. **Скиллы Figma написаны под `use_figma`, а не под типизированные инструменты.** Совместимость означает исполнение JS в нашем плагине плюс полифиллы API, которых нет в публичном Plugin API. Это `createAutoLayout`, `set`, `query` и их окружение, а также, главное, билдер `$fig`.
-2. **Figma держит две ветки скиллов.** Обычная — на голом Plugin API; ветка для Cursor — на декларативном билдере `$fig`, который сам грузит шрифты, ставит свойства в правильном порядке и возвращает id. `$fig` снимает почти все ошибки из правил `figma-use`. Для слабых моделей это самый ценный кусок, и его стоит сделать **общим движком**: JS-форма для `use_figma` и JSON-форма для типизированного `create_tree`.
-3. **Слабая модель сверстала визуально точно, но структурно плохо** — по рубрике A = 10 из 70. Главная причина — **инструменты, а не знания**: даже сильная модель текущими инструментами не может получить FILL/HUG, выравнивание, перенос текста по ширине, компоненты, перенос к родителю, скругление фрейма (базовый прогон, Б1–Б14). Скиллы без новых инструментов не помогут.
-4. **Наши read-инструменты вводят в заблуждение.** Они не показывают картинки и градиенты (`styles: {}`) и не показывают auto-layout (`layoutMode`, sizing, выравнивание). Модель не может проверить, что собрала.
-5. **Экспорт скриншотов нестабилен.** После серии мутаций `save_screenshots` уходит в таймаут даже на маленьком узле, а без скриншота нет визуальной проверки. Причину нужно найти в [2].
-6. Из 70 идей конспекта у нас применимы 67. Остальное — облачные функции: библиотеки, Code Connect, генерация изображений, FigJam/Slides.
+## Findings
 
-## Правки планов
+1. **Figma skills are written for `use_figma`, not for typed tools.** Compatibility requires running JS in our plugin plus API polyfills absent from the public Plugin API: `createAutoLayout`, `set`, `query`, and their environment, plus — most importantly — the `$fig` builder.
+2. **Figma maintains two branches of skills.** The regular one uses raw Plugin API; the Cursor branch uses the declarative `$fig` builder, which loads fonts, applies properties in the right order, and returns IDs. `$fig` eliminates almost every mistake covered by `figma-use` rules. For weaker models this is the highest-value piece, worth building as a **shared engine**: a JS form for `use_figma` and a JSON form for typed `create_tree`.
+3. **The weak model laid out the page visually accurately, but structurally poorly** — rubric A = 10 out of 70. The main cause is **tools, not knowledge**: even a strong model could not achieve FILL/HUG, alignment, width-based text wrapping, components, reparenting, or frame corner radius with the previous tools (baseline run, B1–B14). Skills alone without new tools would not fix this.
+4. **Our read tools were misleading.** They omitted image and gradient fills (`styles: {}`) and auto-layout properties (`layoutMode`, sizing, alignment), so the model could not verify what it built.
+5. **Screenshot export was unstable.** After a series of mutations, `save_screenshots` timed out even on a small node, and without screenshots there is no visual check. The root cause needed to be resolved in [2].
+6. Out of 70 ideas in the digest, 67 apply here. The rest are cloud-only features: libraries, Code Connect, image generation, and FigJam/Slides.
 
-Внесены в чеклисты:
+## Plan Adjustments
 
-- **[2]** + билдер `$fig` как общий движок материализации плана; + read: не-SOLID заливки и auto-layout-свойства в сериализаторе; + разбор таймаутов экспорта.
-- **[3]** `create_tree` — JSON-форма плана `$fig` (тот же движок). Плюс закрыть Б1–Б11 и Б14 (Б12–Б13 — в [2]):
-  - создание страницы;
-  - честный размер у `create_frame` — явный sizing вместо молчаливого HUG;
-  - выравнивание, включая «по краям»;
-  - `cornerRadius` и прозрачная заливка у фреймов;
-  - обводка по сторонам;
-  - стили по диапазонам текста;
-  - карта id потомков у `clone_node`;
-  - `import_image` из файла;
-  - импорт SVG;
-  - описание `delete_nodes` про откат Ctrl+Z.
-- **[4]** без изменений по составу. Прогоны — по `benchmark/README.md`, оценка — по рубрике.
+Added to the checklists:
+
+- **[2]** + `$fig` builder as a shared plan materialization engine; + read: non-SOLID fills and auto-layout properties in the serializer; + export timeout investigation.
+- **[3]** `create_tree` — JSON form of the `$fig` plan (same engine). Plus closing B1–B11 and B14 (B12–B13 in [2]):
+  - page creation;
+  - honest sizing in `create_frame` — explicit sizing instead of silent HUG;
+  - alignment, including space-between;
+  - `cornerRadius` and transparent fill on frames;
+  - per-side strokes;
+  - text range styling;
+  - descendant ID map in `clone_node`;
+  - `import_image` from file;
+  - SVG import;
+  - `delete_nodes` description noting Ctrl+Z undo.
+- **[4]** unchanged in scope. Runs follow [`benchmark/README.md`](../../benchmark/README.md), scored against the rubric.

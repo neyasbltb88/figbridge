@@ -1,6 +1,7 @@
 {
   "name": "figbridge-plugin",
   "private": true,
+  "description": "Figma plugin bridge for the figbridge MCP server",
   "type": "module",
   "scripts": {
     "dev": "concurrently \"vite build --watch\" \"vite build --watch -c vite.config.main.ts\"",

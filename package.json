@@ -1,7 +1,7 @@
 {
   "name": "figbridge-local",
   "private": true,
-  "description": "Local build scripts for the figbridge server and Figma plugin",
+  "description": "Local build and benchmark scripts for the figbridge server and Figma plugin",
   "scripts": {
     "install:plugin": "cd plugin && npm install",
     "build": "npm run build:server && npm run build:plugin",

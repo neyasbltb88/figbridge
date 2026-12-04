@@ -1,7 +1,7 @@
 {
   "name": "figbridge",
   "version": "0.1.0",
-  "description": "Figma MCP server (no API key, no rate limits) plus skills for laying out screens from a picture: auto-layout, components and instances, use_figma, reading designs.",
+  "description": "Figma MCP server (read/write via plugin, no API key or rate limits) for laying out screens from images, HTML, or PSD, with layout checks and skills for components, use_figma, and reading designs.",
   "author": {
     "name": "neyasbltb88"
   },
