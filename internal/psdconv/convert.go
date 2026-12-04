@@ -570,17 +570,6 @@ func round3(v float64) float64 {
 	return math.Round(v*1000) / 1000
 }
 
-// Stubs implemented in shape.go (item 8) and effects.go (item 8).
-func (c *converter) convertShape(l *PsdLayer, parentLeft, parentTop float64) *htmlconv.Node {
-	return c.convertRaster(l, "raw", parentLeft, parentTop)
-}
-
-func (c *converter) applyEffects(l *PsdLayer, key string, props map[string]interface{}) {}
-
-func gradientToFigmaPaint(g *Gradient) (map[string]interface{}, bool) {
-	return nil, false
-}
-
 func buildSVGFromPaths(paths []SvgPath, docW, docH float64) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g">`, docW, docH)
