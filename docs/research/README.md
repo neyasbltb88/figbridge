@@ -7,6 +7,7 @@
 - [skills-digest.md](skills-digest.md) — 70 идей скиллов Figma своими словами, с пометкой, как применить у нас.
 - [weak-model-landing-audit.md](weak-model-landing-audit.md) — разбор вёрстки слабой модели и базовый прогон текущими инструментами.
 - [score-layout-calibration.md](score-layout-calibration.md) — калибровка `score_layout` на 27 прошлых прогонах: ручная оценка сходства против инструмента, пороги 70 / 85 / 95 (2026-11-27).
+- [psd-import.md](psd-import.md) — вёрстка по .psd: рыночные плагины, источники визуальных ошибок, библиотеки разбора, инструмент `psd_to_tree` по образцу `html_to_tree` (2026-12-04).
 - [`benchmark/`](../../benchmark/README.md) — три эталона, бенчмарк прогонов и [рубрика](../../benchmark/RUBRIC.md).
 
 ## Выводы

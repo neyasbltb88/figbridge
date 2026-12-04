@@ -1,0 +1,41 @@
+{
+  "width": 200,
+  "height": 200,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": true,
+  "iccProfile": "srgb",
+  "globalAngle": 120,
+  "layers": [
+    {
+      "id": 2,
+      "name": "Layer 1",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 200,
+        "bottom": 200
+      },
+      "hasPixels": true,
+      "effects": [],
+      "mask": {
+        "bounds": {
+          "left": 12,
+          "top": 7,
+          "right": 189,
+          "bottom": 172
+        },
+        "defaultColor": 0,
+        "density": 1,
+        "feather": 0
+      }
+    }
+  ]
+}

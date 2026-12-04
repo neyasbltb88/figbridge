@@ -48,6 +48,9 @@ func commonProps() []mcp.ToolOption {
 		mcp.WithArray("effects", mcp.Description("[{type: DROP_SHADOW|INNER_SHADOW|LAYER_BLUR|BACKGROUND_BLUR, color: \"#00000026\", offsetX, offsetY, radius, spread}]; [] clears"), mcp.Items(map[string]any{"type": "object"})),
 		mcp.WithNumber("opacity", mcp.Description("0–1")),
 		mcp.WithBoolean("visible", mcp.Description("false hides the layer")),
+		mcp.WithString("blendMode", mcp.Description("Layer blend mode"), mcp.Enum("PASS_THROUGH", "NORMAL", "DARKEN", "MULTIPLY", "LINEAR_BURN", "COLOR_BURN", "LIGHTEN", "SCREEN", "LINEAR_DODGE", "COLOR_DODGE", "OVERLAY", "SOFT_LIGHT", "HARD_LIGHT", "DIFFERENCE", "EXCLUSION", "HUE", "SATURATION", "COLOR", "LUMINOSITY")),
+		mcp.WithBoolean("isMask", mcp.Description("true turns the node into a mask for following siblings")),
+		mcp.WithString("maskType", mcp.Description("Mask mode (requires isMask: true on new nodes)"), mcp.Enum("ALPHA", "VECTOR", "LUMINANCE")),
 	}
 }
 
@@ -406,7 +409,7 @@ const createTreeDescription = `Build a whole section — or a whole screen — i
 Node: {"type": ..., "key": "unique-name", ...properties, "children": [...]}
 - type: autoLayout (a frame with auto-layout; layoutMode HORIZONTAL by default, give "VERTICAL" for a stack), frame, component, text, rectangle, ellipse, image, svg, instance. Only autoLayout, frame and component take children.
 - key: your own name for the node; the result maps every key to its new node id ("ids").
-- properties: the same as update_node — layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects, and on text nodes text, fontFamily, fontStyle, fontSize, lineHeight, ranges. On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
+- properties: the same as update_node — layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects, opacity, visible, blendMode, isMask, maskType, and on text nodes text, fontFamily, fontStyle, fontSize, lineHeight, ranges. On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
 - image: filePath (PNG/JPG on disk; a file shown by many nodes is read and sent once) or imageData (base64) or imageHash, + scaleMode and size.
 - svg: svg markup or filePath (.svg) — icons and simple graphics, sized by width/height.
 - unwrap (root only, boolean): after building, moves the root's children directly onto its parent at the same coordinates and removes the wrapper (used by html_to_tree so the screen and Components sit directly on the page).
@@ -419,7 +422,7 @@ Typical section: {"type":"autoLayout","layoutMode":"VERTICAL","width":1280,"padd
 
 Repeated items (list rows, cards): build the component first — create_component, or a create_tree whose root is an autoLayout "Components" frame holding {"type":"component",...} nodes with textProperty on their texts — then place every copy in the layout as {"type":"instance","componentId":"…","props":{"Title":"…"}}. The layout holds only instances; the masters stay beside it.
 
-A tree too large to send — a whole page converted by the html_to_tree tool (the figma-mcp-go html-to-tree command) — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first. With treePath the answer is short — root, createdCount, warnings — because the full key→id map of a converted page is tens of KB; list the keys you need the new node ids of (the screen frame, the Components frame) in keys.
+A tree too large to send — a whole page converted by html_to_tree or psd_to_tree (the figma-mcp-go html-to-tree / psd-to-tree commands) — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first. With treePath the answer is short — root, createdCount, warnings — because the full key→id map of a converted page is tens of KB; list the keys you need the new node ids of (the screen frame, the Components frame) in keys.
 
 If the call returns an error, nothing is created: fix the tree and call again. A timeout is not such an error — the plugin may still be building, so read the canvas (get_metadata) before calling again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size or text line count that came out different).`
 
@@ -429,7 +432,7 @@ func registerTypedTools(s *server.MCPServer, node *Node) {
 	s.AddTool(tool("create_tree", createTreeDescription,
 		[]mcp.ToolOption{
 			mcp.WithObject("tree", mcp.Description("Root node: {\"type\": \"autoLayout\", \"key\": \"section\", ..., \"children\": [...]}. Give tree or treePath")),
-			mcp.WithString("treePath", mcp.Description("Instead of tree: a .json file on disk holding the root node (absolute, or relative to the working directory), e.g. the tree.json that figma-mcp-go html-to-tree writes; relative filePath values inside it are taken from the file's folder")),
+			mcp.WithString("treePath", mcp.Description("Instead of tree: a .json file on disk holding the root node (absolute, or relative to the working directory), e.g. the tree.json that html_to_tree / psd_to_tree writes; relative filePath values inside it are taken from the file's folder")),
 			mcp.WithArray("keys", mcp.Description("With treePath: also return the new node ids of these keys of the tree (the answer is short otherwise — root, createdCount, warnings)"), mcp.WithStringItems()),
 		},
 		placementProps(),

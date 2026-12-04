@@ -50,6 +50,28 @@ const TEXT_CASE = ["ORIGINAL", "UPPER", "LOWER", "TITLE", "SMALL_CAPS", "SMALL_C
 const TEXT_DECORATION = ["NONE", "UNDERLINE", "STRIKETHROUGH"];
 const STROKE_ALIGN = ["INSIDE", "OUTSIDE", "CENTER"];
 const EFFECT_TYPES = ["DROP_SHADOW", "INNER_SHADOW", "LAYER_BLUR", "BACKGROUND_BLUR"];
+const BLEND_MODES = [
+  "PASS_THROUGH",
+  "NORMAL",
+  "DARKEN",
+  "MULTIPLY",
+  "LINEAR_BURN",
+  "COLOR_BURN",
+  "LIGHTEN",
+  "SCREEN",
+  "LINEAR_DODGE",
+  "COLOR_DODGE",
+  "OVERLAY",
+  "SOFT_LIGHT",
+  "HARD_LIGHT",
+  "DIFFERENCE",
+  "EXCLUSION",
+  "HUE",
+  "SATURATION",
+  "COLOR",
+  "LUMINOSITY",
+];
+const MASK_TYPES = ["ALPHA", "VECTOR", "LUMINANCE"];
 
 const COMMON_KEYS = [
   "name",
@@ -61,6 +83,9 @@ const COMMON_KEYS = [
   "opacity",
   "rotation",
   "locked",
+  "blendMode",
+  "isMask",
+  "maskType",
   "fillColor",
   "fills",
   "fillStyle",
@@ -566,6 +591,12 @@ export const normalizeTyped = (input: Record<string, any>, ctx: NormalizeCtx, en
   for (const k of ["opacity", "rotation"]) if (has(k)) props[k] = num(k, p[k]);
   if (has("opacity") && (p.opacity < 0 || p.opacity > 1)) fail(`opacity must be between 0 and 1, got: ${p.opacity}`);
   for (const k of ["visible", "locked"]) if (has(k)) props[k] = !!p[k];
+  if (has("blendMode")) props.blendMode = oneOf("blendMode", p.blendMode, BLEND_MODES);
+  if (has("isMask")) props.isMask = !!p.isMask;
+  if (has("maskType")) {
+    if (ctx.creating && !p.isMask) fail('maskType requires "isMask": true');
+    props.maskType = oneOf("maskType", p.maskType, MASK_TYPES);
+  }
   for (const k of ["minWidth", "maxWidth", "minHeight", "maxHeight"]) if (has(k)) props[k] = p[k] === null ? null : num(k, p[k], 0);
   if (has("x")) props.x = num("x", p.x);
   if (has("y")) props.y = num("y", p.y);

@@ -1,0 +1,112 @@
+{
+  "width": 100,
+  "height": 50,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": true,
+  "iccProfile": "srgb",
+  "globalAngle": 120,
+  "layers": [
+    {
+      "id": 2,
+      "name": "Test text",
+      "kind": "text",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 16,
+        "top": 19,
+        "right": 59,
+        "bottom": 28
+      },
+      "hasPixels": true,
+      "effects": [],
+      "text": {
+        "text": "Test text",
+        "transform": {
+          "xx": 1,
+          "xy": 0,
+          "yx": 0,
+          "yy": 1,
+          "tx": 17,
+          "ty": 28
+        },
+        "runs": [
+          {
+            "start": 0,
+            "end": 1,
+            "font": "MyriadPro-Regular",
+            "size": 12,
+            "color": [
+              255,
+              0,
+              0,
+              255
+            ],
+            "leading": "auto",
+            "tracking": 0,
+            "fauxBold": false,
+            "fauxItalic": false,
+            "underline": false,
+            "strikethrough": false,
+            "caps": "normal",
+            "baseline": "normal",
+            "baselineShift": 0
+          },
+          {
+            "start": 1,
+            "end": 9,
+            "font": "MyriadPro-Regular",
+            "size": 12,
+            "color": [
+              255,
+              0,
+              0,
+              255
+            ],
+            "leading": "auto",
+            "tracking": 0,
+            "fauxBold": false,
+            "fauxItalic": false,
+            "underline": false,
+            "strikethrough": false,
+            "caps": "normal",
+            "baseline": "normal",
+            "baselineShift": 0
+          }
+        ],
+        "paragraphs": [
+          {
+            "start": 0,
+            "end": 9,
+            "align": "left"
+          }
+        ],
+        "warped": false,
+        "vertical": false
+      }
+    },
+    {
+      "id": 1,
+      "name": "Background",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 100,
+        "bottom": 50
+      },
+      "hasPixels": true,
+      "effects": []
+    }
+  ]
+}

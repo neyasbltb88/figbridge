@@ -1,0 +1,66 @@
+{
+  "width": 1,
+  "height": 1,
+  "dpi": 71.99998474121094,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": true,
+  "iccProfile": "",
+  "globalAngle": 90,
+  "layers": [
+    {
+      "id": 5,
+      "name": "[#f00] Fill opacity 20% (non-TS Linear light mode)",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 0.2,
+      "blendMode": "linear_light",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 1,
+        "bottom": 1
+      },
+      "hasPixels": true,
+      "effects": []
+    },
+    {
+      "id": 4,
+      "name": "[#0f0] Normal opacity 40% (TS Linear light mode)",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 0.4,
+      "fillOpacity": 1,
+      "blendMode": "linear_light",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 1,
+        "bottom": 1
+      },
+      "hasPixels": true,
+      "effects": []
+    },
+    {
+      "id": 3,
+      "name": "[#00f] Normal opacity 60% (Normal mode)",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 0.6,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 1,
+        "bottom": 1
+      },
+      "hasPixels": true,
+      "effects": []
+    }
+  ]
+}

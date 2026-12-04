@@ -1,0 +1,97 @@
+{
+  "width": 200,
+  "height": 200,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": false,
+  "iccProfile": "srgb",
+  "globalAngle": 120,
+  "layers": [
+    {
+      "id": 2,
+      "name": "Do you think there is an argument that there should be a ‘branc",
+      "kind": "text",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 11,
+        "top": 11,
+        "right": 189,
+        "bottom": 175
+      },
+      "hasPixels": true,
+      "effects": [],
+      "text": {
+        "text": "Do you think there is an argument that there should be a ‘branchless mode’ on modern cpus. meaning you say to the cpu ‘i cannot use an if statement.",
+        "transform": {
+          "xx": 1,
+          "xy": 0,
+          "yx": 0,
+          "yy": 1,
+          "tx": 11,
+          "ty": 11
+        },
+        "runs": [
+          {
+            "start": 0,
+            "end": 148,
+            "font": "ArialMT",
+            "size": 18,
+            "color": [
+              203,
+              173,
+              155,
+              255
+            ],
+            "leading": "auto",
+            "tracking": 0,
+            "fauxBold": false,
+            "fauxItalic": false,
+            "underline": false,
+            "strikethrough": false,
+            "caps": "normal",
+            "baseline": "normal",
+            "baselineShift": 0
+          }
+        ],
+        "paragraphs": [
+          {
+            "start": 0,
+            "end": 148,
+            "align": "justify-all"
+          }
+        ],
+        "warped": false,
+        "vertical": false,
+        "box": {
+          "left": 0,
+          "top": 0,
+          "right": 178,
+          "bottom": 169
+        }
+      }
+    },
+    {
+      "id": 1,
+      "name": "Background",
+      "kind": "pixel",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "right": 200,
+        "bottom": 200
+      },
+      "hasPixels": true,
+      "effects": []
+    }
+  ]
+}

@@ -176,3 +176,18 @@ test("switching direction keeps each axis' sizing (width stays fixed, height kee
   assert.equal(p.counterAxisSizingMode, "FIXED", "width (now the counter axis) stays fixed");
   assert.equal(p.primaryAxisSizingMode, "AUTO", "height (now the primary axis) keeps hugging");
 });
+
+test("blendMode, isMask and maskType normalize and validate", () => {
+  const p = create("RECTANGLE", { blendMode: "multiply", isMask: true, maskType: "luminance" });
+  assert.equal(p.blendMode, "MULTIPLY");
+  assert.equal(p.isMask, true);
+  assert.equal(p.maskType, "LUMINANCE");
+  assert.ok(Object.keys(p).indexOf("isMask") < Object.keys(p).indexOf("maskType"));
+
+  assert.throws(() => create("RECTANGLE", { blendMode: "ADD" }), /blendMode must be one of/);
+  assert.throws(() => create("RECTANGLE", { maskType: "ALPHA" }), /maskType requires "isMask": true/);
+  assert.throws(() => create("RECTANGLE", { isMask: true, maskType: "RGBA" }), /maskType must be one of/);
+
+  const upd = normalizeTyped({ maskType: "VECTOR" }, { nodeType: "RECTANGLE", creating: false }, env).props;
+  assert.equal(upd.maskType, "VECTOR");
+});

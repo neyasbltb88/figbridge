@@ -1,6 +1,6 @@
 ---
 name: figma-layout
-description: Process for laying out a screen in Figma with figma-mcp-go from a picture, a screenshot, an HTML file or a description — an HTML file converts with html_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
+description: Process for laying out a screen in Figma with figma-mcp-go from a picture, a screenshot, an HTML or PSD file, or a description — an HTML or PSD file converts with html_to_tree / psd_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
 ---
 
 # Layout from a picture, an HTML file or a description
@@ -33,9 +33,16 @@ A layout whose source is an HTML file on disk is converted, not measured: never 
 4. Build with one `create_tree`: `treePath` from the summary, `keys` = the screen (and Components, when `components` is on) key(s) it names. Repeated blocks are already components with instances when enabled — no `create_component` pass.
 5. "Check and stop" on the screen frame (its id from the `keys` answer), `score_layout` with `referencePath` = reference.png (and `components: false` when built without components); a board is scored frame by frame — each frame against its own `frames/NN.png` from the summary, the threshold holding on every one. Fix with `update_node` by id; a node's full subtree comes from `html_to_tree` with `key`. A repeat the summary left as copies stays copies.
 
+## From a PSD file
+
+1. `create_page` for the layout, then `psd_to_tree` with the `.psd`/`.psb` path (or `artboards` to pick specific artboards). It places `Reference` (or `Reference / <artboard>` per artboard) left of the layout.
+2. Install any fonts marked NOT in Figma (the summary names local TTF/OTF files found beside the PSD or in system fonts) and restart Figma, or agree on a substitute.
+3. Build with `create_tree` using `treePath` and `keys` from the summary.
+4. "Check and stop" on the root frame (or each artboard against its `frames/NN.png`), using `psd_to_tree` with `key` to inspect any node in full.
+
 ## Path
 
-Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `html_to_tree`, `inspect_image`, `import_image`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
+Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `html_to_tree`, `psd_to_tree`, `inspect_image`, `import_image`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
 
 ## Build
 

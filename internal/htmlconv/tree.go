@@ -36,6 +36,11 @@ type Node struct {
 	warns      []string
 }
 
+// SetBox sets the node's layout box in page coordinates (used by converters such as psdconv).
+func (n *Node) SetBox(x, y, w, h float64) {
+	n.x, n.y, n.w, n.h = x, y, w, h
+}
+
 type textInfo struct {
 	lines    int
 	wraps    bool    // needs its width: several lines, or a box wider than the text

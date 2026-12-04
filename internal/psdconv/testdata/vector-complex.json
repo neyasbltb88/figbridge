@@ -1,0 +1,76 @@
+{
+  "width": 200,
+  "height": 200,
+  "dpi": 72,
+  "mode": "RGBColor",
+  "depth": 8,
+  "hasComposite": true,
+  "iccProfile": "srgb",
+  "globalAngle": 120,
+  "layers": [
+    {
+      "id": 7,
+      "name": "Shape 1",
+      "kind": "shape",
+      "visible": true,
+      "opacity": 1,
+      "fillOpacity": 1,
+      "blendMode": "normal",
+      "clipped": false,
+      "bounds": {
+        "left": 26,
+        "top": 53,
+        "right": 173,
+        "bottom": 142
+      },
+      "hasPixels": true,
+      "effects": [],
+      "mask": {
+        "bounds": {
+          "left": 26,
+          "top": 53,
+          "right": 173,
+          "bottom": 142
+        },
+        "defaultColor": 0,
+        "density": 1,
+        "feather": 0
+      },
+      "shape": {
+        "paths": [
+          {
+            "op": 1,
+            "d": "M27.061 90.034C27.061 90.034 134.409 90.034 134.409 90.034C129.236 76.227 126.662 67.223 126.397 54.948C138.163 76.111 153.457 87.13 171.939 97.492C153.457 107.417 138.836 119.531 126.397 140.052C127.191 126.712 129.337 118.655 134.57 103.972C134.57 103.972 27.061 103.972 27.061 103.972C27.061 103.972 27.061 90.034 27.061 90.034Z"
+          }
+        ],
+        "fill": {
+          "type": "solid",
+          "color": [
+            186,
+            65,
+            65,
+            255
+          ]
+        },
+        "stroke": {
+          "width": 4.38,
+          "alignment": "inside",
+          "fill": {
+            "type": "solid",
+            "color": [
+              0,
+              166,
+              81,
+              255
+            ]
+          },
+          "opacity": 1,
+          "dashes": [
+            4,
+            2
+          ]
+        }
+      }
+    }
+  ]
+}
