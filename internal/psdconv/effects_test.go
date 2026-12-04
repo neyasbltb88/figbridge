@@ -79,3 +79,42 @@ func TestConvertSyntheticShadowAndOverlayEffects(t *testing.T) {
 		t.Fatalf("expected bevel warning, got %+v", res.Result.Warnings)
 	}
 }
+
+func TestSVGShapeColorOverlayAndStrokeBakedIntoSVG(t *testing.T) {
+	doc := &PsdDoc{
+		Width: 200, Height: 200, DPI: 72,
+		Layers: []PsdLayer{
+			{
+				ID: 1, Name: "Blob", Kind: "shape", Visible: true, Opacity: 1, FillOpacity: 1, BlendMode: "normal",
+				Bounds: Rect{Left: 10, Top: 10, Right: 60, Bottom: 60},
+				Shape: &ShapeInfo{
+					Paths: []SvgPath{{Op: 1, D: "M10 10 L60 10 L60 60 Z"}},
+					Fill:  Fill{Type: "solid", Color: &RGBA{0, 0, 0, 255}},
+				},
+				Effects: []Effect{
+					{Type: "colorOverlay", Opacity: 1, Color: &RGBA{0, 255, 0, 255}},
+					{Type: "stroke", Opacity: 1, Size: 2, Position: "center", Color: &RGBA{0, 0, 255, 255}},
+				},
+			},
+		},
+	}
+
+	res := Convert(doc, Options{Hidden: true})
+	svgs := collectNodesByType(res.Result.Root, "svg")
+	if len(svgs) != 1 {
+		t.Fatalf("expected 1 svg node, got %d", len(svgs))
+	}
+	if _, ok := svgs[0].Props["fillColor"]; ok {
+		t.Fatalf("svg node should not have fillColor on outer frame")
+	}
+	if _, ok := svgs[0].Props["strokeColor"]; ok {
+		t.Fatalf("svg node should not have strokeColor on outer frame")
+	}
+	if len(res.SVGs) != 1 {
+		t.Fatalf("expected 1 SVG asset, got %d", len(res.SVGs))
+	}
+	markup := string(res.SVGs[0].Data)
+	if !strings.Contains(markup, "#00FF00") || !strings.Contains(markup, "#0000FF") {
+		t.Fatalf("expected overlay fill and stroke in SVG markup, got %s", markup)
+	}
+}

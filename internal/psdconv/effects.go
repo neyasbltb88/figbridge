@@ -98,6 +98,7 @@ func (c *converter) applyEffects(l *PsdLayer, key string, props map[string]inter
 				delete(props, "fills")
 				col := RGBA{fx.Color[0], fx.Color[1], fx.Color[2], clampByte(fx.Opacity * 255)}
 				props["fillColor"] = hexRGBA(col)
+				stripRangeFills(props)
 			}
 			// For raster layers, colorOverlay is baked into the PNG by entry.ts.
 
@@ -109,6 +110,7 @@ func (c *converter) applyEffects(l *PsdLayer, key string, props map[string]inter
 						paint["opacity"] = round3(fx.Opacity)
 					}
 					props["fills"] = []interface{}{paint}
+					stripRangeFills(props)
 				} else {
 					c.warn(key, "reflected gradientOverlay not supported in Figma")
 				}
@@ -122,5 +124,25 @@ func (c *converter) applyEffects(l *PsdLayer, key string, props map[string]inter
 
 	if len(out) > 0 {
 		props["effects"] = out
+	}
+}
+
+func stripRangeFills(props map[string]interface{}) {
+	raw, ok := props["ranges"].([]map[string]interface{})
+	if !ok || len(raw) == 0 {
+		return
+	}
+	var kept []map[string]interface{}
+	for _, r := range raw {
+		delete(r, "fillColor")
+		delete(r, "fills")
+		if len(r) > 2 { // has properties beyond start and end
+			kept = append(kept, r)
+		}
+	}
+	if len(kept) > 0 {
+		props["ranges"] = kept
+	} else {
+		delete(props, "ranges")
 	}
 }

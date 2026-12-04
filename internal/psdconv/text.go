@@ -105,35 +105,34 @@ func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htm
 		}
 	} else {
 		var refW float64
-		var refLeft float64
+		var localLeft float64
 		if ti.Frame != nil && ti.Frame.Width() > 0 {
 			refW = ti.Frame.Width() * sx * c.scale
-			refLeft = tr.TX + ti.Frame.Left*tr.XX
+			localLeft = ti.Frame.Left
 		} else if ti.BBox != nil && ti.BBox.Width() > 0 {
 			refW = ti.BBox.Width() * sx * c.scale
-			refLeft = tr.TX + ti.BBox.Left*tr.XX
+			localLeft = ti.BBox.Left
 		} else {
 			refW = math.Max(1, l.Bounds.Width()*c.scale)
-			refLeft = l.Bounds.Left
+			localLeft = (l.Bounds.Left - tr.TX) / math.Max(1e-6, sx)
 		}
 		margin := refW * 0.04
 		w = math.Max(1, round2(refW+margin))
 		switch align {
 		case "RIGHT":
-			docX = refLeft - margin/c.scale
+			localLeft -= margin / (sx * c.scale)
 		case "CENTER":
-			docX = refLeft - (margin/2)/c.scale
-		default:
-			docX = refLeft
+			localLeft -= (margin / 2) / (sx * c.scale)
 		}
-		// Baseline Y of first line in doc coords (before scale).
+		// Baseline Y of first line in local coords (before transform & scale).
 		firstFont := resolvedRuns[0]
 		firstSize := math.Max(1, runs[0].Size*sx*c.scale)
 		firstLH := runLineHeight(runs[0], sx*c.scale)
 		asc := firstFont.metrics.ascent * firstSize
 		desc := firstFont.metrics.descent * firstSize
-		topOffset := (asc + (firstLH-(asc+desc))/2) / c.scale
-		docY = tr.TY - topOffset
+		localTop := -(asc + (firstLH-(asc+desc))/2) / (sy * c.scale)
+		docX = tr.TX + localLeft*tr.XX + localTop*tr.XY
+		docY = tr.TY + localLeft*tr.YX + localTop*tr.YY
 		h = round2(firstLH)
 	}
 

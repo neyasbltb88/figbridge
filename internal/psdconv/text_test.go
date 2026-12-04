@@ -100,6 +100,10 @@ func TestConvertSyntheticTextGeometryAndFallback(t *testing.T) {
 	if _, ok := tn.Props["ranges"]; !ok {
 		t.Fatalf("expected ranges for multi-run text")
 	}
+	// 90 deg rotation: localTop < 0, tr.XY = -1 -> docX = tr.TX + localTop*(-1) > tr.TX (150)
+	if x, ok := tn.Props["x"].(float64); !ok || x <= 150 {
+		t.Fatalf("rotated point text x = %v, want > 150", tn.Props["x"])
+	}
 
 	imgs := collectNodesByType(res.Result.Root, "image")
 	if len(imgs) != 1 || imgs[0].Name != "Warped" {
@@ -113,5 +117,41 @@ func TestConvertSyntheticTextGeometryAndFallback(t *testing.T) {
 	}
 	if !hasWarpWarn {
 		t.Fatalf("expected warped warning, got %+v", res.Result.Warnings)
+	}
+}
+
+func TestTextColorOverlayStripsRangeColors(t *testing.T) {
+	doc := &PsdDoc{
+		Width: 300, Height: 200, DPI: 72,
+		Layers: []PsdLayer{
+			{
+				ID: 1, Name: "Colored", Kind: "text", Visible: true, Opacity: 1, FillOpacity: 1, BlendMode: "normal",
+				Bounds: Rect{Left: 10, Top: 10, Right: 150, Bottom: 40},
+				Text: &TextInfo{
+					Text:      "Hello",
+					Transform: TextTransform{XX: 1, YY: 1, TX: 10, TY: 30},
+					Runs: []TextRun{
+						{Start: 0, End: 2, Font: "Inter-Regular", Size: 16, Color: RGBA{255, 0, 0, 255}, Leading: "auto"},
+						{Start: 2, End: 5, Font: "Inter-Regular", Size: 16, Color: RGBA{0, 0, 255, 255}, Leading: "auto"},
+					},
+					Paragraphs: []TextParagraph{{Start: 0, End: 5, Align: "left"}},
+				},
+				Effects: []Effect{
+					{Type: "colorOverlay", Opacity: 1, Color: &RGBA{0, 255, 0, 255}},
+				},
+			},
+		},
+	}
+
+	res := Convert(doc, Options{Hidden: true})
+	texts := collectNodesByType(res.Result.Root, "text")
+	if len(texts) != 1 {
+		t.Fatalf("expected 1 text, got %d", len(texts))
+	}
+	if texts[0].Props["fillColor"] != "#00FF00" {
+		t.Fatalf("fillColor = %v, want #00FF00", texts[0].Props["fillColor"])
+	}
+	if _, hasRanges := texts[0].Props["ranges"]; hasRanges {
+		t.Fatalf("expected ranges to be stripped when only colors differed, got %#v", texts[0].Props["ranges"])
 	}
 }

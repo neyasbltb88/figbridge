@@ -131,3 +131,32 @@ func TestConvertClippingArtboardsScaleHiddenBlend(t *testing.T) {
 		t.Fatalf("expected PASS_THROUGH on PT group, got %+v", ptNode)
 	}
 }
+
+func TestFallbackSkipsEmptyPixelsLayer(t *testing.T) {
+	doc := &PsdDoc{
+		Width: 200, Height: 200, DPI: 72,
+		Layers: []PsdLayer{
+			{
+				ID: 1, Name: "EmptyWarp", Kind: "text", Visible: true, Opacity: 1, FillOpacity: 1, BlendMode: "normal",
+				HasPixels: false,
+				Bounds:    Rect{Left: 10, Top: 10, Right: 100, Bottom: 40},
+				Text: &TextInfo{
+					Text:   "Arc",
+					Warped: true,
+					Runs:   []TextRun{{Start: 0, End: 3, Font: "Inter-Regular", Size: 12}},
+				},
+			},
+		},
+	}
+
+	res := Convert(doc, Options{Hidden: true})
+	if len(res.Result.Root.Children) != 0 {
+		t.Fatalf("expected no image node without filePath, got %+v", res.Result.Root.Children)
+	}
+	if len(res.Images) != 0 {
+		t.Fatalf("expected 0 image requests, got %d", len(res.Images))
+	}
+	if len(res.Result.Warnings) < 2 {
+		t.Fatalf("expected warp + skipped warnings, got %+v", res.Result.Warnings)
+	}
+}

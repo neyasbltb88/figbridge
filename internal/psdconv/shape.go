@@ -41,6 +41,43 @@ func (c *converter) convertShape(l *PsdLayer, parentLeft, parentTop float64) *ht
 		return c.buildRasterNode(l, key, "raw", parentLeft, parentTop)
 	}
 
+	// Apply colorOverlay, gradientOverlay, and stroke effects into ShapeInfo before building SVG,
+	// because Figma's svg node is a FRAME and setting fillColor/strokeColor on it paints the bounding box.
+	svgShape := *sh
+	for _, fx := range l.Effects {
+		switch fx.Type {
+		case "colorOverlay":
+			if fx.Color != nil {
+				col := RGBA{fx.Color[0], fx.Color[1], fx.Color[2], clampByte(fx.Opacity * 255)}
+				svgShape.Fill = Fill{Type: "solid", Color: &col}
+			}
+		case "gradientOverlay":
+			if fx.Gradient != nil {
+				if fx.Gradient.Style == "reflected" {
+					c.warn(key, "reflected gradientOverlay on SVG shape rasterized")
+					return c.buildRasterNode(l, key, "raw", parentLeft, parentTop)
+				}
+				svgShape.Fill = Fill{Type: "gradient", Gradient: fx.Gradient}
+			}
+		case "stroke":
+			if svgShape.Stroke == nil {
+				if fx.Position != "" && fx.Position != "center" {
+					c.warn(key, fmt.Sprintf("non-center stroke effect (%s) on SVG shape rasterized", fx.Position))
+					return c.buildRasterNode(l, key, "raw", parentLeft, parentTop)
+				}
+				if fx.Color != nil {
+					col := *fx.Color
+					svgShape.Stroke = &Stroke{
+						Width:     fx.Size,
+						Alignment: "center",
+						Fill:      Fill{Type: "solid", Color: &col},
+						Opacity:   fx.Opacity,
+					}
+				}
+			}
+		}
+	}
+
 	x := round2((l.Bounds.Left - parentLeft) * c.scale)
 	y := round2((l.Bounds.Top - parentTop) * c.scale)
 	w := math.Max(1, round2(l.Bounds.Width()*c.scale))
@@ -52,8 +89,15 @@ func (c *converter) convertShape(l *PsdLayer, parentLeft, parentTop float64) *ht
 		"height": h,
 	}
 	c.applyCommonProps(l, key, props, false)
+	// Ensure outer svg FRAME does not receive fill/stroke props from effects.
+	delete(props, "fillColor")
+	delete(props, "fills")
+	delete(props, "strokeColor")
+	delete(props, "strokes")
+	delete(props, "strokeWeight")
+	delete(props, "strokeAlign")
 
-	svgBytes := buildShapeSVG(sh, l.Bounds, c.scale)
+	svgBytes := buildShapeSVG(&svgShape, l.Bounds, c.scale)
 	n := &htmlconv.Node{
 		Type:  "svg",
 		Key:   key,

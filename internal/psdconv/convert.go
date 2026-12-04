@@ -358,6 +358,10 @@ func (c *converter) convertRaster(l *PsdLayer, variant string, parentLeft, paren
 }
 
 func (c *converter) buildRasterNode(l *PsdLayer, key, variant string, parentLeft, parentTop float64) *htmlconv.Node {
+	if !l.HasPixels || l.Bounds.Width() <= 0 || l.Bounds.Height() <= 0 {
+		c.warn(key, "layer has no raster pixels and was skipped")
+		return nil
+	}
 	x := round2((l.Bounds.Left - parentLeft) * c.scale)
 	y := round2((l.Bounds.Top - parentTop) * c.scale)
 	w := math.Max(1, round2(l.Bounds.Width()*c.scale))
