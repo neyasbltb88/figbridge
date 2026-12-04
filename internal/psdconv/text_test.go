@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
 )
 
 func collectNodesByType(n *htmlconv.Node, typ string) []*htmlconv.Node {

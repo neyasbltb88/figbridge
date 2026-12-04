@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
-	"github.com/vkhanhqui/figma-mcp-go/internal/psdconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/psdconv"
 )
 
-const psdToTreeUsage = `Usage: figma-mcp-go psd-to-tree <file.psd> [flags]
+const psdToTreeUsage = `Usage: figbridge psd-to-tree <file.psd> [flags]
 
 Converts a Photoshop (.psd / .psb) file into a create_tree tree using the installed Chrome
 or Edge (headless; FIGMA_MCP_BROWSER points at another browser) and writes <file>.figma/
@@ -98,7 +98,7 @@ func runPSDToTree(args []string, stdout, stderr io.Writer) int {
 	s.Text(stdout)
 	if s.Tree != "" {
 		keys := `"` + s.Root.Key + `"`
-		fmt.Fprintf(stdout, "\nnext: install the fonts marked NOT in Figma (then restart Figma), build with create_tree {\"treePath\": %q, \"keys\": [%s]}; one node in full: figma-mcp-go psd-to-tree %q --key <key>\n",
+		fmt.Fprintf(stdout, "\nnext: install the fonts marked NOT in Figma (then restart Figma), build with create_tree {\"treePath\": %q, \"keys\": [%s]}; one node in full: figbridge psd-to-tree %q --key <key>\n",
 			s.Tree, keys, file)
 	}
 	return 0

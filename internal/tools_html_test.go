@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
 )
 
 func TestValidateHTMLToTree(t *testing.T) {

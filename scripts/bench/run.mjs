@@ -24,7 +24,7 @@ const port = 1994;
 const SCORE_TIMEOUT_MS = 10 * 60 * 1000;
 const ANALYZE_TIMEOUT_MS = 60 * 1000;
 
-const bin = path.join(repoRoot, 'bin', process.platform === 'win32' ? 'figma-mcp-go.exe' : 'figma-mcp-go');
+const bin = path.join(repoRoot, 'bin', process.platform === 'win32' ? 'figbridge.exe' : 'figbridge');
 
 function fail(message) {
   console.error(message);
@@ -224,7 +224,7 @@ async function checkEnvironment() {
     ping = null;
   }
   if (!ping || ping.status !== 'ok') {
-    fail(`сервер figma-mcp-go не отвечает на http://127.0.0.1:${port}/ping — запустите сессию Claude Code или OpenCode, она поднимет его`);
+    fail(`сервер figbridge не отвечает на http://127.0.0.1:${port}/ping — запустите сессию Claude Code или OpenCode, она поднимет его`);
   }
 }
 
@@ -245,10 +245,10 @@ async function checkPlugin(ref) {
   // The "no page named" line comes first, then the whole page list: read enough of stderr.
   const stderr = tail(path.join(dir, 'stderr.txt'), 20000);
   if (/no page named/.test(stderr)) return;
-  if (/plugin not connected|plugin did not connect|no figma-mcp-go server answers/.test(stderr)) {
-    fail('плагин figma-mcp-go не подключён — запустите его в Figma и проверьте, что окно Figma на экране');
+  if (/plugin not connected|plugin did not connect|no figbridge server answers/.test(stderr)) {
+    fail('плагин figbridge не подключён — запустите его в Figma и проверьте, что окно Figma на экране');
   }
-  fail(`figma-mcp-go score не работает (код ${probe.code}). ${tail(path.join(dir, 'stderr.txt'))}`);
+  fail(`figbridge score не работает (код ${probe.code}). ${tail(path.join(dir, 'stderr.txt'))}`);
 }
 
 export function safeName(
@@ -314,7 +314,7 @@ export function runArgs(run, prompt, sourceFile) {
       '--verbose',
       '--mcp-config', 'mcp.json',
       '--strict-mcp-config',
-      '--allowedTools', 'mcp__figma-mcp-go', 'Read', 'Glob', 'Skill',
+      '--allowedTools', 'mcp__figbridge', 'Read', 'Glob', 'Skill',
     );
     return agentCommand('claude', args);
   }
@@ -335,11 +335,11 @@ function writeMcpConfigs(workDir) {
   const command = bin.replace(/\\/g, '/');
   fs.writeFileSync(
     path.join(workDir, 'mcp.json'),
-    `${JSON.stringify({ mcpServers: { 'figma-mcp-go': { command } } }, null, 2)}\n`,
+    `${JSON.stringify({ mcpServers: { 'figbridge': { command } } }, null, 2)}\n`,
   );
   fs.writeFileSync(
     path.join(workDir, 'opencode.json'),
-    `${JSON.stringify({ $schema: 'https://opencode.ai/config.json', mcp: { servers: { 'figma-mcp-go': { type: 'local', command: [command] } } } }, null, 2)}\n`,
+    `${JSON.stringify({ $schema: 'https://opencode.ai/config.json', mcp: { servers: { 'figbridge': { type: 'local', command: [command] } } } }, null, 2)}\n`,
   );
 }
 
@@ -421,7 +421,7 @@ async function runScoreOnce({ args, workDir, scoreDir, tag = 'score' }) {
   if (scoreRun.timedOut || scoreRun.code !== 0 || !fs.existsSync(scoreFile)) {
     const scoreWhy = scoreRun.timedOut
       ? 'оценка не уложилась в 10 мин'
-      : `figma-mcp-go score: ${tail(stderrPath) || `код ${scoreRun.code}`}`;
+      : `figbridge score: ${tail(stderrPath) || `код ${scoreRun.code}`}`;
     return { ok: false, scoreWhy };
   }
   try {
@@ -431,7 +431,7 @@ async function runScoreOnce({ args, workDir, scoreDir, tag = 'score' }) {
   }
 }
 
-// scoreTarget runs figma-mcp-go score: --page for an image run, --page + --name from summary.json
+// scoreTarget runs figbridge score: --page for an image run, --page + --name from summary.json
 // for an HTML run (frame by frame for a board, taking the worst frame as the run's total).
 async function scoreTarget({ run, page, sourcePath, workDir, progress }) {
   const scoreDir = path.join(workDir, 'score');

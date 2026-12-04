@@ -2,7 +2,7 @@
 
 Дата: 2026-11-25. Документы:
 
-- [native-vs-ours.md](native-vs-ours.md) — сравнение инструментов родного MCP и figma-mcp-go, решение по каждому.
+- [native-vs-ours.md](native-vs-ours.md) — сравнение инструментов родного MCP и figbridge, решение по каждому.
 - [use-figma-runtime.md](use-figma-runtime.md) — что должен уметь наш `use_figma`, чтобы код по скиллам Figma выполнялся без правок (ТЗ для [2]).
 - [skills-digest.md](skills-digest.md) — 70 идей скиллов Figma своими словами, с пометкой, как применить у нас.
 - [weak-model-landing-audit.md](weak-model-landing-audit.md) — разбор вёрстки слабой модели и базовый прогон текущими инструментами.

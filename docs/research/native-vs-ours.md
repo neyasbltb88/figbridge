@@ -1,10 +1,10 @@
-# Родной Figma MCP и figma-mcp-go: сравнение инструментов
+# Родной Figma MCP и figbridge: сравнение инструментов
 
 Состояние на 2026-11-25. Источники: [Tools and prompts](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/), скиллы [figma/mcp-server-guide](https://github.com/figma/mcp-server-guide) (коммит `5e47908`), наш код на `0b449ea`.
 
 ## Чем различаются архитектуры
 
-| | Родной MCP | figma-mcp-go |
+| | Родной MCP | figbridge |
 |---|---|---|
 | Где работает | Удалённый сервер `mcp.figma.com` (и десктопный для части read) с доступом к облачным файлам по `fileKey` | Локальный Go-сервер + плагин в открытом файле Figma Desktop, WebSocket `localhost:1994` |
 | Как пишет в холст | Почти только `use_figma`: модель присылает JS, он выполняется через Plugin API с расширениями рантайма | Типизированные инструменты (`create_frame`, `set_fills`, …), по одному действию за вызов |

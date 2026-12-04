@@ -1,4 +1,4 @@
-# figma-mcp-go
+# figbridge
 
 Figma MCP — бесплатно и без ограничений на запросы
 
@@ -36,25 +36,22 @@ https://github.com/user-attachments/assets/17bda971-0e83-4f18-8758-8ac2b8dcba62
 
 ## Установка и настройка
 
-Установка через `npx` — собирать ничего не нужно. Посмотрите видео по настройке или выполните шаги ниже.
-
-[![Смотреть видео](https://img.youtube.com/vi/DjqyU0GKv9k/sddefault.jpg)](https://youtu.be/DjqyU0GKv9k)
-*Смотреть видео*
+Установка через `npx` — собирать ничего не нужно. Выполните шаги ниже.
 
 ### 1. Настройте AI-инструмент
 
 **Claude Code CLI**
 ```bash
-claude mcp add -s project figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
+claude mcp add -s project figbridge -- npx -y @neyasbltb_88/figbridge@latest
 ```
 
 **.mcp.json** (Claude и другие инструменты с поддержкой MCP)
 ```json
 {
   "mcpServers": {
-    "figma-mcp-go": {
+    "figbridge": {
       "command": "npx",
-      "args": ["-y", "@vkhanhqui/figma-mcp-go"]
+      "args": ["-y", "@neyasbltb_88/figbridge"]
     }
   }
 }
@@ -64,12 +61,12 @@ claude mcp add -s project figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
 ```json
 {
   "servers": {
-    "figma-mcp-go": {
+    "figbridge": {
       "type": "stdio",
       "command": "npx",
       "args": [
         "-y",
-        "@vkhanhqui/figma-mcp-go"
+        "@neyasbltb_88/figbridge"
       ]
     }
   }
@@ -78,7 +75,7 @@ claude mcp add -s project figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
 
 **OpenCode CLI** (добавьте `--global`, чтобы сервер был доступен во всех проектах)
 ```bash
-opencode mcp add figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
+opencode mcp add figbridge -- npx -y @neyasbltb_88/figbridge@latest
 ```
 
 **opencode.json** (в корне проекта или `~/.config/opencode/opencode.json` для всех проектов)
@@ -87,9 +84,9 @@ opencode mcp add figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "figma-mcp-go": {
+      "figbridge": {
         "type": "local",
-        "command": ["npx", "-y", "@vkhanhqui/figma-mcp-go"]
+        "command": ["npx", "-y", "@neyasbltb_88/figbridge"]
       }
     }
   }
@@ -99,7 +96,7 @@ opencode mcp add figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
 ### 2. Установите плагин Figma
 
 1. В Figma Desktop: **Plugins → Development → Import plugin from manifest**
-2. Выберите `manifest.json` из [plugin.zip](https://github.com/vkhanhqui/figma-mcp-go/releases)
+2. Выберите `manifest.json` из [plugin.zip](https://github.com/neyasbltb88/figbridge/releases)
 3. Запустите плагин в любом файле Figma
 
 Окно плагина следует теме Figma и показывает соединение, версии плагина и сервера (плашка, если они разные: обновите плагин), текущий вызов и пять последних вызовов с длительностью и ошибками. Запись и скрипты идут по одному: если один пересидел свой таймаут, следующие сразу получают ошибку «stuck», а в окне появляется **Stop** — он освобождает очередь, но брошенный вызов ещё может что-то изменить в файле. Соединение держит один файл Figma: плагин, запущенный во втором файле, забирает его себе, а первый показывает **Reconnect** и сам не переподключается.
@@ -128,10 +125,10 @@ opencode mcp add figma-mcp-go -- npx -y @vkhanhqui/figma-mcp-go@latest
 Плагин ставит MCP-сервер и скиллы одной командой (Claude Code 2.1.275 и новее):
 
 ```
-/plugin install figma-mcp-go --marketplace vkhanhqui/figma-mcp-go
+/plugin install figbridge --marketplace neyasbltb88/figbridge
 ```
 
-В старых версиях: `/plugin marketplace add vkhanhqui/figma-mcp-go`, затем `/plugin install figma-mcp-go@figma-mcp-go`. Плагин запускает сервер через `npx`. При первом запуске пакет скачивается, и это может занять больше 30 секунд — дольше, чем Claude Code ждёт подключения; тогда переподключитесь командой `/mcp`. Если сервер уже добавлен через `claude mcp add`, удалите его или оставьте и используйте плагин только ради скиллов.
+В старых версиях: `/plugin marketplace add neyasbltb88/figbridge`, затем `/plugin install figbridge@figbridge`. Плагин запускает сервер через `npx`. При первом запуске пакет скачивается, и это может занять больше 30 секунд — дольше, чем Claude Code ждёт подключения; тогда переподключитесь командой `/mcp`. Если сервер уже добавлен через `claude mcp add`, удалите его или оставьте и используйте плагин только ради скиллов.
 
 ### OpenCode
 
@@ -141,7 +138,7 @@ OpenCode загружает скиллы из `.claude/skills` проекта и
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "skills": { "paths": ["/absolute/path/to/figma-mcp-go/skills"] }
+  "skills": { "paths": ["/absolute/path/to/figbridge/skills"] }
 }
 ```
 
@@ -189,11 +186,11 @@ npm run install:plugin
 
 ```bash
 npm run build          # сервер + плагин
-npm run build:server   # только сервер → bin/figma-mcp-go (bin/figma-mcp-go.exe на Windows)
+npm run build:server   # только сервер → bin/figbridge (bin/figbridge.exe на Windows)
 npm run build:plugin   # только плагин → plugin/dist/ (manifest.json, code.js, index.html)
 ```
 
-На Windows `build:server` также создаёт рядом с бинарником две обёртки для запуска: `bin/figma-mcp-go.cmd` (cmd, PowerShell) и `bin/figma-mcp-go` (Git Bash). В них записан абсолютный путь к бинарнику, поэтому их можно скопировать в любую папку из `PATH` и запускать `figma-mcp-go` из любой консоли. При пересборке бинарник обновляется на том же месте, так что скопированные обёртки продолжают работать; копировать их заново нужно, только если вы переместили репозиторий.
+На Windows `build:server` также создаёт рядом с бинарником две обёртки для запуска: `bin/figbridge.cmd` (cmd, PowerShell) и `bin/figbridge` (Git Bash). В них записан абсолютный путь к бинарнику, поэтому их можно скопировать в любую папку из `PATH` и запускать `figbridge` из любой консоли. При пересборке бинарник обновляется на том же месте, так что скопированные обёртки продолжают работать; копировать их заново нужно, только если вы переместили репозиторий.
 
 ### 2. Настройте AI-инструмент
 
@@ -201,15 +198,15 @@ npm run build:plugin   # только плагин → plugin/dist/ (manifest.js
 
 **Claude Code CLI**
 ```bash
-claude mcp add -s user figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/figma-mcp-go
+claude mcp add -s user figbridge -- /absolute/path/to/figbridge/bin/figbridge
 ```
 
 **.mcp.json**
 ```json
 {
   "mcpServers": {
-    "figma-mcp-go": {
-      "command": "/absolute/path/to/figma-mcp-go/bin/figma-mcp-go"
+    "figbridge": {
+      "command": "/absolute/path/to/figbridge/bin/figbridge"
     }
   }
 }
@@ -217,7 +214,7 @@ claude mcp add -s user figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/figma-
 
 **OpenCode CLI**
 ```bash
-opencode mcp add --global figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/figma-mcp-go
+opencode mcp add --global figbridge -- /absolute/path/to/figbridge/bin/figbridge
 ```
 
 **opencode.json**
@@ -226,16 +223,16 @@ opencode mcp add --global figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/fig
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "figma-mcp-go": {
+      "figbridge": {
         "type": "local",
-        "command": ["/absolute/path/to/figma-mcp-go/bin/figma-mcp-go"]
+        "command": ["/absolute/path/to/figbridge/bin/figbridge"]
       }
     }
   }
 }
 ```
 
-На Windows добавьте к пути `.exe`, например `C:/path/to/figma-mcp-go/bin/figma-mcp-go.exe`.
+На Windows добавьте к пути `.exe`, например `C:/path/to/figbridge/bin/figbridge.exe`.
 
 ### 3. Установите плагин Figma
 
@@ -249,11 +246,11 @@ opencode mcp add --global figma-mcp-go -- /absolute/path/to/figma-mcp-go/bin/fig
 
 ### 4. Оценка экрана из командной строки
 
-`figma-mcp-go score` запускает `score_layout` без AI-инструмента — для бенчмарков и калибровки. Figma должна быть открыта с запущенным плагином; команда обращается к серверу, который уже слушает порт `1994`, или сама становится им.
+`figbridge score` запускает `score_layout` без AI-инструмента — для бенчмарков и калибровки. Figma должна быть открыта с запущенным плагином; команда обращается к серверу, который уже слушает порт `1994`, или сама становится им.
 
 ```bash
-bin/figma-mcp-go score --node 92:4788 --ref benchmark/sources/catalog.png --out .claude/tmp/score
-bin/figma-mcp-go score --page "Catalog" --ref benchmark/sources/catalog.png
+bin/figbridge score --node 92:4788 --ref benchmark/sources/catalog.png --out .claude/tmp/score
+bin/figbridge score --page "Catalog" --ref benchmark/sources/catalog.png
 ```
 
 `--node` — корневой фрейм, или `--page` — самый большой фрейм верхнего уровня этой страницы, кроме `Components`. Отчёт печатается как JSON; `--out` ещё сохраняет `score.json` и `result.png` (корень, отрисованный в ширину эталона; эталон в 2 или 3 раза шире корня считается Retina-снимком и сравнивается в 1×). Код выхода 1 при ошибке, 2 при неверных флагах.
@@ -263,9 +260,9 @@ bin/figma-mcp-go score --page "Catalog" --ref benchmark/sources/catalog.png
 HTML-файл становится вёрсткой в Figma за один проход конвертера — инструмент `html_to_tree` в AI-инструменте или тот же конвертер из командной строки:
 
 ```bash
-bin/figma-mcp-go html-to-tree page.html                      # рядом с файлом появится page.figma/
-bin/figma-mcp-go html-to-tree page.html --components=false   # обычные фреймы без Components
-bin/figma-mcp-go html-to-tree deck.html --width 1920 --height 1080 --frames 1,2
+bin/figbridge html-to-tree page.html                      # рядом с файлом появится page.figma/
+bin/figbridge html-to-tree page.html --components=false   # обычные фреймы без Components
+bin/figbridge html-to-tree deck.html --width 1920 --height 1080 --frames 1,2
 ```
 
 Конвертер рендерит файл в установленном Chrome или Edge (headless; `FIGMA_MCP_BROWSER` указывает на другой браузер) и пишет `page.figma/`: `tree.json` (собирается в Figma через `treePath` у `create_tree`), `reference.png` (скриншот браузера — эталон, с которым сверяет `score_layout`), `summary.json` и используемые деревом `icons/`, `images/`, `fonts/`. При подключённом плагине `html_to_tree` сам ставит эталоны на текущую страницу, заблокированными и слева от макета: один `Reference` размером reference.png, а для доски из слайдов — по `Reference / <кадр>` на каждый кадр, у каждого свой снимок в `frames/`; повторный вызов заменяет поставленный им раньше эталон (но не ваш слой с тем же именем), `placeReference: false` отключает расстановку. Сводка перечисляет контур дерева с ключами узлов, шрифты со статусом в Figma (поставьте TTF каждого начертания, помеченного как отсутствующее, и перезапустите Figma), компоненты, собранные из повторяющихся блоков, — мастера в фрейме `Components` (с секциями «Компоненты» и «Иконки»), копии — инстансы с текстовыми, булевыми свойствами и подменой иконок — и повторы, оставшиеся обычными копиями, с причиной; `components: false` отключает создание компонентов и оставляет обычные фреймы.
@@ -279,9 +276,9 @@ bin/figma-mcp-go html-to-tree deck.html --width 1920 --height 1080 --frames 1,2
 Файл Photoshop (`.psd` / `.psb`) конвертируется за один проход инструментом `psd_to_tree` или из командной строки:
 
 ```bash
-bin/figma-mcp-go psd-to-tree design.psd                 # рядом с файлом появится design.figma/
-bin/figma-mcp-go psd-to-tree design.psd --scale 0.5     # переопределить масштаб (по умолчанию 72 / dpi)
-bin/figma-mcp-go psd-to-tree deck.psd --artboards 1,2   # выбрать артборды
+bin/figbridge psd-to-tree design.psd                 # рядом с файлом появится design.figma/
+bin/figbridge psd-to-tree design.psd --scale 0.5     # переопределить масштаб (по умолчанию 72 / dpi)
+bin/figbridge psd-to-tree deck.psd --artboards 1,2   # выбрать артборды
 ```
 
 Конвертер разбирает файл в headless Chrome или Edge (`psd.js`) и пишет `design.figma/`: `tree.json`, `summary.json`, `reference.png` (композит PSD, если файл сохранён с «Maximize Compatibility»), `frames/` (вырезки артбордов), `images/` и `icons/`. Координаты и размеры узлов масштабируются как `72 / dpi` (144 dpi → `0.5`), если не задан `--scale`, при этом картинки в `images/` и `reference.png` остаются в полном разрешении.
@@ -297,7 +294,7 @@ bin/figma-mcp-go psd-to-tree deck.psd --artboards 1,2   # выбрать арт�
 По умолчанию сервер не предлагает десять узких инструментов, работу которых делают `create_tree` и `update_node`: `create_frame`, `create_rectangle`, `create_ellipse`, `create_text`, `set_text`, `set_fills`, `set_strokes`, `move_nodes`, `resize_nodes`, `rename_node`. Модели остаётся меньше инструментов и ни одного почти-дубля, а список инструментов, который уходит с каждым запросом, на четверть короче (около 55 КБ вместо 73 КБ); описания инструментов, промпты и скиллы на эти десять не ссылаются. `--tools all` (или `FIGMA_MCP_TOOLS=all`) возвращает их — для промптов и скриптов, написанных под них; `--tools core` — режим по умолчанию. Любое другое значение останавливает сервер с ошибкой, где названы допустимые.
 
 ```json
-"args": ["-y", "@vkhanhqui/figma-mcp-go", "--tools", "all"]
+"args": ["-y", "@neyasbltb_88/figbridge", "--tools", "all"]
 ```
 
 ### Выполнение кода — `use_figma`

@@ -17,7 +17,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/compare"
+	"github.com/neyasbltb88/figbridge/internal/compare"
 )
 
 // score_layout puts one number on a layout: structure (lint_layout) and similarity to the
@@ -200,7 +200,7 @@ func registerScoreTools(s *server.MCPServer, node *Node) {
 	})
 }
 
-// ScoreLayout is score_layout for the command line (figma-mcp-go score): the report as JSON and the
+// ScoreLayout is score_layout for the command line (figbridge score): the report as JSON and the
 // root rendered at the reference's width as PNG.
 func ScoreLayout(ctx context.Context, node *Node, nodeID, referencePath string) ([]byte, []byte, error) {
 	r, png, err := scoreLayout(ctx, node, map[string]interface{}{"nodeId": nodeID, "referencePath": referencePath})

@@ -15,7 +15,7 @@ import (
 	"image/png"
 	"os"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/imgmeasure"
+	"github.com/neyasbltb88/figbridge/internal/imgmeasure"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"

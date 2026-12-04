@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/imgmeasure"
+	"github.com/neyasbltb88/figbridge/internal/imgmeasure"
 )
 
 func measure(t *testing.T, args map[string]interface{}) map[string]interface{} {

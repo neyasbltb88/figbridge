@@ -34,7 +34,7 @@ func TestRenderResponseLimit(t *testing.T) {
 
 func TestToolsProfile(t *testing.T) {
 	list := func(profile string) map[string]*server.ServerTool {
-		s := server.NewMCPServer("figma-mcp-go", "test")
+		s := server.NewMCPServer("figbridge", "test")
 		RegisterTools(s, nil, RegisterOptions{WithSkills: true, Tools: profile})
 		return s.ListTools()
 	}
@@ -63,7 +63,7 @@ func TestToolsProfile(t *testing.T) {
 
 // The core profile hides tools: no text the model gets in it may send the model to one of them.
 func TestCoreTextsNameNoHiddenTool(t *testing.T) {
-	s := server.NewMCPServer("figma-mcp-go", "test")
+	s := server.NewMCPServer("figbridge", "test")
 	RegisterTools(s, nil, RegisterOptions{WithSkills: true, Tools: ToolsCore})
 	if err := RegisterPrompts(s, true); err != nil {
 		t.Fatal(err)

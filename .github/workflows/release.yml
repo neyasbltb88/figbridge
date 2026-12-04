@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without v prefix (X.Y.Z, e.g. 0.1.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -18,12 +24,27 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # Node 24 runs the plugin's .ts tests with node --test as they are.
+      # Node 24 runs the plugin's .ts tests with node --test as they are, and publishes to npm.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
 
       - uses: oven-sh/setup-bun@v2
+
+      - name: Extract version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW="${{ inputs.version }}"
+          else
+            RAW="${GITHUB_REF_NAME#v}"
+          fi
+          if [ -z "$RAW" ] || [[ "$RAW" == v* ]]; then
+            echo "Invalid version '$RAW': must be non-empty and without 'v' prefix" >&2
+            exit 1
+          fi
+          echo "value=$RAW" >> "$GITHUB_OUTPUT"
 
       - name: Test server
         run: |
@@ -33,12 +54,8 @@ jobs:
       - name: Test plugin
         working-directory: plugin
         run: |
-          bun install
+          bun install --frozen-lockfile
           node --test test/*.test.ts
-
-      - name: Extract version
-        id: version
-        run: echo "value=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
       - name: Build binaries
         env:
@@ -46,8 +63,8 @@ jobs:
         run: |
           for GOOS in darwin linux windows; do
             for GOARCH in amd64 arm64; do
-              BIN="figma-mcp-go"
-              if [ "$GOOS" = "windows" ]; then BIN="figma-mcp-go.exe"; fi
+              BIN="figbridge"
+              if [ "$GOOS" = "windows" ]; then BIN="figbridge.exe"; fi
 
               OUTDIR="npm/bin/${GOOS}-${GOARCH}"
               mkdir -p "$OUTDIR"
@@ -55,7 +72,7 @@ jobs:
               GOOS=$GOOS GOARCH=$GOARCH go build \
                 -ldflags "-X main.version=$VERSION" \
                 -o "$OUTDIR/$BIN" \
-                ./cmd/figma-mcp-go
+                ./cmd/figbridge
 
               if [ "$GOOS" != "windows" ]; then chmod +x "$OUTDIR/$BIN"; fi
             done
@@ -79,13 +96,9 @@ jobs:
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.value }}
           files: plugin.zip
           generate_release_notes: true
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Publish to npm
         working-directory: npm
@@ -93,6 +106,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
-          cp ../README.md .
+          cp ../README.md ../LICENSE .
           npm version "$VERSION" --no-git-tag-version --allow-same-version
           npm publish --access public

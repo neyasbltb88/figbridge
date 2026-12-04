@@ -22,7 +22,7 @@ func followerNode(t *testing.T, version, rpcErr string) *Node {
 }
 
 func TestVersionHintOnProxiedError(t *testing.T) {
-	const hint = "the leader on port 1994 is figma-mcp-go 1.0.0, this process is dev+abc1234: close the client that runs the other build"
+	const hint = "the leader on port 1994 is figbridge 1.0.0, this process is dev+abc1234: close the client that runs the other build"
 
 	n := followerNode(t, "dev+abc1234", "unknown tool")
 	n.setLeaderVersion("1.0.0")
@@ -36,7 +36,7 @@ func TestVersionHintOnProxiedError(t *testing.T) {
 
 	n.setLeaderVersion("")
 	resp, _ = n.Send(context.Background(), "get_pages", nil, nil)
-	if !strings.Contains(resp.Error, "an older figma-mcp-go build without a version") {
+	if !strings.Contains(resp.Error, "an older figbridge build without a version") {
 		t.Errorf("error %q, want the hint about a build without a version", resp.Error)
 	}
 
@@ -53,7 +53,7 @@ func TestVersionHintOnTransportError(t *testing.T) {
 	n.role = RoleFollower
 	n.setLeaderVersion("1.0.0")
 	_, err := n.Send(context.Background(), "get_pages", nil, nil)
-	if err == nil || !strings.Contains(err.Error(), "figma-mcp-go 1.0.0, this process is 2.0.0") {
+	if err == nil || !strings.Contains(err.Error(), "figbridge 1.0.0, this process is 2.0.0") {
 		t.Errorf("err %v, want the version hint", err)
 	}
 }

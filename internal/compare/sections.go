@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/imgmeasure"
+	"github.com/neyasbltb88/figbridge/internal/imgmeasure"
 )
 
 // section is a stripe of one background across the whole picture.

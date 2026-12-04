@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
 )
 
 // RunOptions control one conversion of a PSD/PSB file.

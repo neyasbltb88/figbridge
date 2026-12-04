@@ -10,7 +10,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/imgmeasure"
+	"github.com/neyasbltb88/figbridge/internal/imgmeasure"
 )
 
 // Box is a node of the layout, relative to the root, in the root's units.

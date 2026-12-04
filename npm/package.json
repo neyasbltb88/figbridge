@@ -1,10 +1,10 @@
 {
-  "name": "@vkhanhqui/figma-mcp-go",
+  "name": "@neyasbltb_88/figbridge",
   "version": "0.0.1-alpha",
   "description": "A zero-cost, unlimited Figma MCP server — no API key, no rate limits",
-  "mcpName": "io.github.vkhanhqui/figma-mcp-go",
+  "mcpName": "io.github.neyasbltb88/figbridge",
   "bin": {
-    "figma-mcp-go": "bin/run.js"
+    "figbridge": "bin/run.js"
   },
   "files": [
     "bin/run.js",
@@ -25,11 +25,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vkhanhqui/figma-mcp-go.git"
+    "url": "git+https://github.com/neyasbltb88/figbridge.git"
   },
-  "homepage": "https://github.com/vkhanhqui/figma-mcp-go#readme",
+  "homepage": "https://github.com/neyasbltb88/figbridge#readme",
   "bugs": {
-    "url": "https://github.com/vkhanhqui/figma-mcp-go/issues"
+    "url": "https://github.com/neyasbltb88/figbridge/issues"
   },
   "engines": {
     "node": ">=18.0.0"

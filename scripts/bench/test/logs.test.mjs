@@ -62,8 +62,8 @@ test('OpenCode json: execute scripts, errors, rework, scores, tokens, cost, fina
 test('mcpCallsInCode reads several calls and their node ids', async () => {
   const { mcpCallsInCode } = await import('../logs.mjs');
   const calls = mcpCallsInCode(
-    'const a = await tools["figma-mcp-go"].update_node({ nodeIds: ["1:2", "1:3"], width: 10 });\n' +
-      'await tools["figma-mcp-go"].move_nodes({ nodeId: "1:4", x: 0 });',
+    'const a = await tools["figbridge"].update_node({ nodeIds: ["1:2", "1:3"], width: 10 });\n' +
+      'await tools["figbridge"].move_nodes({ nodeId: "1:4", x: 0 });',
   );
   assert.deepEqual(calls.map((c) => c.name), ['update_node', 'move_nodes']);
   assert.match(calls[0].args, /nodeIds/);

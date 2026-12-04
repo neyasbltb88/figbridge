@@ -3,7 +3,7 @@
 // turns and the model's final answer.
 
 const MUTATIONS = ['update_node', 'resize_nodes', 'move_nodes'];
-const MCP_PREFIX = 'mcp__figma-mcp-go__';
+const MCP_PREFIX = 'mcp__figbridge__';
 
 function emptyStats(agent) {
   return {
@@ -279,10 +279,10 @@ function sliceCall(code, openIndex) {
   return code.slice(openIndex + 1);
 }
 
-// mcpCallsInCode reads tools["figma-mcp-go"].<name>(…) calls from an execute script.
+// mcpCallsInCode reads tools["figbridge"].<name>(…) calls from an execute script.
 export function mcpCallsInCode(code) {
   const calls = [];
-  const re = /tools\["figma-mcp-go"\]\.(\w+)\s*\(/g;
+  const re = /tools\["figbridge"\]\.(\w+)\s*\(/g;
   let m;
   while ((m = re.exec(code))) {
     calls.push({ name: m[1], args: sliceCall(code, re.lastIndex - 1) });
@@ -309,7 +309,7 @@ function looksLikeError(text) {
 }
 
 // parseOpenCodeLog reads `opencode run --format json` lines; MCP tools are called from execute
-// scripts as tools["figma-mcp-go"].<name>(…).
+// scripts as tools["figbridge"].<name>(…).
 export function parseOpenCodeLog(text) {
   const stats = emptyStats('opencode');
   const touched = new Set();
@@ -370,7 +370,7 @@ export function parseOpenCodeLog(text) {
       } else if (failed) {
         stats.errors.push({ tool: 'execute', text: output.slice(0, 200) });
       }
-      if (/tools\["figma-mcp-go"\]\.create_tree\s*\(/.test(state.input.code)) {
+      if (/tools\["figbridge"\]\.create_tree\s*\(/.test(state.input.code)) {
         createTreeErrored = state.status === 'error' || looksLikeError(output);
       }
       if (state.status !== 'error' && output) {

@@ -12,7 +12,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
-	"github.com/vkhanhqui/figma-mcp-go/internal/prompts"
+	"github.com/neyasbltb88/figbridge/internal/prompts"
 )
 
 // Tool profiles (--tools / FIGMA_MCP_TOOLS): core, the default, leaves out the narrow tools whose

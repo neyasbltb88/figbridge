@@ -1,12 +1,12 @@
 {
-  "name": "Figma MCP Go",
-  "id": "figma-mcp-go",
+  "name": "FigBridge",
+  "id": "figbridge",
   "api": "1.0.0",
   "main": "code.js",
   "ui": "index.html",
   "permissions": [],
   "networkAccess": {
-    "allowedDomains": ["ws://localhost:1994", "https://avatars.githubusercontent.com"],
+    "allowedDomains": ["ws://localhost:1994"],
     "reasoning": "Connects to local MCP server via WebSocket to stream Figma document data to AI tools"
   },
   "documentAccess": "dynamic-page",

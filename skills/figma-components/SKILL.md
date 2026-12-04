@@ -1,6 +1,6 @@
 ---
 name: figma-components
-description: Rules for components in Figma with figma-mcp-go — when an element becomes a component, variants, text/boolean/swap properties, where masters live, placing instances and overriding what is inside them. Load it when building or changing anything that repeats (cards, list items, buttons, table rows, menu items) or comes in states.
+description: Rules for components in Figma with figbridge — when an element becomes a component, variants, text/boolean/swap properties, where masters live, placing instances and overriding what is inside them. Load it when building or changing anything that repeats (cards, list items, buttons, table rows, menu items) or comes in states.
 ---
 
 # Components, variants, instances

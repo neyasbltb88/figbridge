@@ -1,4 +1,4 @@
-module github.com/vkhanhqui/figma-mcp-go
+module github.com/neyasbltb88/figbridge
 
 go 1.26.1
 

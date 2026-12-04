@@ -1,6 +1,6 @@
 ---
 name: figma-layout
-description: Process for laying out a screen in Figma with figma-mcp-go from a picture, a screenshot, an HTML or PSD file, or a description — an HTML or PSD file converts with html_to_tree / psd_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
+description: Process for laying out a screen in Figma with figbridge from a picture, a screenshot, an HTML or PSD file, or a description — an HTML or PSD file converts with html_to_tree / psd_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
 ---
 
 # Layout from a picture, an HTML file or a description

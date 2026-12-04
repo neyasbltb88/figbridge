@@ -12,7 +12,7 @@ import (
 
 // The tool tables of both READMEs list every tool of the all profile and every prompt, and nothing else.
 func TestReadmeToolTables(t *testing.T) {
-	s := server.NewMCPServer("figma-mcp-go", "test")
+	s := server.NewMCPServer("figbridge", "test")
 	RegisterTools(s, nil, RegisterOptions{WithSkills: true, Tools: ToolsAll})
 	if err := RegisterPrompts(s, true); err != nil {
 		t.Fatal(err)

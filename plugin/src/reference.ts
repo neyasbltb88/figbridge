@@ -1,6 +1,6 @@
 // Which nodes a re-imported reference picture (import_image with replace) may replace.
 
-export const REFERENCE_DATA_KEY = "figma-mcp-go";
+export const REFERENCE_DATA_KEY = "figbridge";
 export const REFERENCE_DATA_VALUE = "reference";
 
 const TILE_NAME = /^Tile \d+$/;

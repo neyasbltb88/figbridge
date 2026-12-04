@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal"
+	"github.com/neyasbltb88/figbridge/internal"
 )
 
-const scoreUsage = `Usage: figma-mcp-go score (--node <id> | [--page <page>] --name <frame> | --page <page>) --ref <picture> [--out <dir>]
+const scoreUsage = `Usage: figbridge score (--node <id> | [--page <page>] --name <frame> | --page <page>) --ref <picture> [--out <dir>]
 
 Scores a screen built in Figma against its reference picture, as the score_layout tool does, and
 prints the report as JSON. Talks to the plugin through the server already running on port %d (or

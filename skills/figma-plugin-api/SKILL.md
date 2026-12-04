@@ -1,6 +1,6 @@
 ---
 name: figma-plugin-api
-description: Rules for running JavaScript in Figma through the use_figma tool of figma-mcp-go — the call contract, the $fig plan builder, the Plugin API mistakes that waste a call, errors and retries. Load it before the first use_figma call that creates or changes anything.
+description: Rules for running JavaScript in Figma through the use_figma tool of figbridge — the call contract, the $fig plan builder, the Plugin API mistakes that waste a call, errors and retries. Load it before the first use_figma call that creates or changes anything.
 ---
 
 # use_figma

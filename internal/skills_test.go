@@ -28,7 +28,7 @@ func call(t *testing.T, s *server.MCPServer, method string, params string) map[s
 }
 
 func TestSkillsServed(t *testing.T) {
-	s := server.NewMCPServer("figma-mcp-go", "test", server.WithInstructions(Instructions), server.WithResourceCapabilities(false, false))
+	s := server.NewMCPServer("figbridge", "test", server.WithInstructions(Instructions), server.WithResourceCapabilities(false, false))
 	if err := RegisterPrompts(s, true); err != nil {
 		t.Fatal(err)
 	}

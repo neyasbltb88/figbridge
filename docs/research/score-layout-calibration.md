@@ -1,6 +1,6 @@
 # Калибровка `score_layout` на прошлых прогонах
 
-Дата: 2026-11-27. План — `2026-11-26-score-layout-1`. Инструмент — `figma-mcp-go score --node <корень> --ref <эталон>` по всем 27 прогонам из `%TEMP%/figma-runs/eval` (D1–D6, D2b, H1–H6, H5a, K1, K3, M1–M4, S1–S6, S6b). Скрипт — `.claude/tmp/calibrate.sh`, весь проход — 46 с (около 1,5 с на прогон).
+Дата: 2026-11-27. План — `2026-11-26-score-layout-1`. Инструмент — `figbridge score --node <корень> --ref <эталон>` по всем 27 прогонам из `%TEMP%/figma-runs/eval` (D1–D6, D2b, H1–H6, H5a, K1, K3, M1–M4, S1–S6, S6b). Скрипт — `.claude/tmp/calibrate.sh`, весь проход — 46 с (около 1,5 с на прогон).
 
 ## Как сравнивалось
 

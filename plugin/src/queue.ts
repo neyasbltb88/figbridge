@@ -34,13 +34,13 @@ const seconds = (ms: number) => Math.round(ms / 1000);
 
 export const stuckMessage = (current: CurrentCall, now: number): string =>
   `The plugin is still busy with ${current.type}, which has run for ${seconds(now - current.startedAt)}s and has gone ` +
-  `past its ${seconds(current.timeoutMs)}s timeout, so it is probably stuck. Ask the user to press Stop in the Figma MCP Go ` +
+  `past its ${seconds(current.timeoutMs)}s timeout, so it is probably stuck. Ask the user to press Stop in the FigBridge ` +
   "plugin window, then call again.";
 
 export const ABANDONED_MESSAGE =
-  "Stopped in the Figma MCP Go plugin window; the abandoned call may still change the file — read the canvas before calling again.";
+  "Stopped in the FigBridge plugin window; the abandoned call may still change the file — read the canvas before calling again.";
 
-export const STOPPED_MESSAGE ="Cancelled: the queue was stopped in the Figma MCP Go plugin window. Call again.";
+export const STOPPED_MESSAGE ="Cancelled: the queue was stopped in the FigBridge plugin window. Call again.";
 
 interface QueueEntry {
   call: CallInfo;
