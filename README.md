@@ -273,6 +273,20 @@ Convert only HTML you trust — your own or generated pages, not one from an unk
 
 Supported: auto-layout from flex/grid/flow geometry (uneven gaps become spacers or nested stacks), text with mixed styling as ranges, backgrounds (including repeating gradients), borders, shadows, corner radii, icons as SVG, SVG curved text (`<textPath>`) as glyph outlines (or rotated character layers when the font file is missing), rotated graphic subtrees, pictures, a board of iframes as one frame per slide. The summary's warnings name what did not convert: rotated blocks with text are built upright, blend modes are dropped, geometry that does not line up falls back to coordinates. Copies that differ in more than texts, optional children and icons (a photo, a style) stay plain nodes.
 
+### 6. Lay out a page from PSD
+
+A Photoshop file (`.psd` / `.psb`) converts in one pass with `psd_to_tree` or from the command line:
+
+```bash
+bin/figma-mcp-go psd-to-tree design.psd                 # writes design.figma/ beside the file
+bin/figma-mcp-go psd-to-tree design.psd --scale 0.5     # override 72 / dpi default scale
+bin/figma-mcp-go psd-to-tree deck.psd --artboards 1,2   # convert selected artboards
+```
+
+The converter parses the file in headless Chrome or Edge (`psd.js`) and writes `design.figma/`: `tree.json`, `summary.json`, `reference.png` (the PSD composite, when saved with Maximize Compatibility), `frames/` (artboard crops), `images/` and `icons/`. Coordinates and node sizes are scaled by `72 / dpi` (144 dpi → `0.5`) unless `--scale` is passed, while `images/` and `reference.png` stay at full resolution.
+
+Supported as editable Figma nodes: groups and artboards (`unwrap: true` root + `Reference / <artboard>`), text with runs/alignment/rotation, vector primitives (`rectangle`, `ellipse`) and `combine` SVG paths, solid/gradient fills and strokes, drop/inner shadows, solid glows, color/gradient overlays, clipping groups, pixel/vector masks, and Figma-compatible blend modes. Unsupported features (warped/vertical text, skewed text, boolean path operations, pattern fills, bevel/satin, unsupported blend modes, missing Maximize Compatibility composite) fall back to layer raster and appear in `warnings` with the node key.
+
 ---
 
 ## Available Tools

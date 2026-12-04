@@ -422,7 +422,7 @@ Typical section: {"type":"autoLayout","layoutMode":"VERTICAL","width":1280,"padd
 
 Repeated items (list rows, cards): build the component first — create_component, or a create_tree whose root is an autoLayout "Components" frame holding {"type":"component",...} nodes with textProperty on their texts — then place every copy in the layout as {"type":"instance","componentId":"…","props":{"Title":"…"}}. The layout holds only instances; the masters stay beside it.
 
-A tree too large to send — a whole page converted by the html_to_tree tool (the figma-mcp-go html-to-tree command) — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first. With treePath the answer is short — root, createdCount, warnings — because the full key→id map of a converted page is tens of KB; list the keys you need the new node ids of (the screen frame, the Components frame) in keys.
+A tree too large to send — a whole page converted by html_to_tree or psd_to_tree (the figma-mcp-go html-to-tree / psd-to-tree commands) — goes as treePath, the tree.json on disk, instead of tree: it is read by the server and never passes through your context; its relative filePath values point into its own folder (icons/, images/). Install the fonts the converter lists first. With treePath the answer is short — root, createdCount, warnings — because the full key→id map of a converted page is tens of KB; list the keys you need the new node ids of (the screen frame, the Components frame) in keys.
 
 If the call returns an error, nothing is created: fix the tree and call again. A timeout is not such an error — the plugin may still be building, so read the canvas (get_metadata) before calling again. Check the result with lint_layout and get_screenshot. Warnings in the result point at likely mistakes (text squeezed to a sliver, FILL inside a hugging parent, a size or text line count that came out different).`
 
@@ -432,7 +432,7 @@ func registerTypedTools(s *server.MCPServer, node *Node) {
 	s.AddTool(tool("create_tree", createTreeDescription,
 		[]mcp.ToolOption{
 			mcp.WithObject("tree", mcp.Description("Root node: {\"type\": \"autoLayout\", \"key\": \"section\", ..., \"children\": [...]}. Give tree or treePath")),
-			mcp.WithString("treePath", mcp.Description("Instead of tree: a .json file on disk holding the root node (absolute, or relative to the working directory), e.g. the tree.json that figma-mcp-go html-to-tree writes; relative filePath values inside it are taken from the file's folder")),
+			mcp.WithString("treePath", mcp.Description("Instead of tree: a .json file on disk holding the root node (absolute, or relative to the working directory), e.g. the tree.json that html_to_tree / psd_to_tree writes; relative filePath values inside it are taken from the file's folder")),
 			mcp.WithArray("keys", mcp.Description("With treePath: also return the new node ids of these keys of the tree (the answer is short otherwise — root, createdCount, warnings)"), mcp.WithStringItems()),
 		},
 		placementProps(),
