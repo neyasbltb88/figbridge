@@ -1,6 +1,6 @@
 {
   "name": "figbridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Figma MCP server (read/write via plugin, no API key or rate limits) for laying out screens from images, HTML, or PSD, with layout checks and skills for components, use_figma, and reading designs.",
   "author": {
     "name": "neyasbltb88"
@@ -8,11 +8,20 @@
   "homepage": "https://github.com/neyasbltb88/figbridge#readme",
   "repository": "https://github.com/neyasbltb88/figbridge",
   "license": "MIT",
-  "keywords": ["figma", "mcp", "design", "layout", "skills"],
+  "keywords": [
+    "figma",
+    "mcp",
+    "design",
+    "layout",
+    "skills"
+  ],
   "mcpServers": {
     "figbridge": {
       "command": "npx",
-      "args": ["-y", "@neyasbltb_88/figbridge@latest"]
+      "args": [
+        "-y",
+        "@neyasbltb_88/figbridge@latest"
+      ]
     }
   }
 }
