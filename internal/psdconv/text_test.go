@@ -94,8 +94,8 @@ func TestConvertSyntheticTextGeometryAndFallback(t *testing.T) {
 	if rot, ok := tn.Props["rotation"].(float64); !ok || math.Abs(rot-(-90)) > 0.1 {
 		t.Fatalf("rotation = %v, want -90", tn.Props["rotation"])
 	}
-	if tn.Props["width"] != 104.0 { // 100 + 4%
-		t.Fatalf("width = %v, want 104", tn.Props["width"])
+	if tn.Props["width"] != 120.0 { // 100 + 20%
+		t.Fatalf("width = %v, want 120", tn.Props["width"])
 	}
 	if _, ok := tn.Props["ranges"]; !ok {
 		t.Fatalf("expected ranges for multi-run text")
@@ -153,5 +153,52 @@ func TestTextColorOverlayStripsRangeColors(t *testing.T) {
 	}
 	if _, hasRanges := texts[0].Props["ranges"]; hasRanges {
 		t.Fatalf("expected ranges to be stripped when only colors differed, got %#v", texts[0].Props["ranges"])
+	}
+}
+
+func TestPointTextLeftAndBoxVerticalCenter(t *testing.T) {
+	doc := &PsdDoc{
+		Width: 400, Height: 200, DPI: 72,
+		Layers: []PsdLayer{
+			{
+				ID: 1, Name: "LeftPoint", Kind: "text", Visible: true, Opacity: 1, FillOpacity: 1, BlendMode: "normal",
+				Bounds: Rect{Left: 10, Top: 10, Right: 110, Bottom: 30},
+				Text: &TextInfo{
+					Text:       "Single line",
+					Transform:  TextTransform{XX: 1, YY: 1, TX: 10, TY: 26},
+					Runs:       []TextRun{{Start: 0, End: 11, Font: "Inter-Regular", Size: 16, Leading: "auto"}},
+					Paragraphs: []TextParagraph{{Start: 0, End: 11, Align: "left"}},
+				},
+			},
+			{
+				ID: 2, Name: "BtnLabel", Kind: "text", Visible: true, Opacity: 1, FillOpacity: 1, BlendMode: "normal",
+				HasPixels: true,
+				Bounds:    Rect{Left: 50, Top: 118, Right: 150, Bottom: 132}, // center = 125
+				Text: &TextInfo{
+					Text:       "Order",
+					Transform:  TextTransform{XX: 1, YY: 1, TX: 20, TY: 100},
+					Box:        &Rect{Left: 0, Top: 0, Right: 160, Bottom: 50}, // center = 125
+					Runs:       []TextRun{{Start: 0, End: 5, Font: "Inter-Regular", Size: 14, Leading: "auto"}},
+					Paragraphs: []TextParagraph{{Start: 0, End: 5, Align: "center"}},
+				},
+			},
+		},
+	}
+
+	res := Convert(doc, Options{Hidden: true})
+	texts := collectNodesByType(res.Result.Root, "text")
+	if len(texts) != 2 {
+		t.Fatalf("expected 2 text nodes, got %d", len(texts))
+	}
+	// Bottom-to-top: BtnLabel first, LeftPoint second
+	btn, left := texts[0], texts[1]
+	if left.Props["textAutoResize"] != "WIDTH_AND_HEIGHT" {
+		t.Fatalf("LeftPoint textAutoResize = %v, want WIDTH_AND_HEIGHT", left.Props["textAutoResize"])
+	}
+	if _, hasW := left.Props["width"]; hasW {
+		t.Fatalf("LeftPoint should omit width, got %v", left.Props["width"])
+	}
+	if btn.Props["textAlignVertical"] != "CENTER" {
+		t.Fatalf("BtnLabel textAlignVertical = %v, want CENTER", btn.Props["textAlignVertical"])
 	}
 }

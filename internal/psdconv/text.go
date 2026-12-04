@@ -95,6 +95,8 @@ func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htm
 	// Geometry: paragraph box vs point text.
 	var docX, docY, w, h float64
 	autoResize := "HEIGHT"
+	omitWidth := false
+	alignV := ""
 	if ti.Box != nil {
 		docX = tr.TX + ti.Box.Left*tr.XX + ti.Box.Top*tr.XY
 		docY = tr.TY + ti.Box.Left*tr.YX + ti.Box.Top*tr.YY
@@ -102,6 +104,14 @@ func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htm
 		h = round2(ti.Box.Height() * sy * c.scale)
 		if h > 0 {
 			autoResize = "NONE"
+		}
+		boxH := ti.Box.Height() * sy
+		if l.HasPixels && l.Bounds.Height() > 0 && boxH > 0 && l.Bounds.Height() < boxH*0.75 {
+			boxCenter := docY + boxH/2
+			boundsCenter := (l.Bounds.Top + l.Bounds.Bottom) / 2
+			if math.Abs(boundsCenter-boxCenter) <= boxH*0.18 {
+				alignV = "CENTER"
+			}
 		}
 	} else {
 		var refW float64
@@ -116,13 +126,19 @@ func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htm
 			refW = math.Max(1, l.Bounds.Width()*c.scale)
 			localLeft = (l.Bounds.Left - tr.TX) / math.Max(1e-6, sx)
 		}
-		margin := refW * 0.04
-		w = math.Max(1, round2(refW+margin))
-		switch align {
-		case "RIGHT":
-			localLeft -= margin / (sx * c.scale)
-		case "CENTER":
-			localLeft -= (margin / 2) / (sx * c.scale)
+		if align == "LEFT" {
+			autoResize = "WIDTH_AND_HEIGHT"
+			omitWidth = true
+			w = math.Max(1, round2(refW))
+		} else {
+			margin := math.Max(refW*0.20, 16)
+			w = math.Max(1, round2(refW+margin))
+			switch align {
+			case "RIGHT":
+				localLeft -= margin / (sx * c.scale)
+			case "CENTER":
+				localLeft -= (margin / 2) / (sx * c.scale)
+			}
 		}
 		// Baseline Y of first line in local coords (before transform & scale).
 		firstFont := resolvedRuns[0]
@@ -142,7 +158,6 @@ func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htm
 	props := map[string]interface{}{
 		"x":                   x,
 		"y":                   y,
-		"width":               w,
 		"text":                rawText,
 		"fontFamily":          baseFont.family,
 		"fontStyle":           baseFont.style,
@@ -151,6 +166,12 @@ func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htm
 		"fillColor":           hexRGBA(baseRun.Color),
 		"textAlignHorizontal": align,
 		"textAutoResize":      autoResize,
+	}
+	if !omitWidth {
+		props["width"] = w
+	}
+	if alignV != "" {
+		props["textAlignVertical"] = alignV
 	}
 	if autoResize == "NONE" && h > 0 {
 		props["height"] = h
