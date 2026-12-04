@@ -43,7 +43,7 @@ function claudeTranscript(home, project, id) {
         usage,
         content: [
           { type: 'text', text: 'Создаю страницу' },
-          { type: 'tool_use', id: 'tu1', name: 'mcp__figma-mcp-go__create_page', input: { name: 'Bench' } },
+          { type: 'tool_use', id: 'tu1', name: 'mcp__figbridge__create_page', input: { name: 'Bench' } },
         ],
       },
     },
@@ -58,7 +58,7 @@ function claudeTranscript(home, project, id) {
       message: {
         model: 'claude-sonnet',
         usage,
-        content: [{ type: 'tool_use', id: 'tu2', name: 'mcp__figma-mcp-go__create_tree', input: { tree: {} } }],
+        content: [{ type: 'tool_use', id: 'tu2', name: 'mcp__figbridge__create_tree', input: { tree: {} } }],
       },
     },
     {
@@ -113,9 +113,9 @@ function opencodeStore(home, id) {
       name: 'execute',
       state: {
         status: 'completed',
-        input: { code: 'return await tools["figma-mcp-go"].create_page({ name: "Nitro" });' },
+        input: { code: 'return await tools["figbridge"].create_page({ name: "Nitro" });' },
         content: [{ type: 'text', text: '{"id":"7:1"}' }],
-        metadata: { toolCalls: [{ tool: 'figma-mcp-go.create_page', status: 'completed' }] },
+        metadata: { toolCalls: [{ tool: 'figbridge.create_page', status: 'completed' }] },
       },
       time: { ran: t0 + 2000, completed: t0 + 3000 },
     }),
@@ -134,7 +134,7 @@ test('Claude transcript: --json counts the calls and the error', (t) => {
   assert.equal(report.turns.toolCalls, 2);
   assert.equal(report.process.toolErrors, 1);
   assert.equal(report.tokens.output, 60);
-  assert.deepEqual(report.errors.map((e) => e.tool), ['mcp__figma-mcp-go__create_tree']);
+  assert.deepEqual(report.errors.map((e) => e.tool), ['mcp__figbridge__create_tree']);
 });
 
 test('Claude transcript: --dump prints the prompt, the calls and their results', (t) => {
@@ -145,9 +145,9 @@ test('Claude transcript: --dump prints the prompt, the calls and their results',
   const dump = run(home, ['--agent', 'claude', '--project', project, '--session', 'sess-1', '--dump']);
   assert.match(dump, /\[user\] Сверстай макет из catalog\.html/);
   assert.match(dump, /\[assistant\] Создаю страницу/);
-  assert.match(dump, />> mcp__figma-mcp-go__create_page \{"name":"Bench"\}/);
-  assert.match(dump, /<< mcp__figma-mcp-go__create_page \{"id":"1:2"\}/);
-  assert.match(dump, /<< mcp__figma-mcp-go__create_tree ERROR tree\.type is required/);
+  assert.match(dump, />> mcp__figbridge__create_page \{"name":"Bench"\}/);
+  assert.match(dump, /<< mcp__figbridge__create_page \{"id":"1:2"\}/);
+  assert.match(dump, /<< mcp__figbridge__create_tree ERROR tree\.type is required/);
 
   const short = run(home, ['--agent', 'claude', '--project', project, '--session', 'sess-1', '--dump', '--max-result', '4']);
   assert.match(short, /ERROR tree …\[\+17\]/);

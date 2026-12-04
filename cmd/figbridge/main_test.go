@@ -31,7 +31,7 @@ func TestPSDToTreeCLIUsageAndFlags(t *testing.T) {
 	if code := runPSDToTree([]string{"--help"}, &out, &errBuf); code != 0 {
 		t.Fatalf("--help exit = %d, stderr = %s", code, errBuf.String())
 	}
-	if !strings.Contains(errBuf.String(), "figma-mcp-go psd-to-tree") {
+	if !strings.Contains(errBuf.String(), "figbridge psd-to-tree") {
 		t.Fatalf("unexpected usage: %s", errBuf.String())
 	}
 

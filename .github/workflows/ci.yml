@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Node 24 runs .ts and .mjs tests with node --test as they are.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Build and test server
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./...
+
+      - name: Test and build plugin
+        working-directory: plugin
+        run: |
+          bun install --frozen-lockfile
+          node --test test/*.test.ts
+          bun run build
+
+      - name: Test scripts
+        run: node --test scripts/bench/test/*.test.mjs scripts/sessions/test/*.test.mjs

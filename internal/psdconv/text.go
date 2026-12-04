@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
 )
 
 func (c *converter) convertText(l *PsdLayer, parentLeft, parentTop float64) *htmlconv.Node {

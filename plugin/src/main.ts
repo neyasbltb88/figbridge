@@ -49,7 +49,7 @@ const handleRequest = async (request: any) => {
       await execSettingLoaded;
       if (!execEnabled)
         throw new Error(
-          'Code execution is turned off in the Figma MCP Go plugin window ("Allow code execution"). ' +
+          'Code execution is turned off in the FigBridge plugin window ("Allow code execution"). ' +
             "Ask the user to tick it, or use the typed tools instead.",
         );
       const code = request.params && request.params.code;

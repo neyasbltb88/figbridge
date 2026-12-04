@@ -1,6 +1,6 @@
 ---
 name: figma-read
-description: How to read and analyse a Figma file with figma-mcp-go in few, small calls — pages, structure, texts, components, styles and variables, screenshots, and a structural audit with lint_layout. Load it before inspecting a design, answering questions about it, or reading an existing screen you are about to change.
+description: How to read and analyse a Figma file with figbridge in few, small calls — pages, structure, texts, components, styles and variables, screenshots, and a structural audit with lint_layout. Load it before inspecting a design, answering questions about it, or reading an existing screen you are about to change.
 ---
 
 # Reading a Figma file

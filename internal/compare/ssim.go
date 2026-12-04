@@ -4,7 +4,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/imgmeasure"
+	"github.com/neyasbltb88/figbridge/internal/imgmeasure"
 )
 
 // plane is luminance averaged over ssimScale×ssimScale pixels.

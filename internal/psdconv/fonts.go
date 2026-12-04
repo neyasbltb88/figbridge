@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"

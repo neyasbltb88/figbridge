@@ -1,4 +1,4 @@
-# figma-mcp-go
+# figbridge
 
 A Go MCP server (`cmd/`, `internal/`) that drives Figma through a plugin (`plugin/`, TypeScript) over a local websocket, plus layout skills (`skills/`) the server embeds and serves.
 
@@ -26,7 +26,7 @@ A Go MCP server (`cmd/`, `internal/`) that drives Figma through a plugin (`plugi
 
 Run from Git Bash; Go lives outside `PATH`: `export PATH="/c/Program Files/Go/bin:$PATH"`.
 
-- Server: `go build ./... && go vet ./... && go test ./...`; binary: `npm.cmd run build:server` (writes `bin/`). Windows keeps a running `bin/figma-mcp-go.exe` locked — rename it first (`mv bin/figma-mcp-go.exe bin/figma-mcp-go.exe.old-<time>`).
+- Server: `go build ./... && go vet ./... && go test ./...`; binary: `npm.cmd run build:server` (writes `bin/`). Windows keeps a running `bin/figbridge.exe` locked — rename it first (`mv bin/figbridge.exe bin/figbridge.exe.old-<time>`).
 - Plugin: `npm.cmd run build` and `node --test test/*.test.ts` in `plugin/`; `npx tsc --noEmit -p tsconfig.json` there, judged only on changed files (`src/ui/main.ts` and `node_modules` typings fail on `main` already).
 
 ## Live checks in Figma

@@ -1,11 +1,11 @@
 {
-  "name": "figma-mcp-go-local",
+  "name": "figbridge-local",
   "private": true,
-  "description": "Local build scripts for the figma-mcp-go server and Figma plugin",
+  "description": "Local build scripts for the figbridge server and Figma plugin",
   "scripts": {
     "install:plugin": "cd plugin && bun install",
     "build": "npm run build:server && npm run build:plugin",
-    "build:server": "go build -o bin/ ./cmd/figma-mcp-go && node scripts/make-wrappers.cjs",
+    "build:server": "go build -o bin/ ./cmd/figbridge && node scripts/make-wrappers.cjs",
     "build:plugin": "cd plugin && bun run build",
     "bench": "node scripts/bench/run.mjs"
   }

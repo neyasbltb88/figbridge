@@ -8,12 +8,12 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"github.com/vkhanhqui/figma-mcp-go/skills"
+	"github.com/neyasbltb88/figbridge/skills"
 )
 
 // Instructions go to the client in initialize: which skill to read before which work, for
 // clients that do not load skills on their own.
-const Instructions = `figma-mcp-go reads and edits the file open in Figma through the figma-mcp-go plugin.
+const Instructions = `figbridge reads and edits the file open in Figma through the figbridge plugin.
 
 Before the work, read the matching skill — as the MCP resource skill://<name>/SKILL.md or the prompt <name>, unless your client already loaded it:
 - figma-layout — before laying out anything (a screen, a section, a card) from a picture, an HTML file or a description;

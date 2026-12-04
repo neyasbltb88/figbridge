@@ -12,10 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
 )
 
-const htmlToTreeUsage = `Usage: figma-mcp-go html-to-tree <file.html> [flags]
+const htmlToTreeUsage = `Usage: figbridge html-to-tree <file.html> [flags]
 
 Renders an HTML page in the installed Chrome or Edge (headless; FIGMA_MCP_BROWSER points at
 another browser) and writes <file>.figma/ beside it: tree.json for create_tree (pass it as
@@ -97,7 +97,7 @@ func runHTMLToTree(args []string, stdout, stderr io.Writer) int {
 		if s.Screen != "" {
 			keys = `"` + s.Screen + `", "` + s.ComponentsKey + `"`
 		}
-		fmt.Fprintf(stdout, "\nnext: install the fonts marked NOT in Figma (then restart Figma), build with create_tree {\"treePath\": %q, \"keys\": [%s]}; one node in full: figma-mcp-go html-to-tree %q --key <key>\n", s.Tree, keys, file)
+		fmt.Fprintf(stdout, "\nnext: install the fonts marked NOT in Figma (then restart Figma), build with create_tree {\"treePath\": %q, \"keys\": [%s]}; one node in full: figbridge html-to-tree %q --key <key>\n", s.Tree, keys, file)
 	}
 	return 0
 }

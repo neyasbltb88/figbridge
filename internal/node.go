@@ -54,9 +54,9 @@ func (n *Node) versionHint() string {
 	if !n.leaderSeen || n.leaderVersion == n.version {
 		return ""
 	}
-	leader := "figma-mcp-go " + n.leaderVersion
+	leader := "figbridge " + n.leaderVersion
 	if n.leaderVersion == "" {
-		leader = "an older figma-mcp-go build without a version"
+		leader = "an older figbridge build without a version"
 	}
 	return fmt.Sprintf("the leader on port %d is %s, this process is %s: close the client that runs the other build", n.port, leader, n.version)
 }
@@ -190,9 +190,9 @@ func (n *Node) WaitReady(ctx context.Context, timeout time.Duration) error {
 		}
 		if time.Now().After(deadline) {
 			if role == RoleLeader {
-				return fmt.Errorf("the Figma plugin did not connect within %v: open the file and run the figma-mcp-go plugin", timeout)
+				return fmt.Errorf("the Figma plugin did not connect within %v: open the file and run the figbridge plugin", timeout)
 			}
-			return fmt.Errorf("no figma-mcp-go server answers on port %d", n.port)
+			return fmt.Errorf("no figbridge server answers on port %d", n.port)
 		}
 		select {
 		case <-ctx.Done():

@@ -11,8 +11,8 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
-	"github.com/vkhanhqui/figma-mcp-go/internal/psdconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/psdconv"
 )
 
 const psdToTreeDescription = `Convert a Photoshop (.psd / .psb) file into a Figma-ready tree on disk — tree.json (create_tree tree), summary.json, reference.png (the PSD composite, when saved with Maximize Compatibility), images/ and icons/. Text and vector shapes become editable Figma nodes; native-equivalent effects (shadows, glows, strokes, overlays) transfer as Figma effects/fills; unsupported features (warped/vertical text, complex vector operations, pattern fills, bevel/satin) fall back to raster with a warning in the summary.

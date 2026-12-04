@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/htmlconv"
+	"github.com/neyasbltb88/figbridge/internal/htmlconv"
 )
 
 func (c *converter) convertShape(l *PsdLayer, parentLeft, parentTop float64) *htmlconv.Node {

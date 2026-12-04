@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"sort"
 
-	"github.com/vkhanhqui/figma-mcp-go/internal/imgmeasure"
+	"github.com/neyasbltb88/figbridge/internal/imgmeasure"
 )
 
 type kind int

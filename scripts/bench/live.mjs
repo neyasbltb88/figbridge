@@ -255,8 +255,8 @@ export class JournalTail {
     if (message.type === 'assistant' && message.message) {
       for (const block of message.message.content || []) {
         if (block.type === 'tool_use') {
-          const mcp = typeof block.name === 'string' && block.name.startsWith('mcp__figma-mcp-go__');
-          const name = mcp ? block.name.slice('mcp__figma-mcp-go__'.length) : block.name;
+          const mcp = typeof block.name === 'string' && block.name.startsWith('mcp__figbridge__');
+          const name = mcp ? block.name.slice('mcp__figbridge__'.length) : block.name;
           if (mcp) this.calls++;
           if (name === 'score_layout') this.scoreCalls++;
           this.activity = name;
@@ -289,7 +289,7 @@ export class JournalTail {
     }
     if (message.type !== 'tool_use' || !part.tool) return;
     if (part.tool === 'execute' && part.state && part.state.input && typeof part.state.input.code === 'string') {
-      const names = [...part.state.input.code.matchAll(/tools\["figma-mcp-go"\]\.(\w+)\s*\(/g)].map((m) => m[1]);
+      const names = [...part.state.input.code.matchAll(/tools\["figbridge"\]\.(\w+)\s*\(/g)].map((m) => m[1]);
       this.calls += names.length;
       this.scoreCalls += names.filter((name) => name === 'score_layout').length;
       this.activity = names.length ? names.join(' → ') : 'execute';

@@ -148,7 +148,7 @@
   <div class="header">
     <div class="brand">
       <span class="brand-icon" aria-hidden="true">{@html iconSvg}</span>
-      <span class="brand-title">Figma MCP Go</span>
+      <span class="brand-title">FigBridge</span>
     </div>
     <div class="badge {status}">
       <span class="dot"></span>
@@ -165,7 +165,7 @@
     </div>
   {:else if status === "disconnected"}
     <div class="notice">
-      <span>No figma-mcp-go server on localhost:1994. Start your MCP client (Claude Code, Cursor, …) with figma-mcp-go — the plugin connects by itself.</span>
+      <span>No figbridge server on localhost:1994. Start your MCP client (Claude Code, Cursor, …) with figbridge — the plugin connects by itself.</span>
     </div>
   {/if}
 
@@ -216,13 +216,6 @@
     {#if !running && recent.length === 0}
       <div class="hint">No calls yet.</div>
     {/if}
-  </div>
-
-  <div class="footer">
-    <a class="author" href="https://github.com/vkhanhqui/figma-mcp-go" target="_blank">
-      <img src="https://avatars.githubusercontent.com/u/64468109?v=4" alt="avatar" />
-      vkhanhqui
-    </a>
   </div>
 </div>
 
@@ -443,31 +436,5 @@
   button.danger {
     background: var(--figma-color-bg-danger, #f24822);
     color: var(--figma-color-text-ondanger, #ffffff);
-  }
-
-  .footer {
-    display: flex;
-    align-items: center;
-    padding-top: 8px;
-    border-top: 1px solid var(--figma-color-border, #444444);
-  }
-
-  .author {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    text-decoration: none;
-    color: var(--figma-color-text-secondary, #b3b3b3);
-    font-size: 11px;
-  }
-
-  .author:hover {
-    color: var(--figma-color-text, #ffffff);
-  }
-
-  .author img {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
   }
 </style>
