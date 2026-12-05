@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyProps, splitParentDependent, type SetEnv } from "../src/set-props.ts";
+import { applyProps, splitParentDependent, splitVariantProps, findMatchingVariant, applyNestedProps, type SetEnv } from "../src/set-props.ts";
 import { hexToPaint, hexToRgba, gradientPaint } from "../src/color.ts";
 import { QueryResult, renderTree } from "../src/query-result.ts";
 import { node, sized } from "./helpers.ts";
@@ -201,4 +201,113 @@ test("fillColor / strokeColor from the typed tools work in node.set too", () => 
   assert.equal(n.fills[0].type, "SOLID");
   assert.deepEqual(n.fills[0].color, { r: 1, g: 0, b: 0 });
   assert.deepEqual(n.strokes, []);
+});
+
+test("variant props apply before width/height and texts; other props apply after", async () => {
+  const events: string[] = [];
+  const labelLayer: any = node("TEXT", {
+    name: "Label",
+    characters: "Default",
+    fontName: { family: "Inter", style: "Regular" },
+    getRangeAllFontNames: () => [{ family: "Inter", style: "Regular" }],
+  });
+  const inst: any = node("INSTANCE", {
+    componentProperties: {
+      Size: { type: "VARIANT" },
+      "ShowIcon#1:2": { type: "BOOLEAN" },
+    },
+  }, [labelLayer]);
+  inst.setProperties = (p: any) => {
+    events.push(`props:${Object.keys(p).join(",")}`);
+    if ("Size" in p) {
+      // Simulate variant switch resetting text
+      labelLayer.characters = "VariantDefault";
+    }
+  };
+  inst.resize = (w: number, h: number) => {
+    events.push(`resize:${w}x${h}`);
+  };
+  const { env, run } = makeEnv();
+  applyProps(inst, {
+    width: 200,
+    height: 40,
+    props: { Size: "lg", ShowIcon: true },
+    texts: { Label: "Save" },
+  }, env);
+  await run();
+  assert.deepEqual(events, ["props:Size", "resize:200x40", "props:ShowIcon#1:2"]);
+  assert.equal(labelLayer.characters, "Save");
+});
+
+test("findMatchingVariant picks exact or partial variant from COMPONENT_SET", () => {
+  const v1 = { id: "1:1", name: "Size=sm, Variant=filled", variantProperties: { Size: "sm", Variant: "filled" } };
+  const v2 = { id: "1:2", name: "Size=lg, Variant=filled", variantProperties: { Size: "lg", Variant: "filled" } };
+  const v3 = { id: "1:3", name: "Size=lg, Variant=outline", variantProperties: { Size: "lg", Variant: "outline" } };
+  const set = {
+    name: "Button",
+    defaultVariant: v1,
+    componentPropertyDefinitions: {
+      Size: { type: "VARIANT" },
+      Variant: { type: "VARIANT" },
+      "Label#2:1": { type: "TEXT" },
+    },
+    children: [v1, v2, v3],
+  };
+  assert.equal(findMatchingVariant(set, { Size: "lg", Label: "Hi" }), v2);
+  assert.equal(findMatchingVariant(set, { Size: "lg", Variant: "outline" }), v3);
+  assert.equal(findMatchingVariant(set, { Label: "Hi" }), v1);
+  assert.throws(() => findMatchingVariant(set, { Size: "xl" }), /No variant in "Button" matching Size=xl/);
+});
+
+test("applyNestedProps resolves exposedInstances first, then nested INSTANCE descendants", async () => {
+  const iconText = node("TEXT", { name: "Glyph", characters: "x", fontName: { family: "Inter", style: "Regular" } });
+  const exposedIcon: any = node("INSTANCE", {
+    name: "LeadingIcon",
+    componentProperties: { Name: { type: "VARIANT" } },
+  }, [iconText]);
+  const exposedSet: any[] = [];
+  exposedIcon.setProperties = (p: any) => exposedSet.push(p);
+
+  const deepBadgeText = node("TEXT", {
+    name: "Count",
+    characters: "0",
+    fontName: { family: "Inter", style: "Regular" },
+    getRangeAllFontNames: () => [{ family: "Inter", style: "Regular" }],
+  });
+  const deepBadge: any = node("INSTANCE", {
+    name: "Badge",
+    componentProperties: { Tone: { type: "VARIANT" } },
+  }, [deepBadgeText]);
+  const badgeSet: any[] = [];
+  deepBadge.setProperties = (p: any) => badgeSet.push(p);
+
+  const root: any = node("INSTANCE", {
+    name: "Card",
+    exposedInstances: [exposedIcon],
+  }, [deepBadge]);
+
+  const { env, run } = makeEnv();
+  applyNestedProps(root, {
+    LeadingIcon: { props: { Name: "check" } },
+    Badge: { props: { Tone: "green" }, texts: { Count: "5" } },
+  }, env);
+  await run();
+
+  assert.deepEqual(exposedSet, [{ Name: "check" }]);
+  assert.deepEqual(badgeSet, [{ Tone: "green" }]);
+  assert.equal(deepBadgeText.characters, "5");
+  assert.throws(() => applyNestedProps(root, { Missing: { props: {} } }, env), /no nested instance named "Missing".*LeadingIcon/);
+});
+
+test("variableModes defers setVariableMode calls", async () => {
+  const n = sized("FRAME");
+  const { env, run } = makeEnv();
+  const applied: string[] = [];
+  env.setVariableMode = async (node, colId, modeId) => {
+    applied.push(`${node.id}:${colId}=${modeId}`);
+  };
+  applyProps(n, { variableModes: { "VC:1": "M:2" } }, env);
+  assert.deepEqual(applied, []);
+  await run();
+  assert.deepEqual(applied, [`${n.id}:VC:1=M:2`]);
 });

@@ -215,3 +215,14 @@ test("mask node in create_tree", () => {
   assert.equal(m.opts.maskType, "LUMINANCE");
   assert.equal(m.opts.blendMode, "MULTIPLY");
 });
+
+test("instance node carries props and nestedProps into the plan", () => {
+  const { t } = build({
+    type: "instance",
+    componentId: "10:1",
+    props: { Variant: "filled" },
+    nestedProps: { Icon: { props: { Name: "check" } } },
+  });
+  assert.deepEqual(t.root.opts.props, { Variant: "filled" });
+  assert.deepEqual(t.root.opts.nestedProps, { Icon: { props: { Name: "check" } } });
+});

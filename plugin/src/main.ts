@@ -1,6 +1,6 @@
 // Plugin core — entry point, UI bootstrap, and request dispatch.
 
-import { handleReadRequest } from "./read-handlers";
+import { handleReadRequest, clearComponentScanCache } from "./read-handlers";
 import { handleWriteRequest } from "./write-handlers";
 import { handleTypedRequest } from "./typed-tools";
 import { handleLintRequest } from "./lint-handler";
@@ -54,17 +54,28 @@ const handleRequest = async (request: any) => {
         );
       const code = request.params && request.params.code;
       if (typeof code !== "string" || code.trim() === "") throw new Error("code is required");
+      let data: unknown;
+      try {
+        data = await runExclusive(() => runUserCode(code));
+      } finally {
+        // A script may have changed the document before failing.
+        clearComponentScanCache();
+      }
       return {
         type: request.type,
         requestId: request.requestId,
-        data: await runExclusive(() => runUserCode(code)),
+        data,
       };
     }
+    // Reads keep the component scan cache; writes clear it so the next search sees the change.
+    const readResult = await handleReadRequest(request);
+    if (readResult !== null) return readResult;
+    const lintResult = await handleLintRequest(request);
+    if (lintResult !== null) return lintResult;
     // Writes share use_figma's queue: the typed tools run the $fig engine under a call context.
-    const result =
-      (await handleReadRequest(request)) ??
-      (await handleLintRequest(request)) ??
-      (await runExclusive(async () => {
+    let result: any;
+    try {
+      result = await runExclusive(async () => {
         // A long create_tree reports built nodes, so the server keeps waiting while it moves.
         beginProgress(call.requestId, (message) => {
           queue.touch(call.requestId, PROGRESS_TIMEOUT_MS);
@@ -76,7 +87,10 @@ const handleRequest = async (request: any) => {
         } finally {
           endProgress(call.requestId);
         }
-      }));
+      });
+    } finally {
+      clearComponentScanCache();
+    }
     if (result === null)
       throw new Error(`Unknown request type: ${request.type}`);
     return result;

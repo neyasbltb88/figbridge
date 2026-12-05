@@ -154,6 +154,75 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeID)
 		}
 
+	case "search_design_system":
+		rawQueries, hasQueries := params["queries"]
+		_, hasQuery := params["query"].(string)
+		if !hasQueries && !hasQuery {
+			return "queries or query is required"
+		}
+		if hasQueries {
+			list, ok := rawQueries.([]interface{})
+			if !ok || len(list) == 0 {
+				return "queries must be a non-empty array of {entity, query}"
+			}
+			for i, item := range list {
+				m, ok := item.(map[string]interface{})
+				if !ok {
+					return fmt.Sprintf("queries[%d] must be an object", i)
+				}
+				entity, _ := m["entity"].(string)
+				switch entity {
+				case "component", "variable", "style":
+				default:
+					return fmt.Sprintf("queries[%d].entity must be component, variable, or style, got: %q", i, entity)
+				}
+				if _, ok := m["query"].(string); !ok {
+					return fmt.Sprintf("queries[%d].query must be a string", i)
+				}
+			}
+		}
+		if v, ok := params["includeLibraryKeys"]; ok {
+			list, isList := v.([]interface{})
+			if !isList || len(toStringSlice(list)) != len(list) {
+				return "includeLibraryKeys must be a list of strings"
+			}
+		}
+		for _, k := range []string{"includeComponents", "includeVariables", "includeStyles"} {
+			if v, ok := params[k]; ok {
+				if _, isBool := v.(bool); !isBool {
+					return fmt.Sprintf("%s must be true or false", k)
+				}
+			}
+		}
+		if msg := optionalID(params, "pageId"); msg != "" {
+			return msg
+		}
+		if v, ok := params["limit"]; ok {
+			if f, isNum := v.(float64); !isNum || f <= 0 {
+				return "limit must be a positive number"
+			}
+		}
+
+	case "get_local_components":
+		if v, ok := params["query"]; ok {
+			if _, isStr := v.(string); !isStr {
+				return "query must be a string"
+			}
+		}
+		if msg := optionalID(params, "pageId"); msg != "" {
+			return msg
+		}
+		if v, ok := params["limit"]; ok {
+			if f, isNum := v.(float64); !isNum || f <= 0 {
+				return "limit must be a positive number"
+			}
+		}
+		if v, ok := params["includeVariants"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "includeVariants must be true or false"
+			}
+		}
+
 	case "get_design_context":
 		if nodeID, ok := params["nodeId"].(string); ok && nodeID != "" && !ValidNodeID(nodeID) {
 			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeID)
@@ -168,6 +237,11 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			case "minimal", "compact", "full":
 			default:
 				return fmt.Sprintf("detail must be minimal, compact, or full, got: %s", detail)
+			}
+		}
+		if v, ok := params["expandInstances"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "expandInstances must be true or false"
 			}
 		}
 
@@ -454,6 +528,11 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if msg := validateCommonVisualProps(params, false); msg != "" {
 			return msg
 		}
+		if np, ok := params["nestedProps"]; ok {
+			if msg := validateNestedProps(np); msg != "" {
+				return msg
+			}
+		}
 
 	case "reparent_nodes":
 		if msg := idsRequired(nodeIDs, "nodeIds"); msg != "" {
@@ -506,9 +585,20 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return `items must be a list of objects like {"texts": {"Title": "…"}}`
 			}
 			for i, it := range list {
-				if _, ok := it.(map[string]interface{}); !ok {
+				m, ok := it.(map[string]interface{})
+				if !ok {
 					return fmt.Sprintf(`items[%d] must be an object like {"texts": {"Title": "…"}}`, i)
 				}
+				if np, hasNP := m["nestedProps"]; hasNP {
+					if msg := validateNestedProps(np); msg != "" {
+						return fmt.Sprintf("items[%d].%s", i, msg)
+					}
+				}
+			}
+		}
+		if np, ok := params["nestedProps"]; ok {
+			if msg := validateNestedProps(np); msg != "" {
+				return msg
 			}
 		}
 		if msg := validateCommonVisualProps(params, true); msg != "" {
@@ -522,8 +612,14 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		}
 		_, hasProps := params["props"].(map[string]interface{})
 		_, hasTexts := params["texts"].(map[string]interface{})
-		if !hasProps && !hasTexts {
-			return `pass props {"Property": value} and/or texts {"Layer name": "text"}`
+		np, hasNested := params["nestedProps"]
+		if hasNested {
+			if msg := validateNestedProps(np); msg != "" {
+				return msg
+			}
+		}
+		if !hasProps && !hasTexts && !hasNested {
+			return `pass props {"Property": value}, texts {"Layer name": "text"}, and/or nestedProps`
 		}
 
 	case "combine_as_variants":
@@ -822,6 +918,63 @@ func validateCommonVisualProps(params map[string]interface{}, creating bool) str
 		if creating {
 			if im, _ := params["isMask"].(bool); !im {
 				return "maskType requires isMask: true"
+			}
+		}
+	}
+	if fv, ok := params["fillVariable"]; ok {
+		s, isStr := fv.(string)
+		if !isStr || s == "" {
+			return "fillVariable must be a variable name or id"
+		}
+		for _, other := range []string{"fillColor", "fills", "fillStyle"} {
+			if _, conflict := params[other]; conflict {
+				return fmt.Sprintf("fillVariable cannot be combined with %s", other)
+			}
+		}
+	}
+	if sv, ok := params["strokeVariable"]; ok {
+		s, isStr := sv.(string)
+		if !isStr || s == "" {
+			return "strokeVariable must be a variable name or id"
+		}
+		for _, other := range []string{"strokeColor", "strokes", "strokeStyle"} {
+			if _, conflict := params[other]; conflict {
+				return fmt.Sprintf("strokeVariable cannot be combined with %s", other)
+			}
+		}
+	}
+	if vm, ok := params["variableModes"]; ok {
+		m, isMap := vm.(map[string]interface{})
+		if !isMap {
+			return `variableModes must be an object {"Collection": "Mode"}`
+		}
+		for col, rawMode := range m {
+			if s, isStr := rawMode.(string); !isStr || s == "" {
+				return fmt.Sprintf("variableModes[%q] must be a mode name or id", col)
+			}
+		}
+	}
+	return ""
+}
+
+func validateNestedProps(v interface{}) string {
+	m, ok := v.(map[string]interface{})
+	if !ok {
+		return `nestedProps must be an object {"Nested instance name": {"props": ..., "texts": ...}}`
+	}
+	for k, rawSpec := range m {
+		spec, ok := rawSpec.(map[string]interface{})
+		if !ok {
+			return fmt.Sprintf("nestedProps[%q] must be an object {props?, texts?}", k)
+		}
+		if p, hasP := spec["props"]; hasP {
+			if _, ok := p.(map[string]interface{}); !ok {
+				return fmt.Sprintf("nestedProps[%q].props must be an object", k)
+			}
+		}
+		if t, hasT := spec["texts"]; hasT {
+			if _, ok := t.(map[string]interface{}); !ok {
+				return fmt.Sprintf("nestedProps[%q].texts must be an object", k)
 			}
 		}
 	}

@@ -22,16 +22,24 @@ const textPropertyCount = (comp: any) => {
   }
 };
 
-const componentInfo = (comp: any): LComponent => ({
+const pageOf = (node: any): any => {
+  let cur = node;
+  while (cur && cur.type !== "PAGE") cur = cur.parent;
+  return cur || null;
+};
+
+const componentInfo = (comp: any, external = false): LComponent => ({
   id: comp.id,
   name: comp.name,
   hasText: !!comp.findOne((n: any) => n.type === "TEXT"),
   textProperties: textPropertyCount(comp),
+  ...(external ? { external: true } : {}),
 });
 
 const snapshot = async (root: any) => {
   let count = 0;
   let truncated = false;
+  const rootPage = pageOf(root);
   const components = new Map<string, LComponent>();
   const snap = async (node: any, parentAuto: boolean): Promise<LNode | null> => {
     if (count >= MAX_NODES) {
@@ -93,7 +101,8 @@ const snapshot = async (root: any) => {
       const main = await node.getMainComponentAsync();
       if (main) {
         out.mainComponentId = main.parent && main.parent.type === "COMPONENT_SET" ? main.parent.id : main.id;
-        if (!components.has(out.mainComponentId!)) components.set(out.mainComponentId!, componentInfo(main));
+        const external = Boolean(main.remote) || (rootPage !== null && pageOf(main) !== rootPage);
+        if (!components.has(out.mainComponentId!)) components.set(out.mainComponentId!, componentInfo(main, external));
       }
       return out; // its insides come from the component
     }

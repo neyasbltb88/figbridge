@@ -92,7 +92,10 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 			mcp.Description("How many levels deep to traverse (default 2)"),
 		),
 		mcp.WithString("detail",
-			mcp.Description("Property verbosity: minimal (id/name/type/bounds only), compact (+fills/strokes/opacity/layout), full (everything, default)"),
+			mcp.Description("Property verbosity: minimal (id/name/type/bounds only), compact (+fills/strokes/opacity/layout, instances collapsed by default), full (everything, default)"),
+		),
+		mcp.WithBoolean("expandInstances",
+			mcp.Description("Override instance child traversal: true expands instances even in compact mode, false collapses them even in full mode"),
 		),
 	)...), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		params := map[string]interface{}{}
@@ -104,6 +107,9 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		}
 		if det, ok := req.GetArguments()["detail"].(string); ok && det != "" {
 			params["detail"] = det
+		}
+		if exp, ok := req.GetArguments()["expandInstances"].(bool); ok {
+			params["expandInstances"] = exp
 		}
 		resp, err := node.Send(ctx, "get_design_context", nil, params)
 		return renderResponse(resp, err)
@@ -202,7 +208,7 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 	), makeHandler(node, "get_styles", nil, nil))
 
 	s.AddTool(mcp.NewTool("get_variable_defs", withNativeParams(
-		mcp.WithDescription("Without nodeId: all local variable definitions — collections, modes, and values. With nodeId: the variables and styles that node's subtree actually uses, by name, with resolved values."),
+		mcp.WithDescription("Without nodeId: all local variable definitions (and connected team library variable collections, when accessible) — collections, modes, and values. With nodeId: the variables and styles that node's subtree actually uses, by name, with resolved values."),
 		mcp.WithString("nodeId",
 			mcp.Description("Optional node ID, e.g. '4029:12345'"),
 		),
@@ -215,9 +221,79 @@ func registerReadTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewTool("search_design_system", withNativeParams(
+		mcp.WithDescription("Search components, styles, and variables across the open Figma file (and connected team library variable collections, when accessible). Groups variants under their COMPONENT_SET with full property definitions so responses stay compact."),
+		mcp.WithArray("queries",
+			mcp.Description("List of {entity: \"component\" | \"variable\" | \"style\", query: string} search queries"),
+			mcp.Items(map[string]any{"type": "object"}),
+		),
+		mcp.WithArray("includeLibraryKeys",
+			mcp.Description("Optional team library keys (accepted for native MCP compatibility)"),
+			mcp.WithStringItems(),
+		),
+		mcp.WithString("query",
+			mcp.Description("Shorthand search string applied across entities when queries is omitted"),
+		),
+		mcp.WithBoolean("includeComponents",
+			mcp.Description("Include components when using shorthand query (default true)"),
+		),
+		mcp.WithBoolean("includeVariables",
+			mcp.Description("Include variables when using shorthand query (default true)"),
+		),
+		mcp.WithBoolean("includeStyles",
+			mcp.Description("Include styles when using shorthand query (default true)"),
+		),
+		mcp.WithString("pageId",
+			mcp.Description("Optional page ID to scope component search, e.g. '0:1'"),
+		),
+		mcp.WithNumber("limit",
+			mcp.Description("Maximum results per entity (default 30, max 100)"),
+		),
+	)...), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		params := map[string]interface{}{}
+		for _, k := range []string{"queries", "includeLibraryKeys", "query", "includeComponents", "includeVariables", "includeStyles", "pageId", "limit"} {
+			if v, ok := args[k]; ok {
+				params[k] = v
+			}
+		}
+		normalizeIDs(nil, params)
+		if msg := ValidateRPC("search_design_system", nil, params); msg != "" {
+			return mcp.NewToolResultError(msg), nil
+		}
+		resp, err := node.Send(ctx, "search_design_system", nil, params)
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("get_local_components",
-		mcp.WithDescription("Get all components defined in the current Figma file."),
-	), makeHandler(node, "get_local_components", nil, nil))
+		mcp.WithDescription("Get components defined in the current Figma file. By default returns COMPONENT_SETs and standalone COMPONENTs with their property definitions (includeVariants=false) so large UI kits stay under the 256 KiB limit."),
+		mcp.WithString("query",
+			mcp.Description("Optional name/description filter (case-insensitive)"),
+		),
+		mcp.WithString("pageId",
+			mcp.Description("Optional page ID to scope the scan, e.g. '0:1'"),
+		),
+		mcp.WithNumber("limit",
+			mcp.Description("Maximum components to return (default 50, max 200)"),
+		),
+		mcp.WithBoolean("includeVariants",
+			mcp.Description("Include individual variant COMPONENTs inside COMPONENT_SETs (default false)"),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		params := map[string]interface{}{}
+		for _, k := range []string{"query", "pageId", "limit", "includeVariants"} {
+			if v, ok := args[k]; ok {
+				params[k] = v
+			}
+		}
+		normalizeIDs(nil, params)
+		if msg := ValidateRPC("get_local_components", nil, params); msg != "" {
+			return mcp.NewToolResultError(msg), nil
+		}
+		resp, err := node.Send(ctx, "get_local_components", nil, params)
+		return renderResponse(resp, err)
+	})
 
 	s.AddTool(mcp.NewTool("get_annotations",
 		mcp.WithDescription("Get all dev-mode annotations in the current document or on a specific node."),

@@ -277,3 +277,14 @@ test("components: false disables A6/A7 checks and sets max score to 46", () => {
   assert.equal(withoutComps.score.parts.A6, undefined);
   assert.equal(withoutComps.score.parts.A7, undefined);
 });
+
+test("external UI-kit components skip component-without-properties (A7)", () => {
+  const root = L("FRAME", [0, 0, 400, 100], { name: "Screen", layoutMode: "HORIZONTAL" });
+  const ext = lint(root, [{ id: "9:10", name: "Mantine/Button", hasText: true, textProperties: 0, external: true }]);
+  assert.equal(ext.counts["component-without-properties"], undefined);
+  assert.equal(ext.score.parts.A7, 5);
+
+  const local = lint(root, [{ id: "9:11", name: "LocalCard", hasText: true, textProperties: 0 }]);
+  assert.equal(local.counts["component-without-properties"], 1);
+  assert.equal(local.score.parts.A7, 0);
+});

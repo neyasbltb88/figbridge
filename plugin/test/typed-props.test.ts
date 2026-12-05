@@ -191,3 +191,56 @@ test("blendMode, isMask and maskType normalize and validate", () => {
   const upd = normalizeTyped({ maskType: "VECTOR" }, { nodeType: "RECTANGLE", creating: false }, env).props;
   assert.equal(upd.maskType, "VECTOR");
 });
+
+test("nestedProps is allowed on INSTANCE and validated", () => {
+  const p = create("INSTANCE", {
+    props: { Variant: "filled" },
+    nestedProps: { LeadingIcon: { props: { Name: "plus" }, texts: { Label: "Add" } } },
+  });
+  assert.deepEqual(p.nestedProps, { LeadingIcon: { props: { Name: "plus" }, texts: { Label: "Add" } } });
+  assert.throws(() => create("FRAME", { nestedProps: {} }), /not a property of FRAME/);
+  assert.throws(() => create("INSTANCE", { nestedProps: [] }), /nestedProps must be an object/);
+  assert.throws(() => create("INSTANCE", { nestedProps: { Icon: { props: "bad" } } }), /nestedProps\["Icon"\]\.props must be an object/);
+});
+
+test("fillVariable, strokeVariable and variableModes resolve and validate conflicts", () => {
+  const varEnv = {
+    hexToRgba,
+    resolveVariable: (kind: "COLOR", ref: string) => {
+      if (ref === "bg/primary") return "V:1";
+      if (ref === "border/subtle") return "V:2";
+      throw new Error(`No local ${kind} variable "${ref}"`);
+    },
+    resolveVariableMode: (col: string, mode: string) => {
+      if (col === "Theme" && mode === "Dark") return { collectionId: "VC:1", modeId: "M:2" };
+      throw new Error(`Unknown mode ${col}:${mode}`);
+    },
+  };
+  const p = normalizeTyped(
+    {
+      fillVariable: "bg/primary",
+      strokeVariable: "border/subtle",
+      strokeBottomWeight: 1,
+      variableModes: { Theme: "Dark" },
+    },
+    { nodeType: "FRAME", creating: true },
+    varEnv,
+  ).props;
+  assert.deepEqual(p.fills, [{ type: "SOLID", color: { _type: "variable", id: "V:1" } }]);
+  assert.deepEqual(p.strokes, [{ type: "SOLID", color: { _type: "variable", id: "V:2" } }]);
+  assert.equal(p.strokeBottomWeight, 1);
+  assert.deepEqual(p.variableModes, { "VC:1": "M:2" });
+
+  assert.throws(
+    () => normalizeTyped({ fillVariable: "bg/primary", fillColor: "#fff" }, { nodeType: "FRAME", creating: true }, varEnv),
+    /give only one of/,
+  );
+  assert.throws(
+    () => normalizeTyped({ strokeVariable: "border/subtle", strokeStyle: "S:1" }, { nodeType: "FRAME", creating: true }, varEnv),
+    /give only one of/,
+  );
+  assert.throws(
+    () => normalizeTyped({ variableModes: "Dark" }, { nodeType: "FRAME", creating: true }, varEnv),
+    /variableModes must be an object/,
+  );
+});

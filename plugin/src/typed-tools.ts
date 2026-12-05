@@ -71,11 +71,15 @@ const STYLE_GETTERS: Record<string, () => Promise<BaseStyle[]>> = {
   EFFECT: () => figma.getLocalEffectStylesAsync(),
 };
 
-// Normalize env; local styles are loaded only when the input names one.
+// Normalize env; local styles, variables and collections are loaded only when the input names one.
 const typedEnv = async (input: any): Promise<NormalizeEnv> => {
   const text = JSON.stringify(input || {});
   const styles: Record<string, BaseStyle[]> = {};
   if (/Style"\s*:/.test(text)) for (const kind of Object.keys(STYLE_GETTERS)) styles[kind] = await STYLE_GETTERS[kind]();
+  const colorVars: Variable[] = /Variable"\s*:/.test(text) ? await figma.variables.getLocalVariablesAsync("COLOR") : [];
+  const collections: VariableCollection[] = /variableModes"\s*:/.test(text)
+    ? await figma.variables.getLocalVariableCollectionsAsync()
+    : [];
   return {
     hexToRgba,
     resolveStyle: (kind, ref) => {
@@ -89,6 +93,40 @@ const typedEnv = async (input: any): Promise<NormalizeEnv> => {
           (near.length ? ` — did you mean "${near[0]}"?` : "") +
           ` Local ${kind.toLowerCase()} styles: ${names.slice(0, 30).join(", ") || "none"} (create_style makes one).`,
       );
+    },
+    resolveVariable: (kind, ref) => {
+      const found = colorVars.find((v) => v.id === ref) || colorVars.find((v) => v.name === ref);
+      if (found) return found.id;
+      const names = colorVars.map((v) => v.name);
+      const near = closest(ref, names);
+      throw new Error(
+        `No local ${kind.toLowerCase()} variable "${ref}"` +
+          (near.length ? ` — did you mean "${near[0]}"?` : "") +
+          ` Local ${kind.toLowerCase()} variables: ${names.slice(0, 30).join(", ") || "none"}.`,
+      );
+    },
+    resolveVariableMode: (collectionRef, modeRef) => {
+      const col = collections.find((c) => c.id === collectionRef) || collections.find((c) => c.name === collectionRef);
+      if (!col) {
+        const names = collections.map((c) => c.name);
+        const near = closest(collectionRef, names);
+        throw new Error(
+          `No local variable collection "${collectionRef}"` +
+            (near.length ? ` — did you mean "${near[0]}"?` : "") +
+            ` Local collections: ${names.slice(0, 20).join(", ") || "none"}.`,
+        );
+      }
+      const mode = col.modes.find((m) => m.modeId === modeRef) || col.modes.find((m) => m.name === modeRef);
+      if (!mode) {
+        const modeNames = col.modes.map((m) => m.name);
+        const near = closest(modeRef, modeNames);
+        throw new Error(
+          `Collection "${col.name}" has no mode "${modeRef}"` +
+            (near.length ? ` — did you mean "${near[0]}"?` : "") +
+            ` Modes: ${modeNames.join(", ") || "none"}.`,
+        );
+      }
+      return { collectionId: col.id, modeId: mode.modeId };
     },
   };
 };
@@ -517,7 +555,7 @@ const propertyKeys = (comp: any) => {
   return keys;
 };
 
-const INSTANCE_FIELDS = ["name", "x", "y", "texts", "props", "layoutSizingHorizontal", "layoutSizingVertical", "layoutPositioning", "width", "height", "visible"];
+const INSTANCE_FIELDS = ["name", "x", "y", "texts", "props", "nestedProps", "layoutSizingHorizontal", "layoutSizingVertical", "layoutPositioning", "width", "height", "visible"];
 
 const createInstances = async (p: any) => {
   if (!p.componentId) throw new Error("componentId is required");
@@ -532,6 +570,7 @@ const createInstances = async (p: any) => {
     const t = Object.assign({}, base, omit(item, ["type", "componentId"]));
     if (item.texts && base.texts) t.texts = Object.assign({}, base.texts, item.texts);
     if (item.props && base.props) t.props = Object.assign({}, base.props, item.props);
+    if (item.nestedProps && base.nestedProps) t.nestedProps = Object.assign({}, base.nestedProps, item.nestedProps);
     return t;
   });
   const { builds, warnings } = await runTrees({ trees, parentId: p.parentId, index: p.index, flat: true });
@@ -782,6 +821,7 @@ export const handleTypedRequest = async (request: any): Promise<any | null> => {
       const typed: any = {};
       if (p.props !== undefined) typed.props = p.props;
       if (p.texts !== undefined) typed.texts = p.texts;
+      if (p.nestedProps !== undefined) typed.nestedProps = p.nestedProps;
       data = await updateNodes(ids(request), typed, "INSTANCE");
       break;
     }

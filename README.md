@@ -397,7 +397,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `get_selection` | Currently selected nodes |
 | `get_node` | Single node by ID |
 | `get_nodes_info` | Multiple nodes by ID |
-| `get_design_context` | Depth-limited tree of a node (`nodeId`), the selection or the page, with `detail` level (`minimal`/`compact`/`full`); shows auto-layout, sizing, image and gradient fills |
+| `get_design_context` | Depth-limited tree of a node (`nodeId`), the selection or the page, with `detail` level (`minimal`/`compact`/`full`) and `expandInstances`; shows auto-layout, sizing, component metadata, bound variables |
 | `search_nodes` | Find nodes by name substring and/or type within a subtree |
 | `scan_text_nodes` | All text nodes in a subtree |
 | `scan_nodes_by_types` | Nodes matching given type list |
@@ -409,7 +409,8 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 |------|-------------|
 | `get_styles` | Paint, text, effect, and grid styles |
 | `get_variable_defs` | Variable collections and values; with `nodeId` — the variables and styles that subtree uses |
-| `get_local_components` | All components + component sets with variant properties |
+| `search_design_system` | Search components (grouped by `COMPONENT_SET` with properties), styles, and variables (local + team library) |
+| `get_local_components` | Components in the file (`COMPONENT_SET` + standalone `COMPONENT` with property definitions by default; supports `query`, `pageId`, `limit`, `includeVariants`) |
 | `get_annotations` | Dev-mode annotations |
 | `get_fonts` | All fonts used on the current page, sorted by frequency |
 | `get_reactions` | Prototype/interaction reactions on a node |

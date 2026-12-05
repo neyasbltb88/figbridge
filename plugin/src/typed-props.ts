@@ -35,6 +35,10 @@ export type NormalizeEnv = {
   hexToRgba(hex: string): { r: number; g: number; b: number; a: number };
   // A style name or id → style id; throws with the known names when missing.
   resolveStyle?(kind: "PAINT" | "TEXT" | "EFFECT", ref: string): string;
+  // A local variable name or id → variable id; throws with the known names when missing.
+  resolveVariable?(kind: "COLOR", ref: string): string;
+  // Collection (name or id) + mode (name or id) → { collectionId, modeId }.
+  resolveVariableMode?(collectionRef: string, modeRef: string): { collectionId: string; modeId: string };
 };
 
 export type Normalized = { props: Record<string, any>; fonts: FontRef[] };
@@ -89,9 +93,11 @@ const COMMON_KEYS = [
   "fillColor",
   "fills",
   "fillStyle",
+  "fillVariable",
   "strokeColor",
   "strokes",
   "strokeStyle",
+  "strokeVariable",
   "strokeWeight",
   "strokeAlign",
   "strokeTopWeight",
@@ -125,6 +131,7 @@ const FRAME_KEYS = [
   "paddingLeft",
   "clipsContent",
   "texts",
+  "variableModes",
 ];
 const TEXT_KEYS = [
   "text",
@@ -143,7 +150,7 @@ const TEXT_KEYS = [
   "textStyle",
   "ranges",
 ];
-const INSTANCE_KEYS = ["props"];
+const INSTANCE_KEYS = ["props", "nestedProps"];
 
 export const allowedKeys = (nodeType: string) => {
   switch (nodeType) {
@@ -156,6 +163,8 @@ export const allowedKeys = (nodeType: string) => {
       return COMMON_KEYS.concat(CORNER_KEYS, FRAME_KEYS, INSTANCE_KEYS);
     case "RECTANGLE":
       return COMMON_KEYS.concat(CORNER_KEYS);
+    case "SECTION":
+      return COMMON_KEYS.concat(["variableModes"]);
     default:
       return COMMON_KEYS;
   }
@@ -544,17 +553,30 @@ export const normalizeTyped = (input: Record<string, any>, ctx: NormalizeCtx, en
   }
 
   // Paints.
-  if (has("fillColor") && has("fills")) fail('give either "fillColor" or "fills", not both');
+  const fillConflictCount = [has("fillColor"), has("fills"), has("fillStyle"), has("fillVariable")].filter(Boolean).length;
+  if (fillConflictCount > 1) fail('give only one of "fillColor", "fills", "fillStyle", or "fillVariable"');
   if (has("fillColor")) props.fills = paintsOf("fillColor", p.fillColor, env);
   else if (has("fills")) props.fills = paintsOf("fills", p.fills, env);
-  else if (ctx.creating && (type === "FRAME" || type === "COMPONENT") && ctx.nested) props.fills = [];
+  else if (has("fillVariable")) {
+    if (typeof p.fillVariable !== "string" || !p.fillVariable) fail("fillVariable must be a variable name or id");
+    if (!env.resolveVariable) fail("fillVariable is not available here");
+    const varId = env.resolveVariable("COLOR", p.fillVariable);
+    props.fills = [{ type: "SOLID", color: { _type: "variable", id: varId } }];
+  } else if (ctx.creating && (type === "FRAME" || type === "COMPONENT") && ctx.nested) props.fills = [];
   if (has("fillStyle")) {
     if (!env.resolveStyle) fail("fillStyle is not available here");
     props.fillStyleId = env.resolveStyle!("PAINT", String(p.fillStyle));
   }
-  if (has("strokeColor") && has("strokes")) fail('give either "strokeColor" or "strokes", not both');
+  const strokeConflictCount = [has("strokeColor"), has("strokes"), has("strokeStyle"), has("strokeVariable")].filter(Boolean).length;
+  if (strokeConflictCount > 1) fail('give only one of "strokeColor", "strokes", "strokeStyle", or "strokeVariable"');
   if (has("strokeColor")) props.strokes = paintsOf("strokeColor", p.strokeColor, env);
   else if (has("strokes")) props.strokes = paintsOf("strokes", p.strokes, env);
+  else if (has("strokeVariable")) {
+    if (typeof p.strokeVariable !== "string" || !p.strokeVariable) fail("strokeVariable must be a variable name or id");
+    if (!env.resolveVariable) fail("strokeVariable is not available here");
+    const varId = env.resolveVariable("COLOR", p.strokeVariable);
+    props.strokes = [{ type: "SOLID", color: { _type: "variable", id: varId } }];
+  }
   if (has("strokeStyle")) {
     if (!env.resolveStyle) fail("strokeStyle is not available here");
     props.strokeStyleId = env.resolveStyle!("PAINT", String(p.strokeStyle));
@@ -564,7 +586,7 @@ export const normalizeTyped = (input: Record<string, any>, ctx: NormalizeCtx, en
   const sides = ["strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"];
   if (sides.some(has)) {
     if (!isFrameLike && type !== "RECTANGLE") fail(`stroke sides apply to frames and rectangles, not ${type}`);
-    if (ctx.creating && !has("strokeColor") && !has("strokes") && !has("strokeStyle"))
+    if (ctx.creating && !has("strokeColor") && !has("strokes") && !has("strokeStyle") && !has("strokeVariable"))
       fail("stroke sides need a strokeColor, e.g. \"strokeColor\": \"#E5E5E5\", \"strokeBottomWeight\": 1");
     // A side that is not given gets 0 on new nodes: "bottom only" means only the bottom.
     for (const k of sides) {
@@ -627,6 +649,34 @@ export const normalizeTyped = (input: Record<string, any>, ctx: NormalizeCtx, en
     if (!p.props || typeof p.props !== "object" || Array.isArray(p.props))
       fail('props must be an object {"Property name": value}');
     props.props = p.props;
+  }
+  if (has("nestedProps")) {
+    if (!p.nestedProps || typeof p.nestedProps !== "object" || Array.isArray(p.nestedProps))
+      fail('nestedProps must be an object {"Nested instance name": {props?, texts?}}');
+    for (const k of Object.keys(p.nestedProps)) {
+      const spec = p.nestedProps[k];
+      if (!spec || typeof spec !== "object" || Array.isArray(spec))
+        fail(`nestedProps["${k}"] must be an object {props?, texts?}`);
+      if (spec.props !== undefined && (!spec.props || typeof spec.props !== "object" || Array.isArray(spec.props)))
+        fail(`nestedProps["${k}"].props must be an object`);
+      if (spec.texts !== undefined && (!spec.texts || typeof spec.texts !== "object" || Array.isArray(spec.texts)))
+        fail(`nestedProps["${k}"].texts must be an object`);
+    }
+    props.nestedProps = p.nestedProps;
+  }
+  if (has("variableModes")) {
+    if (!p.variableModes || typeof p.variableModes !== "object" || Array.isArray(p.variableModes))
+      fail('variableModes must be an object {"Collection": "Mode"}');
+    if (!env.resolveVariableMode) fail("variableModes is not available here");
+    const resolvedModes: Record<string, string> = {};
+    for (const colRef of Object.keys(p.variableModes)) {
+      const modeRef = p.variableModes[colRef];
+      if (typeof modeRef !== "string" || !modeRef)
+        fail(`variableModes["${colRef}"] must be a mode name or id`);
+      const { collectionId, modeId } = env.resolveVariableMode(colRef, modeRef);
+      resolvedModes[collectionId] = modeId;
+    }
+    props.variableModes = resolvedModes;
   }
   return { props, fonts };
 };

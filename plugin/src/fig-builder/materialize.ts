@@ -8,7 +8,7 @@
 // 6. screenshots, after everything else.
 // Kept apart from the JS facade so the typed create_tree tool can feed it a JSON plan.
 
-import { applyProps, splitParentDependent, isStyleHandle } from "../set-props";
+import { applyProps, splitParentDependent, isStyleHandle, splitVariantProps, findMatchingVariant, applyNestedProps } from "../set-props";
 import { toRgba } from "../color";
 import { figmaSetEnv, screenshotNode, ensurePatched } from "../runtime-polyfills";
 import { markMutated, getCallContext } from "../call-context";
@@ -34,6 +34,7 @@ type Flush = {
   deferred: Promise<void>[];
   propTasks: { layer: any; component: PlanNode; kind: string; name: string }[];
   instanceProps: { node: any; props: Record<string, any> }[];
+  nestedProps: { node: any; nestedProps: Record<string, any> }[];
   // Nodes created so far, for progress updates.
   built: number;
 };
@@ -317,7 +318,7 @@ const instanceSource = async (flush: Flush, n: PlanNode) => {
     comp = await figma.getNodeByIdAsync(ref);
     if (!comp) throw new Error(`Component not found: ${ref}`);
   }
-  if (comp.type === "COMPONENT_SET") comp = comp.defaultVariant;
+  if (comp.type === "COMPONENT_SET") comp = findMatchingVariant(comp, n.opts.props);
   if (comp.type !== "COMPONENT") throw new Error(`${describe(n)}: "${comp.name}" is a ${comp.type}, not a component`);
   return comp;
 };
@@ -363,7 +364,9 @@ const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boo
   const env = flushEnv(flush);
   const opts = Object.assign({}, n.opts);
   const instanceProps = opts.props;
+  const nestedProps = opts.nestedProps;
   delete opts.props;
+  delete opts.nestedProps;
   const { own, later } = splitParentDependent(opts);
 
   // Wrappers: children are built where the wrapper goes, then wrapped.
@@ -387,6 +390,12 @@ const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boo
   }
 
   const real = n.nodeType === "INSTANCE" ? (await instanceSource(flush, n)).createInstance() : createBare(n);
+  let remainingInstanceProps = instanceProps;
+  if (n.nodeType === "INSTANCE" && instanceProps) {
+    const { variantProps, otherProps } = splitVariantProps(instanceProps, real.componentProperties);
+    if (Object.keys(variantProps).length) applyProps(real, { props: variantProps }, env);
+    remainingInstanceProps = Object.keys(otherProps).length ? otherProps : undefined;
+  }
   if (n.isAutoLayout) {
     real.layoutMode = own.layoutMode || "HORIZONTAL";
     real.primaryAxisSizingMode = "AUTO";
@@ -407,7 +416,8 @@ const buildNode = async (flush: Flush, n: PlanNode, parentReal: any, isRoot: boo
     while (p && p.nodeType !== "COMPONENT") p = p.parent;
     flush.propTasks.push({ layer: real, component: p!, kind: ref.kind, name: ref.name });
   }
-  if (instanceProps) flush.instanceProps.push({ node: real, props: instanceProps });
+  if (remainingInstanceProps) flush.instanceProps.push({ node: real, props: remainingInstanceProps });
+  if (nestedProps) flush.nestedProps.push({ node: real, nestedProps });
   await reportProgress(flush);
   for (const c of n.children) await buildNode(flush, c, real, false);
   return real;
@@ -582,6 +592,8 @@ const applyComponentProps = async (flush: Flush) => {
   const env = flushEnv(flush);
   for (const { node, props } of flush.instanceProps.splice(0, flush.instanceProps.length))
     applyProps(node, { props: await resolveSwapValues(flush, node, props) }, env);
+  for (const { node, nestedProps } of flush.nestedProps.splice(0, flush.nestedProps.length))
+    applyNestedProps(node, nestedProps, env);
 };
 
 // INSTANCE_SWAP values given as components of the plan ($fig.component handles, or create_tree
@@ -619,7 +631,7 @@ export const materialize = async (builder: PlanBuilder): Promise<FigDoneResult> 
   const warnings = validatePlan(builder);
   const ctx = getCallContext();
   if (ctx) for (const w of warnings) if (ctx.warnings.indexOf(w) < 0) ctx.warnings.push(w);
-  const flush: Flush = { builder, deferred: [], propTasks: [], instanceProps: [], built: 0 };
+  const flush: Flush = { builder, deferred: [], propTasks: [], instanceProps: [], nestedProps: [], built: 0 };
   markMutated();
   builder.flushedOnce = true;
   await collectFonts(flush);

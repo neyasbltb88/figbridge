@@ -28,7 +28,7 @@
 | `get_figjam` | XML + скриншоты FigJam | — | Плагин не работает в FigJam (`editorType: figma, dev`) | Не нужно сейчас |
 | `get_comments` | фильтры по странице, автору, треду | — | Комментарии недоступны в Plugin API | Не нужно (облачное) |
 | `get_libraries` | подключённые и доступные библиотеки | — | Plugin API видит только `teamLibrary` переменные | Не нужно (облачное) |
-| `search_design_system` | текстовый поиск компонентов, переменных, стилей по библиотекам | `search_nodes`, `get_local_components`, `get_styles` | Наши ищут только в текущем файле | Не нужно (облачное); локальный аналог есть |
+| `search_design_system` | текстовый поиск компонентов, переменных, стилей по библиотекам | `search_design_system`, `get_local_components`, `get_styles` | Совпадает по формату (`queries[]`, `includeLibraryKeys`) + шорткаты; ищет локально в файле + переменные `teamLibrary` | Реализован (локально + `teamLibrary`) |
 | `get_code_connect_map` | маппинг инстансов в компоненты кода | — | Code Connect — облачный | Не нужно |
 | `whoami` | email, планы, места | — | — | Не нужно (облачное) |
 

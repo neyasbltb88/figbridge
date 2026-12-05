@@ -8,10 +8,10 @@ description: How to read and analyse a Figma file with figbridge in few, small c
 ## Order
 
 1. `get_metadata` — the file, its pages and the current page; with `nodeId` and `depth` — the cheapest outline of a subtree (ids, names, types, boxes).
-2. `get_design_context` on the selection, a node or the page for properties: `depth` 2 and `detail: "compact"` first (`minimal` — ids, names, types, bounds; `full` — everything). It shows auto-layout, sizing, alignment, paints (images and gradients too) and text settings.
+2. `get_design_context` on the selection, a node or the page for properties: `depth` 2 and `detail: "compact"` first (`minimal` — ids, names, types, bounds; `full` — everything; `compact` collapses instances to `mainComponent`, `componentProperties`, `texts` unless `expandInstances: true`). It shows auto-layout, sizing, alignment, paints (images and gradients too) and text settings.
 3. Find nodes with `search_nodes` (by name or type) or `scan_nodes_by_types`, then read them with `get_nodes_info` — one call for several ids, not `get_node` one by one.
 4. All texts of a subtree at once: `scan_text_nodes`.
-5. The design system, once per task: `get_local_components` (with component sets and variant properties), `get_styles`, `get_variable_defs`, `get_fonts`.
+5. The design system, once per task: `search_design_system` (components, styles, variables by query, grouping variants under sets), `get_local_components`, `get_styles`, `get_variable_defs`, `get_fonts`.
 6. `get_screenshot` last, once, of the node in question — it is the most expensive call.
 
 ## Rules
