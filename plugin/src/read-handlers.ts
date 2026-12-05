@@ -1,9 +1,27 @@
 // Read handlers — all read-only Figma operations.
 // Returns null for unknown request types so the caller can try write handlers next.
 
-import { serializeNode, getBounds, serializeStyles, serializeVariableValue, serializePaints, toHex } from "./serializers";
+import {
+  serializeNode,
+  getBounds,
+  serializeStyles,
+  serializeVariableValue,
+  serializePaints,
+  toHex,
+  serializeDesignSystemFields,
+  collectInstanceTexts,
+  shouldCollapseInstance,
+} from "./serializers";
 import { metadataXml } from "./metadata-xml";
 import { exportWithTimeout, screenshotScale } from "./export-utils";
+import {
+  clampSearchLimit,
+  groupComponentsForSearch,
+  normalizeComponentPropertyDefinitions,
+  normalizeSearchQueries,
+  rankAndFilter,
+  type RawComponentNode,
+} from "./design-system";
 
 const requireNode = async (nodeId: string) => {
   const node = await figma.getNodeByIdAsync(nodeId);
@@ -94,6 +112,155 @@ const collectUsedDefs = async (root: any) => {
   const data: any = { nodeId: root.id, name: root.name, variables, styles };
   if (visited >= MAX_DEFS_NODES) data.truncated = `scanned the first ${MAX_DEFS_NODES} nodes`;
   return data;
+};
+
+const readComponentDefs = (n: any): Record<string, any> | undefined => {
+  if (n.type === "COMPONENT" && n.parent && n.parent.type === "COMPONENT_SET") return undefined;
+  try {
+    return "componentPropertyDefinitions" in n ? n.componentPropertyDefinitions : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+// A component set may carry Figma errors; reading a variant's properties then throws and would
+// abort the scan of the whole file. Leave the field out for such nodes instead.
+const readVariantProperties = (n: any): Record<string, string> | undefined => {
+  try {
+    return "variantProperties" in n ? (n as any).variantProperties : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+// The compact scan keeps only the set's variant names: enough for search, without reading the
+// properties of every variant (thousands of nodes on a real UI kit).
+const readVariantNames = (n: any): string[] | undefined => {
+  try {
+    return n.children.filter((c: any) => c.type === "COMPONENT").map((c: any) => c.name);
+  } catch {
+    return undefined;
+  }
+};
+
+type ScanComponentsOptions = { includeVariants?: boolean };
+
+// A whole-file scan of a large kit takes a while; reuse its compact result for a short time.
+// Any change clears it: the documentchange handler is registered once all pages are loaded
+// (dynamic-page requires figma.loadAllPagesAsync before it), and main.ts clears the cache after
+// a write. The TTL is the fallback for a page-scoped scan made before that.
+const COMPACT_SCAN_CACHE_TTL_MS = 60 * 1000;
+const compactScanCache = new Map<string, { at: number; raw: RawComponentNode[] }>();
+let documentGeneration = 0;
+let documentChangeRegistered = false;
+
+const registerDocumentChange = () => {
+  if (documentChangeRegistered) return;
+  try {
+    figma.on("documentchange", () => {
+      documentGeneration++;
+      compactScanCache.clear();
+    });
+    documentChangeRegistered = true;
+  } catch {
+    // Incremental mode without all pages loaded: the TTL below is the only invalidation.
+  }
+};
+
+// Written requests go through main.ts, which calls this after a successful (or partial) change.
+export const clearComponentScanCache = () => compactScanCache.clear();
+
+const scanRawComponents = async (
+  pageId?: string,
+  requestId?: string,
+  options: ScanComponentsOptions = {},
+): Promise<RawComponentNode[]> => {
+  const includeVariants = options.includeVariants === true;
+  const cacheKey = includeVariants ? null : pageId || "*";
+  if (cacheKey) {
+    const cached = compactScanCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < COMPACT_SCAN_CACHE_TTL_MS) return cached.raw;
+  }
+  // Do not cache a scan that overlapped an edit: its pages may come from two document states.
+  const startGeneration = documentGeneration;
+  let pages: PageNode[];
+  if (pageId) {
+    const target = await requireNode(pageId);
+    if (target.type !== "PAGE") throw new Error(`pageId ${pageId} is a ${target.type}, not a PAGE`);
+    await (target as PageNode).loadAsync();
+    pages = [target as PageNode];
+  } else {
+    // One bulk load instead of page.loadAsync() per page: the latter dominated a cold scan.
+    await figma.loadAllPagesAsync();
+    registerDocumentChange();
+    pages = figma.root.children.slice();
+  }
+  const raw: RawComponentNode[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
+    const nodes = page.findAllWithCriteria({ types: ["COMPONENT", "COMPONENT_SET"] });
+    for (const n of nodes) {
+      // Variants are grouped under their COMPONENT_SET; the compact scan skips them entirely.
+      if (!includeVariants && n.type === "COMPONENT" && n.parent && n.parent.type === "COMPONENT_SET") continue;
+      const variantNames = n.type === "COMPONENT_SET" ? readVariantNames(n) : undefined;
+      raw.push({
+        id: n.id,
+        key: "key" in n ? (n as any).key : undefined,
+        type: n.type as "COMPONENT" | "COMPONENT_SET",
+        name: n.name,
+        description: "description" in n && (n as any).description ? (n as any).description : undefined,
+        parentType: n.parent ? n.parent.type : undefined,
+        parentId: n.parent ? n.parent.id : undefined,
+        page: { id: page.id, name: page.name },
+        width: "width" in n ? (n as any).width : 0,
+        height: "height" in n ? (n as any).height : 0,
+        componentPropertyDefinitions: readComponentDefs(n),
+        variantProperties: includeVariants ? readVariantProperties(n) : undefined,
+        variantCount: n.type === "COMPONENT_SET" && variantNames ? variantNames.length : undefined,
+        variantNames: includeVariants ? undefined : variantNames,
+      });
+    }
+    if (requestId) {
+      figma.ui.postMessage({
+        type: "progress_update",
+        requestId,
+        progress: Math.round(((i + 1) / pages.length) * 90) + 1,
+        message: `Scanned ${page.name}: ${raw.length} components so far`,
+      });
+    }
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  if (cacheKey && startGeneration === documentGeneration)
+    compactScanCache.set(cacheKey, { at: Date.now(), raw });
+  return raw;
+};
+
+const collectLibraryVariableCollections = async () => {
+  try {
+    const tl = (figma as any).teamLibrary;
+    if (!tl || typeof tl.getAvailableLibraryVariableCollectionsAsync !== "function") return [];
+    const cols = await tl.getAvailableLibraryVariableCollectionsAsync();
+    if (!Array.isArray(cols) || cols.length === 0) return [];
+    const out: any[] = [];
+    for (const col of cols) {
+      try {
+        const vars = await tl.getVariablesInLibraryCollectionAsync(col.key);
+        out.push({
+          key: col.key,
+          name: col.name,
+          libraryName: col.libraryName,
+          variables: Array.isArray(vars)
+            ? vars.map((v: any) => ({ key: v.key, name: v.name, resolvedType: v.resolvedType }))
+            : [],
+        });
+      } catch {
+        // Skip individual inaccessible library collection.
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
 };
 
 export const handleReadRequest = async (request: any) => {
@@ -201,6 +368,11 @@ export const handleReadRequest = async (request: any) => {
           ? request.params.depth
           : 2;
       const detail = (request.params && request.params.detail) || "full";
+      const expandInstances =
+        request.params && typeof request.params.expandInstances === "boolean"
+          ? request.params.expandInstances
+          : undefined;
+      const focusId = request.params && request.params.nodeId;
 
       const serializeForDetail = async (n: any) => {
         const base = { id: n.id, name: n.name, type: n.type, bounds: getBounds(n) };
@@ -210,13 +382,27 @@ export const handleReadRequest = async (request: any) => {
         if (Object.keys(styles).length > 0) result.styles = styles;
         if ("opacity" in n && n.opacity !== 1) result.opacity = n.opacity;
         if ("visible" in n && !n.visible) result.visible = false;
+        Object.assign(result, await serializeDesignSystemFields(n));
         if (detail === "compact") return result;
         return await serializeNode(n);
+      };
+
+      const collapseInstance = (node: any, serialized: any) => {
+        const texts = collectInstanceTexts(node);
+        const out = Object.assign({}, serialized, {
+          children: undefined,
+          childCount: "children" in node && Array.isArray(node.children) ? node.children.length : 0,
+        });
+        if (texts) out.texts = texts;
+        return out;
       };
 
       const serializeWithDepth = async (node: any, currentDepth: number): Promise<any> => {
         if (detail === "full") {
           const serialized = await serializeNode(node);
+          if (node.type === "INSTANCE" && shouldCollapseInstance(detail, expandInstances, currentDepth, Boolean(focusId))) {
+            return collapseInstance(node, serialized);
+          }
           if (currentDepth >= depth && serialized.children) {
             return Object.assign({}, serialized, {
               children: undefined,
@@ -241,6 +427,9 @@ export const handleReadRequest = async (request: any) => {
 
         const serialized = await serializeForDetail(node);
         const hasChildren = "children" in node && node.children.length > 0;
+        if (node.type === "INSTANCE" && shouldCollapseInstance(detail, expandInstances, currentDepth, Boolean(focusId))) {
+          return collapseInstance(node, serialized);
+        }
         if (!hasChildren) return serialized;
         if (currentDepth >= depth) {
           return Object.assign({}, serialized, { childCount: node.children.length });
@@ -254,7 +443,6 @@ export const handleReadRequest = async (request: any) => {
       };
 
       const selection = figma.currentPage.selection;
-      const focusId = request.params && request.params.nodeId;
       const contextNodes = focusId
         ? [await serializeWithDepth(await requireNode(focusId), 0)]
         : selection.length > 0
@@ -319,10 +507,124 @@ export const handleReadRequest = async (request: any) => {
           };
         }),
       );
+      const libraryCollections = await collectLibraryVariableCollections();
+      const data: any = { collections: variableData };
+      if (libraryCollections.length > 0) data.libraryCollections = libraryCollections;
       return {
         type: request.type,
         requestId: request.requestId,
-        data: { collections: variableData },
+        data,
+      };
+    }
+
+    case "search_design_system": {
+      const params = request.params || {};
+      const { componentQueries, variableQueries, styleQueries, limit } = normalizeSearchQueries(params);
+
+      let components: any[] = [];
+      let compTruncated = false;
+      if (componentQueries.length > 0) {
+        const raw = await scanRawComponents(params.pageId, request.requestId, { includeVariants: false });
+        const grouped = groupComponentsForSearch(raw);
+        const res = rankAndFilter(
+          grouped,
+          componentQueries,
+          (g) => ({ name: g.entry.name, extra: g.searchExtras }),
+          limit,
+        );
+        components = res.items.map((g) => g.entry);
+        compTruncated = res.truncated;
+      }
+
+      let styles: any[] = [];
+      let styleTruncated = false;
+      if (styleQueries.length > 0) {
+        const [paintStyles, textStyles, effectStyles, gridStyles] = await Promise.all([
+          figma.getLocalPaintStylesAsync(),
+          figma.getLocalTextStylesAsync(),
+          figma.getLocalEffectStylesAsync(),
+          figma.getLocalGridStylesAsync(),
+        ]);
+        const allStyles = [...paintStyles, ...textStyles, ...effectStyles, ...gridStyles].map((s: any) => ({
+          id: s.id,
+          key: s.key,
+          styleType: s.type,
+          name: s.name,
+          preview: formatStyle(s),
+        }));
+        const res = rankAndFilter(
+          allStyles,
+          styleQueries,
+          (s) => ({ name: s.name, extra: [s.styleType] }),
+          limit,
+        );
+        styles = res.items;
+        styleTruncated = res.truncated;
+      }
+
+      let variables: any[] = [];
+      let varTruncated = false;
+      if (variableQueries.length > 0) {
+        const collections = await figma.variables.getLocalVariableCollectionsAsync();
+        const localVars: any[] = [];
+        for (const col of collections) {
+          const modeNames = new Map(col.modes.map((m) => [m.modeId, m.name]));
+          const vars = await Promise.all(col.variableIds.map((id) => figma.variables.getVariableByIdAsync(id)));
+          for (const v of vars) {
+            if (!v) continue;
+            const valuesByMode: Record<string, any> = {};
+            for (const [modeId, val] of Object.entries(v.valuesByMode)) {
+              const modeName = modeNames.get(modeId) || modeId;
+              valuesByMode[modeName] = formatVariableValue(val, v.resolvedType);
+            }
+            localVars.push({
+              id: v.id,
+              key: v.key,
+              name: v.name,
+              collection: col.name,
+              resolvedType: v.resolvedType,
+              source: "local",
+              valuesByMode,
+            });
+          }
+        }
+        const libCols = await collectLibraryVariableCollections();
+        for (const libCol of libCols) {
+          for (const v of libCol.variables) {
+            localVars.push({
+              id: v.key,
+              key: v.key,
+              name: v.name,
+              collection: libCol.name,
+              resolvedType: v.resolvedType,
+              source: "library",
+              libraryName: libCol.libraryName,
+            });
+          }
+        }
+        const res = rankAndFilter(
+          localVars,
+          variableQueries,
+          (v) => ({ name: v.name, extra: [v.collection, v.libraryName] }),
+          limit,
+        );
+        variables = res.items;
+        varTruncated = res.truncated;
+      }
+
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          components,
+          styles,
+          variables,
+          truncated: {
+            components: compTruncated,
+            styles: styleTruncated,
+            variables: varTruncated,
+          },
+        },
       };
     }
 
@@ -413,50 +715,72 @@ export const handleReadRequest = async (request: any) => {
     }
 
     case "get_local_components": {
-      const pages = figma.root.children;
-      const allComponents: any[] = [];
-      const componentSetsMap = new Map<string, any>();
-      for (let i = 0; i < pages.length; i++) {
-        const page = pages[i];
-        await page.loadAsync();
-        const pageNodes = page.findAllWithCriteria({
-          types: ["COMPONENT", "COMPONENT_SET"],
-        });
-        for (const n of pageNodes) {
-          if (n.type === "COMPONENT_SET") {
-            componentSetsMap.set(n.id, {
-              id: n.id,
-              name: n.name,
-              key: "key" in n ? n.key : null,
-            });
-          } else {
-            const parentIsSet =
-              n.parent && n.parent.type === "COMPONENT_SET";
-            allComponents.push({
-              id: n.id,
-              name: n.name,
-              key: "key" in n ? n.key : null,
-              componentSetId: parentIsSet ? n.parent!.id : null,
-              variantProperties:
-                "variantProperties" in n ? n.variantProperties : null,
-            });
-          }
-        }
-        figma.ui.postMessage({
-          type: "progress_update",
+      const params = request.params || {};
+      const includeVariants = params.includeVariants === true;
+      const query = typeof params.query === "string" ? params.query.trim() : "";
+      const limit = typeof params.limit === "number" && params.limit > 0
+        ? Math.min(200, Math.floor(params.limit))
+        : clampSearchLimit(undefined, 50);
+      const raw = await scanRawComponents(params.pageId, request.requestId, { includeVariants });
+
+      if (!includeVariants) {
+        const grouped = groupComponentsForSearch(raw);
+        const res = rankAndFilter(
+          grouped,
+          [query],
+          (g) => ({ name: g.entry.name, extra: g.searchExtras }),
+          limit,
+        );
+        const components = res.items.map((g) => g.entry);
+        return {
+          type: request.type,
           requestId: request.requestId,
-          progress: Math.round(((i + 1) / pages.length) * 90) + 1,
-          message: `Scanned ${page.name}: ${allComponents.length} components so far`,
-        });
-        await new Promise((r) => setTimeout(r, 0));
+          data: {
+            count: components.length,
+            components,
+            truncated: res.truncated,
+          },
+        };
       }
+
+      const allComponents: any[] = [];
+      const componentSets: any[] = [];
+      for (const n of raw) {
+        if (n.type === "COMPONENT_SET") {
+          componentSets.push({
+            id: n.id,
+            name: n.name,
+            key: n.key || null,
+            page: n.page,
+            properties: normalizeComponentPropertyDefinitions(n.componentPropertyDefinitions),
+          });
+        } else {
+          const isVariant = n.parentType === "COMPONENT_SET";
+          allComponents.push({
+            id: n.id,
+            name: n.name,
+            key: n.key || null,
+            page: n.page,
+            componentSetId: isVariant ? n.parentId : null,
+            variantProperties: n.variantProperties || null,
+            properties: isVariant ? undefined : normalizeComponentPropertyDefinitions(n.componentPropertyDefinitions),
+          });
+        }
+      }
+      const res = rankAndFilter(
+        allComponents,
+        [query],
+        (c) => ({ name: c.name }),
+        limit,
+      );
       return {
         type: request.type,
         requestId: request.requestId,
         data: {
-          count: allComponents.length,
-          components: allComponents,
-          componentSets: Array.from(componentSetsMap.values()),
+          count: res.items.length,
+          components: res.items,
+          componentSets,
+          truncated: res.truncated,
         },
       };
     }

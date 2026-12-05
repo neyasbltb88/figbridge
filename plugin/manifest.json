@@ -4,7 +4,7 @@
   "api": "1.0.0",
   "main": "code.js",
   "ui": "index.html",
-  "permissions": [],
+  "permissions": ["teamlibrary"],
   "networkAccess": {
     "allowedDomains": ["ws://localhost:1994"],
     "reasoning": "Connects to the local figbridge MCP server via WebSocket to read and edit Figma documents for AI tools"

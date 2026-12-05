@@ -38,7 +38,9 @@ func commonProps() []mcp.ToolOption {
 		mcp.WithString("layoutPositioning", mcp.Description("ABSOLUTE: out of the auto-layout flow, placed by x/y (decorations only); AUTO: back in"), mcp.Enum("AUTO", "ABSOLUTE")),
 		mcp.WithString("fillColor", mcp.Description("Hex \"#RRGGBB\" or \"#RRGGBBAA\", \"none\" for no fill; nested frames have none by default")),
 		mcp.WithString("fillStyle", mcp.Description("Local color style (name or id)")),
+		mcp.WithString("fillVariable", mcp.Description("Local COLOR variable (name or id) to bind to fill")),
 		mcp.WithString("strokeColor", mcp.Description("Border hex; \"none\" removes it")),
+		mcp.WithString("strokeVariable", mcp.Description("Local COLOR variable (name or id) to bind to stroke")),
 		mcp.WithNumber("strokeWeight", mcp.Description("Border width (px), all sides")),
 		mcp.WithNumber("strokeTopWeight", mcp.Description("Top side only (px); sides not given get 0 on new nodes")),
 		mcp.WithNumber("strokeRightWeight", mcp.Description("Right side only (px)")),
@@ -69,6 +71,7 @@ func frameProps() []mcp.ToolOption {
 		mcp.WithNumber("paddingLeft"),
 		mcp.WithAny("cornerRadius", mcp.Description("12 or [topLeft, topRight, bottomRight, bottomLeft]")),
 		mcp.WithBoolean("clipsContent", mcp.Description("Clip children to the frame")),
+		mcp.WithObject("variableModes", mcp.Description("Explicit variable modes on this container: {\"Collection name or id\": \"Mode name or id\"}")),
 	}
 }
 
@@ -409,11 +412,11 @@ const createTreeDescription = `Build a whole section — or a whole screen — i
 Node: {"type": ..., "key": "unique-name", ...properties, "children": [...]}
 - type: autoLayout (a frame with auto-layout; layoutMode HORIZONTAL by default, give "VERTICAL" for a stack), frame, component, text, rectangle, ellipse, image, svg, instance. Only autoLayout, frame and component take children.
 - key: your own name for the node; the result maps every key to its new node id ("ids").
-- properties: the same as update_node — layout, padding, itemSpacing, alignment, sizing, fillColor, strokes, cornerRadius, effects, opacity, visible, blendMode, isMask, maskType, and on text nodes text, fontFamily, fontStyle, fontSize, lineHeight, ranges. On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
+- properties: the same as update_node — layout, padding, itemSpacing, alignment, sizing, fillColor, fillVariable, strokes, strokeVariable, cornerRadius, effects, opacity, visible, blendMode, isMask, maskType, variableModes, and on text nodes text, fontFamily, fontStyle, fontSize, lineHeight, ranges. On text nodes, optional lines (positive integer): expected line count from the browser — stored in h2t.lines, warns on mismatch after build, and checked by lint_layout as text-wrap-mismatch.
 - image: filePath (PNG/JPG on disk; a file shown by many nodes is read and sent once) or imageData (base64) or imageHash, + scaleMode and size.
 - svg: svg markup or filePath (.svg) — icons and simple graphics, sized by width/height.
 - unwrap (root only, boolean): after building, moves the root's children directly onto its parent at the same coordinates and removes the wrapper (used by html_to_tree so the screen and Components sit directly on the page).
-- instance: componentId (an existing component) or componentKey (the key of a component in this tree); texts {"Layer name": "text"} and props {"Property": value} set its content.
+- instance: componentId (an existing component) or componentKey (the key of a component in this tree); texts {"Layer name": "text"}, props {"Property": value} and nestedProps {"Nested instance": {"props": ..., "texts": ...}} set its content.
 - inside a component: textProperty "Title" on a text node makes it a text property of the component, visibleProperty "Show icon" on any node a boolean property, swapProperty "Icon" on an instance (the icon) a swap property — then each copy picks its icon with props {"Icon": "<icon component id or key in this tree>"}.
 
 Rules the tool follows for you: a given width/height is kept (FIXED), a missing one hugs the content (HUG); "layoutSizingHorizontal": "FILL" stretches a child across its auto-layout parent; a text with a width or FILL wraps (one node per paragraph — never one node per line); nested frames have no fill unless you give fillColor.
@@ -494,6 +497,7 @@ Use it to fix what lint_layout reports, e.g. {"nodeId": "12:34", "layoutMode": "
 			mcp.WithString("text", mcp.Description("New text of a TEXT node")),
 			mcp.WithObject("texts", mcp.Description("Instances/frames: {\"Layer name\": \"new text\"} for text layers inside")),
 			mcp.WithObject("props", mcp.Description("Instances: component property values {\"Label\": \"Buy\", \"State\": \"Hover\"}")),
+			mcp.WithObject("nestedProps", mcp.Description("Instances: nested/exposed instance overrides {\"Nested name\": {\"props\": ..., \"texts\": ...}}")),
 			mcp.WithBoolean("locked", mcp.Description("true locks the layer on the canvas (a reference picture), false unlocks it")),
 		},
 		commonProps(), frameProps(), textProps(),
@@ -555,7 +559,8 @@ Then place copies with create_instance (items: one entry per copy, each with its
 			mcp.WithString("componentId", mcp.Required(), mcp.Description("Component (or component set) id")),
 			mcp.WithObject("texts", mcp.Description("{\"Layer name\": \"text\"} for every instance (items can override)")),
 			mcp.WithObject("props", mcp.Description("Component property values for every instance")),
-			mcp.WithArray("items", mcp.Description("One object per instance: {texts?, props?, name?}"), mcp.Items(map[string]any{"type": "object"})),
+			mcp.WithObject("nestedProps", mcp.Description("Nested/exposed instance overrides {\"Nested name\": {\"props\": ..., \"texts\": ...}}")),
+			mcp.WithArray("items", mcp.Description("One object per instance: {texts?, props?, nestedProps?, name?}"), mcp.Items(map[string]any{"type": "object"})),
 			mcp.WithString("name", mcp.Description("Instance name")),
 			mcp.WithNumber("x", mcp.Description("X (outside auto-layout)")),
 			mcp.WithNumber("y", mcp.Description("Y (outside auto-layout)")),
@@ -568,12 +573,13 @@ Then place copies with create_instance (items: one entry per copy, each with its
 	})
 
 	s.AddTool(tool("set_instance_properties",
-		"Change the content of instances: props sets component properties (text, boolean, variant — by their names), texts replaces text layers by name. Several instances at once with nodeIds.",
+		"Change the content of instances: props sets component properties (text, boolean, variant — by their names), texts replaces text layers by name, nestedProps configures exposed/nested instances. Several instances at once with nodeIds.",
 		[]mcp.ToolOption{
 			mcp.WithString("nodeId", mcp.Description("Instance id")),
 			mcp.WithArray("nodeIds", mcp.Description("Several instances"), mcp.WithStringItems()),
 			mcp.WithObject("props", mcp.Description("{\"Title\": \"New\", \"Show icon\": false, \"State\": \"Hover\"}")),
 			mcp.WithObject("texts", mcp.Description("{\"Layer name\": \"text\"}")),
+			mcp.WithObject("nestedProps", mcp.Description("{\"Nested instance name\": {\"props\": {...}, \"texts\": {...}}}")),
 		},
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()

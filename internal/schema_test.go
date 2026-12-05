@@ -125,3 +125,123 @@ func TestValidatePSDToTree(t *testing.T) {
 		t.Fatalf("non-bool hidden: %q", msg)
 	}
 }
+
+func TestValidateDesignSystemAndLocalComponents(t *testing.T) {
+	if msg := ValidateRPC("search_design_system", nil, map[string]interface{}{
+		"queries": []interface{}{
+			map[string]interface{}{"entity": "component", "query": "Button"},
+			map[string]interface{}{"entity": "variable", "query": "dark"},
+		},
+		"includeLibraryKeys": []interface{}{"lib-1"},
+		"pageId":             "0:1",
+		"limit":              float64(25),
+	}); msg != "" {
+		t.Fatalf("valid search_design_system with queries: %s", msg)
+	}
+	if msg := ValidateRPC("search_design_system", nil, map[string]interface{}{
+		"query":             "input",
+		"includeComponents": true,
+		"includeVariables":  false,
+	}); msg != "" {
+		t.Fatalf("valid search_design_system with shorthand query: %s", msg)
+	}
+	if msg := ValidateRPC("search_design_system", nil, map[string]interface{}{}); !strings.Contains(msg, "queries or query is required") {
+		t.Fatalf("missing query/queries: %q", msg)
+	}
+	if msg := ValidateRPC("search_design_system", nil, map[string]interface{}{
+		"queries": []interface{}{map[string]interface{}{"entity": "font", "query": "Inter"}},
+	}); !strings.Contains(msg, "entity") {
+		t.Fatalf("invalid entity: %q", msg)
+	}
+	if msg := ValidateRPC("search_design_system", nil, map[string]interface{}{
+		"query":  "btn",
+		"pageId": "bad",
+	}); !strings.Contains(msg, "pageId") {
+		t.Fatalf("invalid pageId: %q", msg)
+	}
+	if msg := ValidateRPC("search_design_system", nil, map[string]interface{}{
+		"query": "btn",
+		"limit": float64(0),
+	}); !strings.Contains(msg, "limit") {
+		t.Fatalf("zero limit: %q", msg)
+	}
+
+	if msg := ValidateRPC("get_local_components", nil, map[string]interface{}{
+		"query":           "Input",
+		"pageId":          "0:1",
+		"limit":           float64(20),
+		"includeVariants": false,
+	}); msg != "" {
+		t.Fatalf("valid get_local_components: %s", msg)
+	}
+	if msg := ValidateRPC("get_local_components", nil, map[string]interface{}{
+		"includeVariants": "yes",
+	}); !strings.Contains(msg, "includeVariants") {
+		t.Fatalf("non-bool includeVariants: %q", msg)
+	}
+
+	if msg := ValidateRPC("get_design_context", nil, map[string]interface{}{
+		"detail":          "compact",
+		"expandInstances": true,
+	}); msg != "" {
+		t.Fatalf("valid get_design_context expandInstances: %s", msg)
+	}
+	if msg := ValidateRPC("get_design_context", nil, map[string]interface{}{
+		"expandInstances": "yes",
+	}); !strings.Contains(msg, "expandInstances") {
+		t.Fatalf("non-bool expandInstances: %q", msg)
+	}
+}
+
+func TestValidateNestedProps(t *testing.T) {
+	validNP := map[string]interface{}{
+		"LeadingIcon": map[string]interface{}{
+			"props": map[string]interface{}{"Name": "check"},
+			"texts": map[string]interface{}{"Badge": "1"},
+		},
+	}
+	if msg := ValidateRPC("set_instance_properties", []string{"1:2"}, map[string]interface{}{"nestedProps": validNP}); msg != "" {
+		t.Fatalf("valid set_instance_properties nestedProps: %s", msg)
+	}
+	if msg := ValidateRPC("create_instance", nil, map[string]interface{}{
+		"componentId": "1:2",
+		"items":       []interface{}{map[string]interface{}{"nestedProps": validNP}},
+	}); msg != "" {
+		t.Fatalf("valid create_instance items nestedProps: %s", msg)
+	}
+	if msg := ValidateRPC("update_node", []string{"1:2"}, map[string]interface{}{"nestedProps": "bad"}); !strings.Contains(msg, "nestedProps must be an object") {
+		t.Fatalf("invalid nestedProps: %q", msg)
+	}
+	if msg := ValidateRPC("set_instance_properties", []string{"1:2"}, map[string]interface{}{
+		"nestedProps": map[string]interface{}{"Icon": map[string]interface{}{"props": "bad"}},
+	}); !strings.Contains(msg, "props must be an object") {
+		t.Fatalf("invalid nestedProps.props: %q", msg)
+	}
+}
+
+func TestValidateVariablesAndModes(t *testing.T) {
+	if msg := ValidateRPC("create_frame", nil, map[string]interface{}{
+		"fillVariable":   "colors/bg",
+		"strokeVariable": "colors/border",
+		"variableModes":  map[string]interface{}{"Theme": "Dark"},
+	}); msg != "" {
+		t.Fatalf("valid variables/modes: %s", msg)
+	}
+	if msg := ValidateRPC("create_frame", nil, map[string]interface{}{
+		"fillVariable": "colors/bg",
+		"fillColor":    "#FFFFFF",
+	}); !strings.Contains(msg, "cannot be combined") {
+		t.Fatalf("fillVariable + fillColor conflict: %q", msg)
+	}
+	if msg := ValidateRPC("update_node", []string{"1:2"}, map[string]interface{}{
+		"strokeVariable": "colors/border",
+		"strokeStyle":    "S:1",
+	}); !strings.Contains(msg, "cannot be combined") {
+		t.Fatalf("strokeVariable + strokeStyle conflict: %q", msg)
+	}
+	if msg := ValidateRPC("update_node", []string{"1:2"}, map[string]interface{}{
+		"variableModes": "Dark",
+	}); !strings.Contains(msg, "variableModes must be an object") {
+		t.Fatalf("invalid variableModes: %q", msg)
+	}
+}

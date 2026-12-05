@@ -22,6 +22,8 @@ export type SetEnv = {
   bindGrid?(grid: any, field: string, variable: any): any;
   // Loads a font before `texts` edits text it did not create.
   loadFont?(font: { family: string; style: string }): Promise<void>;
+  // Sets an explicit variable mode on a container node.
+  setVariableMode?(node: any, collectionId: string, modeId: string): Promise<void>;
 };
 
 export const isStyleHandle = (v: any): v is StyleHandle => !!v && typeof v === "object" && v._type === "style";
@@ -144,6 +146,54 @@ const bindVariable = (node: any, field: string, handle: VariableHandle, env: Set
 
 // Instance property values by their declared names (no #id suffix); a variant axis name
 // selects the variant.
+export const splitVariantProps = (
+  props: Record<string, any> | undefined,
+  componentProperties: Record<string, any> | undefined,
+) => {
+  const variantProps: Record<string, any> = {};
+  const otherProps: Record<string, any> = {};
+  if (!props || typeof props !== "object") return { variantProps, otherProps };
+  const defs = componentProperties || {};
+  const keys = Object.keys(defs);
+  for (const name of Object.keys(props)) {
+    const key = keys.indexOf(name) >= 0 ? name : keys.find((k) => k.split("#")[0] === name);
+    if (key && defs[key] && defs[key].type === "VARIANT") variantProps[name] = props[name];
+    else otherProps[name] = props[name];
+  }
+  return { variantProps, otherProps };
+};
+
+export const findMatchingVariant = (componentSet: any, props: Record<string, any> | undefined) => {
+  const fallback = componentSet.defaultVariant || (Array.isArray(componentSet.children) ? componentSet.children[0] : null);
+  if (!props || typeof props !== "object" || !Array.isArray(componentSet.children)) return fallback;
+  const defs = componentSet.componentPropertyDefinitions || {};
+  const { variantProps } = splitVariantProps(props, defs);
+  const axes = Object.keys(variantProps);
+  if (axes.length === 0) return fallback;
+
+  const defaultVp = (fallback && fallback.variantProperties) || {};
+  const desired: Record<string, string> = Object.assign({}, defaultVp);
+  for (const axis of axes) desired[axis] = String(variantProps[axis]);
+
+  const exact = componentSet.children.find((v: any) => {
+    const vp = v.variantProperties || {};
+    return Object.keys(desired).every((k) => vp[k] === desired[k]);
+  });
+  if (exact) return exact;
+
+  const partial = componentSet.children.find((v: any) => {
+    const vp = v.variantProperties || {};
+    return axes.every((k) => vp[k] === String(variantProps[k]));
+  });
+  if (partial) return partial;
+
+  const available = componentSet.children.map((v: any) => v.name).slice(0, 15).join(", ");
+  throw new Error(
+    `No variant in "${componentSet.name}" matching ${axes.map((k) => `${k}=${variantProps[k]}`).join(", ")} ` +
+      `(available: ${available || "none"})`,
+  );
+};
+
 const applyInstanceProps = (node: any, values: Record<string, any>) => {
   if (node.type !== "INSTANCE") throw new Error(`set(): "props" applies to instances, got ${describe(node)}`);
   const defs = node.componentProperties || {};
@@ -161,6 +211,40 @@ const applyInstanceProps = (node: any, values: Record<string, any>) => {
     node.setProperties(mapped);
   } catch (err: any) {
     throw new Error(`set(): setProperties on ${describe(node)} failed: ${err && err.message}`);
+  }
+};
+
+export const applyNestedProps = (node: any, nestedProps: Record<string, any>, env: SetEnv) => {
+  if (node.type !== "INSTANCE") throw new Error(`set(): "nestedProps" applies to instances, got ${describe(node)}`);
+  if (!nestedProps || typeof nestedProps !== "object" || Array.isArray(nestedProps))
+    throw new Error('set(): "nestedProps" expects an object {"Nested instance name": {props?, texts?}}');
+
+  const exposed: any[] = Array.isArray(node.exposedInstances) ? node.exposedInstances : [];
+  const allNested: any[] = findDescendants(node, (n: any) => n.type === "INSTANCE");
+
+  for (const targetName of Object.keys(nestedProps)) {
+    const spec = nestedProps[targetName];
+    if (!spec || typeof spec !== "object" || Array.isArray(spec))
+      throw new Error(`set(): nestedProps["${targetName}"] must be an object {props?, texts?}`);
+
+    let targets = exposed.filter((n) => n.name === targetName);
+    if (targets.length === 0) targets = allNested.filter((n) => n.name === targetName);
+    if (targets.length === 0) {
+      const available = Array.from(new Set([...exposed.map((n) => n.name), ...allNested.map((n) => n.name)]));
+      throw new Error(
+        `set(): no nested instance named "${targetName}" in ${describe(node)} ` +
+          `(available: ${available.slice(0, 20).join(", ") || "none"})`,
+      );
+    }
+
+    for (const target of targets) {
+      if (spec.props) {
+        const { variantProps, otherProps } = splitVariantProps(spec.props, target.componentProperties);
+        if (Object.keys(variantProps).length) applyInstanceProps(target, variantProps);
+        if (Object.keys(otherProps).length) applyInstanceProps(target, otherProps);
+      }
+      if (spec.texts) applyTexts(target, spec.texts, env);
+    }
   }
 };
 
@@ -206,10 +290,23 @@ const applyRanges = (node: any, ranges: any, env: SetEnv) => {
   });
 };
 
+const findDescendants = (node: any, pred: (n: any) => boolean): any[] => {
+  if (typeof node.findAll === "function") return node.findAll(pred);
+  const out: any[] = [];
+  const walk = (n: any) => {
+    if (!Array.isArray(n.children)) return;
+    for (const c of n.children) {
+      if (pred(c)) out.push(c);
+      walk(c);
+    }
+  };
+  walk(node);
+  return out;
+};
+
 const textLayers = (node: any): any[] => {
   if (node.type === "TEXT") return [node];
-  if (typeof node.findAll === "function") return node.findAll((n: any) => n.type === "TEXT");
-  return [];
+  return findDescendants(node, (n: any) => n.type === "TEXT");
 };
 
 // texts: {"Layer name": "new text"} — replaces the text of TEXT layers by name, inside the node
@@ -269,6 +366,16 @@ const applyOne = (node: any, key: string, value: any, env: SetEnv) => {
     return;
   }
   if (key === "props") return applyInstanceProps(node, value);
+  if (key === "variableModes") {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw new Error('set(): "variableModes" expects an object {"Collection": "Mode"}');
+    if (!env.setVariableMode) throw new Error("set(): variableModes is not supported in this environment");
+    for (const colId of Object.keys(value)) {
+      const modeId = value[colId];
+      env.defer(() => env.setVariableMode!(node, colId, modeId));
+    }
+    return;
+  }
   // CSS-like shorthand: 16, [vertical, horizontal] or [top, right, bottom, left].
   if (key === "padding" && !isVariableHandle(value)) {
     const v = typeof value === "number" ? [value] : value;
@@ -313,10 +420,26 @@ const applySize = (node: any, width: any, height: any, env: SetEnv) => {
 
 // Keys applied in a fixed order ahead of the rest, and after it.
 const LEADING = ["layoutMode", "width", "height", "fontName"];
-const TRAILING = ["ranges", "texts"];
+const TRAILING = ["props", "ranges", "texts", "nestedProps"];
 
 export const applyProps = (node: any, props: Record<string, any>, env: SetEnv) => {
   if (!props || typeof props !== "object") throw new Error("set() expects an object of properties");
+  let otherInstanceProps: Record<string, any> | null = null;
+  if (props.props !== undefined) {
+    if (node.type === "INSTANCE" && ("width" in props || "height" in props || props.texts !== undefined || props.nestedProps !== undefined)) {
+      const { variantProps, otherProps } = splitVariantProps(props.props, node.componentProperties);
+      if (Object.keys(variantProps).length) {
+        applyInstanceProps(node, variantProps);
+        if (Object.keys(otherProps).length) otherInstanceProps = otherProps;
+      } else {
+        otherInstanceProps = props.props;
+      }
+    } else if (node.type === "INSTANCE") {
+      applyInstanceProps(node, props.props);
+    } else {
+      applyInstanceProps(node, props.props);
+    }
+  }
   if ("layoutMode" in props) applyOne(node, "layoutMode", props.layoutMode, env);
   if ("width" in props || "height" in props) applySize(node, props.width, props.height, env);
   if ("fontName" in props) applyOne(node, "fontName", props.fontName, env);
@@ -326,8 +449,10 @@ export const applyProps = (node: any, props: Record<string, any>, env: SetEnv) =
     if (value === undefined) continue;
     applyOne(node, key, value, env);
   }
+  if (otherInstanceProps) applyInstanceProps(node, otherInstanceProps);
   if (props.ranges !== undefined) applyRanges(node, props.ranges, env);
   if (props.texts !== undefined) applyTexts(node, props.texts, env);
+  if (props.nestedProps !== undefined) applyNestedProps(node, props.nestedProps, env);
   return node;
 };
 

@@ -397,7 +397,7 @@ bin/figbridge psd-to-tree deck.psd --artboards 1,2   # выбрать артбо
 | `get_selection` | Выделенные сейчас узлы |
 | `get_node` | Один узел по ID |
 | `get_nodes_info` | Несколько узлов по ID |
-| `get_design_context` | Дерево ограниченной глубины для узла (`nodeId`), выделения или страницы с уровнем детализации `detail` (`minimal`/`compact`/`full`); показывает auto-layout, sizing, заливки-картинки и градиенты |
+| `get_design_context` | Дерево ограниченной глубины для узла (`nodeId`), выделения или страницы с уровнем детализации `detail` (`minimal`/`compact`/`full`) и `expandInstances`; показывает auto-layout, sizing, метаданные компонентов и привязанные переменные |
 | `search_nodes` | Поиск узлов по части имени и/или типу внутри поддерева |
 | `scan_text_nodes` | Все текстовые узлы в поддереве |
 | `scan_nodes_by_types` | Узлы заданных типов |
@@ -409,7 +409,8 @@ bin/figbridge psd-to-tree deck.psd --artboards 1,2   # выбрать артбо
 |------------|----------|
 | `get_styles` | Стили заливок, текста, эффектов и сеток |
 | `get_variable_defs` | Коллекции переменных и их значения; с `nodeId` — переменные и стили, которые использует поддерево |
-| `get_local_components` | Все компоненты и наборы компонентов со свойствами вариантов |
+| `search_design_system` | Поиск компонентов (сгруппированных по `COMPONENT_SET` со свойствами), стилей и переменных (локальных и из team library) |
+| `get_local_components` | Компоненты файла (`COMPONENT_SET` и одиночные `COMPONENT` со свойствами по умолчанию; поддерживает `query`, `pageId`, `limit`, `includeVariants`) |
 | `get_annotations` | Аннотации Dev Mode |
 | `get_fonts` | Все шрифты на текущей странице, по частоте использования |
 | `get_reactions` | Реакции прототипа (взаимодействия) узла |

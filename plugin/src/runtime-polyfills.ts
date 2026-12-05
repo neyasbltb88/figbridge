@@ -36,6 +36,22 @@ export const figmaSetEnv = (defer: (work: () => Promise<void>) => void = deferWo
   bindEffect: (effect, field, variable) => figma.variables.setBoundVariableForEffect(effect, field as any, variable),
   bindGrid: (grid, field, variable) => figma.variables.setBoundVariableForLayoutGrid(grid, field as any, variable),
   loadFont: (font) => figma.loadFontAsync(font as FontName),
+  setVariableMode: async (node, collectionId, modeId) => {
+    const col = await figma.variables.getVariableCollectionByIdAsync(collectionId);
+    if (!col) throw new Error(`Variable collection not found: ${collectionId}`);
+    try {
+      node.setExplicitVariableModeForCollection(col, modeId);
+    } catch (err: any) {
+      const msg = err && err.message ? err.message : String(err);
+      if (/plan|starter|limit|mode|upgrade|permission|paid/i.test(msg)) {
+        throw new Error(
+          `Cannot set variable mode on "${node.name}" for collection "${col.name}": ` +
+            `Figma Starter plan limits variable collections to 1 mode (${msg}).`,
+        );
+      }
+      throw new Error(`Cannot set variable mode on "${node.name}" for collection "${col.name}": ${msg}`);
+    }
+  },
 });
 
 export const selectorEnv: SelectorEnv = {

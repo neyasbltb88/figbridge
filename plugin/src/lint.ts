@@ -37,7 +37,7 @@ export type LNode = {
 };
 
 // Components met in the subtree (their own nodes or the main components of its instances).
-export type LComponent = { id: string; name: string; hasText: boolean; textProperties: number };
+export type LComponent = { id: string; name: string; hasText: boolean; textProperties: number; external?: boolean };
 
 export type Finding = {
   rule: string;
@@ -462,7 +462,7 @@ export const lint = (root: LNode, components: LComponent[] = [], opts?: { compon
   let compsWithProps = 0;
   if (useComponents) {
     for (const c of components) {
-      if (!c.hasText) continue;
+      if (!c.hasText || c.external) continue;
       compsWithText += 1;
       if (c.textProperties > 0) compsWithProps += 1;
       else
