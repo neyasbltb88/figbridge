@@ -135,6 +135,7 @@ opencode mcp add figbridge -- npx -y @neyasbltb_88/figbridge@latest
 | Скилл | Когда загружать |
 |-------|-----------------|
 | `figma-layout` | перед вёрсткой экрана, секции или карточки по картинке, HTML/PSD-файлу или описанию |
+| `figma-ui-design` | перед проектированием экрана или секции по описанию или поверх готовой дизайн-системы |
 | `figma-components` | перед сборкой всего, что повторяется или имеет состояния |
 | `figma-plugin-api` | перед первым вызовом `use_figma`, который меняет файл |
 | `figma-read` | перед изучением или разбором макета |
@@ -436,7 +437,7 @@ bin/figbridge psd-to-tree deck.psd --artboards 1,2   # выбрать артбо
 
 | Промпт | Описание |
 |--------|----------|
-| `figma-layout`, `figma-components`, `figma-plugin-api`, `figma-read` | [Скиллы](#скиллы) |
+| `figma-layout`, `figma-ui-design`, `figma-components`, `figma-plugin-api`, `figma-read` | [Скиллы](#скиллы) |
 | `text_replacement_strategy` | Замена текста в макете по частям |
 | `annotation_conversion_strategy` | Перевод ручных аннотаций в нативные аннотации Figma |
 | `swap_overrides_instances` | Перенос переопределений между экземплярами компонентов |

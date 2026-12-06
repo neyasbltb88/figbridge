@@ -17,6 +17,7 @@ const Instructions = `figbridge reads and edits the file open in Figma through t
 
 Before the work, read the matching skill — as the MCP resource skill://<name>/SKILL.md or the prompt <name>, unless your client already loaded it:
 - figma-layout — before laying out anything (a screen, a section, a card) from a picture, an HTML/PSD file or a description;
+- figma-ui-design — before designing a screen or section from a description or on top of an existing design system;
 - figma-components — before building anything that repeats or has states;
 - figma-plugin-api — before the first use_figma call that changes the file;
 - figma-read — before inspecting or analysing a design.`
