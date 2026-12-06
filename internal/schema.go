@@ -735,17 +735,6 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return "components must be true or false"
 			}
 		}
-		if v, ok := params["design"]; ok {
-			if _, isBool := v.(bool); !isBool {
-				return "design must be true or false"
-			}
-		}
-		if v, ok := params["locale"]; ok {
-			s, isStr := v.(string)
-			if !isStr || !localeTagPattern.MatchString(s) {
-				return `locale must be a language tag string (e.g. "ru", "en")`
-			}
-		}
 	}
 
 	return ""

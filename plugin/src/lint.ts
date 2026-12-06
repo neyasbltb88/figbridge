@@ -669,8 +669,10 @@ const DEFAULT_COPY_EXACT = new Set([
 ]);
 
 const isLeafVectorIcon = (n: LNode) => PATHS.indexOf(n.type) >= 0 && !kids(n).length;
+const isFilledContainer = (n: LNode) =>
+  (CONTAINERS.indexOf(n.type) >= 0 || n.type === "INSTANCE") && (!!parseHexColor(n.fill) || !!n.hasImageFill);
 const isIconNode = (n: LNode) =>
-  (isGraphic(n) || isLeafVectorIcon(n)) && n.width <= 48 && n.height <= 48 && Math.max(n.width, n.height) >= 8;
+  !isFilledContainer(n) && (isGraphic(n) || isLeafVectorIcon(n)) && n.width <= 48 && n.height <= 48 && Math.max(n.width, n.height) >= 8;
 
 const collectIconColors = (n: LNode, out: string[] = []): string[] => {
   if (!n.visible) return out;

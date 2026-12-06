@@ -330,11 +330,14 @@ test("D1 low-contrast catches dark-on-dark hover icons and faint text, skips dis
   const photoCard = L("FRAME", [0, 180, 200, 100], { name: "Hero Photo", fill: "#1E1E1E", hasImageFill: true, layoutMode: "HORIZONTAL" }, [
     text([10, 10, 100, 16], "Overlay", { fontSize: 14, fill: "#333333" }),
   ]);
-  const root = L("FRAME", [0, 0, 400, 320], { name: "Screen", layoutMode: "VERTICAL", fill: "#FFFFFF" }, [hoverCard, disabledCard, photoCard]);
+  const iconButton = L("FRAME", [0, 290, 32, 32], { name: "Icon Button", fill: "#1E1E1E", layoutMode: "HORIZONTAL" }, [
+    L("VECTOR", [8, 8, 16, 16], { name: "Dark Glyphs", fill: "#222222" }),
+  ]);
+  const root = L("FRAME", [0, 0, 400, 340], { name: "Screen", layoutMode: "VERTICAL", fill: "#FFFFFF" }, [hoverCard, disabledCard, photoCard, iconButton]);
 
   const r = lint(root, [], { design: true });
   const low = r.findings.filter((f) => f.rule === "low-contrast").map((f) => f.nodeName);
-  assert.deepEqual(low.sort(), ["Hover Icon", "Muted"]);
+  assert.deepEqual(low.sort(), ["Dark Glyphs", "Hover Icon", "Muted"]);
 });
 
 test("D2 mixed-control-heights and D3 unaligned-row-controls catch toolbar regressions", () => {
