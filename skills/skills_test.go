@@ -27,8 +27,20 @@ func TestAllSkillsLoad(t *testing.T) {
 		t.Fatalf("figma-plugin-api files: %v", api.Files)
 	}
 	ui := all[4]
-	if len(ui.Files) != 2 || ui.Files[1] != "references/critique-checklist.md" {
-		t.Fatalf("figma-ui-design files: %v", ui.Files)
+	wantUI := []string{
+		"SKILL.md",
+		"references/components-and-patterns.md",
+		"references/critique-checklist.md",
+		"references/design-foundations.md",
+		"references/design-system-workflow.md",
+	}
+	if len(ui.Files) != len(wantUI) {
+		t.Fatalf("figma-ui-design files: got %v, want %v", ui.Files, wantUI)
+	}
+	for i, f := range wantUI {
+		if ui.Files[i] != f {
+			t.Fatalf("figma-ui-design file %d = %q, want %q", i, ui.Files[i], f)
+		}
 	}
 }
 

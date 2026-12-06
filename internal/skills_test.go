@@ -43,7 +43,18 @@ func TestSkillsServed(t *testing.T) {
 	for _, r := range list["resources"].([]interface{}) {
 		uris[r.(map[string]interface{})["uri"].(string)] = true
 	}
-	for _, u := range []string{"skill://figma-layout/SKILL.md", "skill://figma-ui-design/SKILL.md", "skill://figma-ui-design/references/critique-checklist.md", "skill://figma-components/SKILL.md", "skill://figma-read/SKILL.md", "skill://figma-plugin-api/SKILL.md", "skill://figma-plugin-api/references/fig-builder.md"} {
+	for _, u := range []string{
+		"skill://figma-layout/SKILL.md",
+		"skill://figma-ui-design/SKILL.md",
+		"skill://figma-ui-design/references/components-and-patterns.md",
+		"skill://figma-ui-design/references/critique-checklist.md",
+		"skill://figma-ui-design/references/design-foundations.md",
+		"skill://figma-ui-design/references/design-system-workflow.md",
+		"skill://figma-components/SKILL.md",
+		"skill://figma-read/SKILL.md",
+		"skill://figma-plugin-api/SKILL.md",
+		"skill://figma-plugin-api/references/fig-builder.md",
+	} {
 		if !uris[u] {
 			t.Fatalf("missing resource %s in %v", u, uris)
 		}
