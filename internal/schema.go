@@ -15,6 +15,9 @@ var nodeIDPattern = regexp.MustCompile(`^(\d+:\d+|I\d+:\d+(;\d+:\d+)+)$`)
 // opaqueHexPattern matches an opaque hex colour: "#rgb" or "#rrggbb", the "#" optional.
 var opaqueHexPattern = regexp.MustCompile(`^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 
+// localeTagPattern matches a BCP-47-like language tag such as "ru", "en", or "pt-BR".
+var localeTagPattern = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$`)
+
 // NormalizeNodeID converts hyphen-format node IDs (LLM output artifact) to colon format.
 // "4029-12345" → "4029:12345". No-ops for already-valid or unrecognized strings.
 func NormalizeNodeID(s string) string {
@@ -694,6 +697,17 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return "components must be true or false"
 			}
 		}
+		if v, ok := params["design"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "design must be true or false"
+			}
+		}
+		if v, ok := params["locale"]; ok {
+			s, isStr := v.(string)
+			if !isStr || !localeTagPattern.MatchString(s) {
+				return `locale must be a language tag string (e.g. "ru", "en")`
+			}
+		}
 
 	case "score_layout":
 		id, _ := params["nodeId"].(string)
@@ -719,6 +733,17 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 		if v, ok := params["components"]; ok {
 			if _, isBool := v.(bool); !isBool {
 				return "components must be true or false"
+			}
+		}
+		if v, ok := params["design"]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return "design must be true or false"
+			}
+		}
+		if v, ok := params["locale"]; ok {
+			s, isStr := v.(string)
+			if !isStr || !localeTagPattern.MatchString(s) {
+				return `locale must be a language tag string (e.g. "ru", "en")`
 			}
 		}
 	}

@@ -288,3 +288,100 @@ test("external UI-kit components skip component-without-properties (A7)", () => 
   assert.equal(local.counts["component-without-properties"], 1);
   assert.equal(local.score.parts.A7, 0);
 });
+
+test("design rules are off by default and never alter structural findings or score when enabled", () => {
+  const icon = L("VECTOR", [12, 12, 16, 16], { name: "Icon", fill: "#111111" });
+  const btn = L("INSTANCE", [0, 0, 100, 32], { name: "Button", mainComponentId: "1:1" }, [
+    L("FRAME", [0, 0, 100, 32], { name: "Frame 1", inInstance: true, fill: "#1E1E1E" }, [
+      text([12, 8, 60, 16], "Button", { fill: "#FFFFFF", inInstance: true }),
+      Object.assign({}, icon, { inInstance: true }),
+    ]),
+  ]);
+  const root = L("FRAME", [0, 0, 400, 100], { name: "Toolbar", layoutMode: "HORIZONTAL", counterAxisAlignItems: "MIN", fill: "#1E1E1E" }, [
+    btn,
+    L("FRAME", [110, 0, 120, 40], { name: "Search Input", layoutMode: "HORIZONTAL" }, [
+      text([118, 10, 80, 16], "Поиск", { fill: "#FFFFFF" }),
+    ]),
+  ]);
+
+  const off = lint(root, [{ id: "1:1", name: "Btn", hasText: true, textProperties: 1 }]);
+  assert.equal(off.designFindings, undefined);
+  assert.equal(off.structural, 0);
+  assert.equal(off.score.total, 66);
+
+  const on = lint(root, [{ id: "1:1", name: "Btn", hasText: true, textProperties: 1 }], { design: true, locale: "ru" });
+  assert.equal(on.structural, 0);
+  assert.equal(on.score.total, 66);
+  assert.equal(on.nodesScanned, off.nodesScanned);
+  assert.ok((on.designFindings || 0) >= 4);
+  assert.equal(on.counts["default-name"], undefined);
+  assert.equal(flattenBoxes(root).some((b) => b.name === "Frame 1"), false);
+});
+
+test("D1 low-contrast catches dark-on-dark hover icons and faint text, skips disabled and photo backgrounds", () => {
+  const hoverCard = L("FRAME", [0, 0, 200, 80], { name: "Hover State", fill: "#1E1E1E", layoutMode: "HORIZONTAL" }, [
+    L("VECTOR", [10, 10, 20, 20], { name: "Hover Icon", fill: "#222222" }),
+    text([40, 10, 100, 16], "Muted", { fontSize: 14, fill: "#444444" }),
+    text([40, 40, 100, 28], "Large OK", { fontSize: 24, fill: "#767676" }),
+  ]);
+  const disabledCard = L("FRAME", [0, 100, 200, 60], { name: "Button / Disabled", fill: "#1E1E1E", layoutMode: "HORIZONTAL" }, [
+    text([10, 10, 100, 16], "Disabled", { fontSize: 14, fill: "#333333" }),
+  ]);
+  const photoCard = L("FRAME", [0, 180, 200, 100], { name: "Hero Photo", fill: "#1E1E1E", hasImageFill: true, layoutMode: "HORIZONTAL" }, [
+    text([10, 10, 100, 16], "Overlay", { fontSize: 14, fill: "#333333" }),
+  ]);
+  const root = L("FRAME", [0, 0, 400, 320], { name: "Screen", layoutMode: "VERTICAL", fill: "#FFFFFF" }, [hoverCard, disabledCard, photoCard]);
+
+  const r = lint(root, [], { design: true });
+  const low = r.findings.filter((f) => f.rule === "low-contrast").map((f) => f.nodeName);
+  assert.deepEqual(low.sort(), ["Hover Icon", "Muted"]);
+});
+
+test("D2 mixed-control-heights and D3 unaligned-row-controls catch toolbar regressions", () => {
+  const badRow = L("FRAME", [0, 0, 500, 48], { name: "Toolbar", layoutMode: "HORIZONTAL", counterAxisAlignItems: "MIN" }, [
+    L("FRAME", [0, 0, 100, 32], { name: "Primary Button", layoutMode: "HORIZONTAL" }),
+    L("FRAME", [110, 0, 160, 40], { name: "Filter Select", layoutMode: "HORIZONTAL" }),
+    L("FRAME", [280, 0, 40, 22], { name: "Toggle", layoutMode: "HORIZONTAL" }),
+  ]);
+  const goodRow = L("FRAME", [0, 60, 500, 48], { name: "Clean Toolbar", layoutMode: "HORIZONTAL", counterAxisAlignItems: "CENTER" }, [
+    L("FRAME", [0, 0, 100, 36], { name: "Primary Button", layoutMode: "HORIZONTAL" }),
+    L("FRAME", [110, 0, 160, 36], { name: "Filter Select", layoutMode: "HORIZONTAL" }),
+  ]);
+  const root = L("FRAME", [0, 0, 500, 140], { name: "Header", layoutMode: "VERTICAL" }, [badRow, goodRow]);
+
+  const r = lint(root, [], { design: true });
+  assert.equal(r.counts["mixed-control-heights"], 1);
+  assert.equal(r.counts["unaligned-row-controls"], 1);
+  assert.equal(r.findings.find((f) => f.rule === "unaligned-row-controls")!.nodeId, badRow.id);
+});
+
+test("D4 default-copy-leak activates only for non-English locales and checks inside instances", () => {
+  const inst = L("INSTANCE", [0, 0, 120, 36], { name: "Submit", mainComponentId: "2:1" }, [
+    text([10, 10, 80, 16], "Button", { inInstance: true }),
+    text([10, 26, 80, 16], "Сохранить", { inInstance: true }),
+  ]);
+  const root = L("FRAME", [0, 0, 300, 100], { name: "Form", layoutMode: "VERTICAL" }, [inst]);
+
+  assert.equal(lint(root, [{ id: "2:1", name: "Btn", hasText: true, textProperties: 1 }], { design: true }).counts["default-copy-leak"], undefined);
+  assert.equal(lint(root, [{ id: "2:1", name: "Btn", hasText: true, textProperties: 1 }], { design: true, locale: "en-US" }).counts["default-copy-leak"], undefined);
+  const ru = lint(root, [{ id: "2:1", name: "Btn", hasText: true, textProperties: 1 }], { design: true, locale: "ru" });
+  assert.equal(ru.counts["default-copy-leak"], 1);
+});
+
+test("D5 duplicate-sibling-icons catches shared icons on distinct menu items", () => {
+  const navItem = (y: number, label: string, iconCompId: string) =>
+    L("FRAME", [0, y, 200, 36], { name: "Nav Item", layoutMode: "HORIZONTAL" }, [
+      L("INSTANCE", [8, y + 10, 16, 16], { name: "Icon", mainComponentId: iconCompId }),
+      text([32, y + 10, 120, 16], label),
+    ]);
+  const sidebar = L("FRAME", [0, 0, 220, 200], { name: "Sidebar Menu", layoutMode: "VERTICAL" }, [
+    navItem(0, "Проекты", "8:1"),
+    navItem(40, "Задачи", "8:1"),
+    navItem(80, "Настройки", "8:2"),
+  ]);
+  const r = lint(sidebar, [
+    { id: "8:1", name: "FolderIcon", hasText: false, textProperties: 0 },
+    { id: "8:2", name: "GearIcon", hasText: false, textProperties: 0 },
+  ], { design: true });
+  assert.equal(r.counts["duplicate-sibling-icons"], 1);
+});

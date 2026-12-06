@@ -29,9 +29,13 @@ export type LNode = {
   expectedLines?: number;
   // First visible solid fill as hex, for "same style" checks.
   fill?: string | null;
+  stroke?: string | null;
   hasImageFill?: boolean;
   hasFill?: boolean;
   cornerRadius?: number;
+  counterAxisAlignItems?: string;
+  opacity?: number;
+  inInstance?: boolean;
   mainComponentId?: string;
   children?: LNode[];
 };
@@ -53,6 +57,7 @@ export type LintResult = {
   findings: Finding[];
   counts: Record<string, number>;
   structural: number;
+  designFindings?: number;
   score: { total: number; max: number; parts: Record<string, number>; note: string };
   nodesScanned: number;
 };
@@ -115,8 +120,13 @@ export const isGraphic = (n: LNode) => {
   return shapes.length > 0 && shapes.every((c) => SHAPES.indexOf(c.type) >= 0) && shapes.some((c) => PATHS.indexOf(c.type) >= 0);
 };
 
-export const lint = (root: LNode, components: LComponent[] = [], opts?: { components?: boolean }): LintResult => {
+export const lint = (
+  root: LNode,
+  components: LComponent[] = [],
+  opts?: { components?: boolean; design?: boolean; locale?: string },
+): LintResult => {
   const useComponents = opts?.components !== false;
+  const useDesign = opts?.design === true;
   const findings: Finding[] = [];
   let nodesScanned = 0;
   const add = (rule: string, code: string, node: LNode, message: string, fix: string, related?: LNode[]) => {
@@ -139,8 +149,8 @@ export const lint = (root: LNode, components: LComponent[] = [], opts?: { compon
   let orderViolations = 0;
 
   const visit = (n: LNode, clip: LNode | null) => {
+    if (!n.visible || n.inInstance) return;
     nodesScanned += 1;
-    if (!n.visible) return;
 
     // A9 — default names.
     if (CONTAINERS.indexOf(n.type) >= 0 || n.type === "SECTION" || n.type === "RECTANGLE" || n.type === "ELLIPSE") {
@@ -457,6 +467,8 @@ export const lint = (root: LNode, components: LComponent[] = [], opts?: { compon
 
   visit(root, null);
 
+  if (useDesign) runDesignRules(root, opts?.locale, add);
+
   // A7 — component properties.
   let compsWithText = 0;
   let compsWithProps = 0;
@@ -500,6 +512,7 @@ export const lint = (root: LNode, components: LComponent[] = [], opts?: { compon
     findings,
     counts,
     structural: findings.filter((f) => f.code[0] === "A").length,
+    ...(useDesign ? { designFindings: findings.filter((f) => f.code[0] === "D").length } : {}),
     score: { total, max, parts, note: "Rubric part A without A10 (raster UI), which is checked by eye; 70 with it." },
     nodesScanned,
   };
@@ -574,10 +587,276 @@ export type Box = { id: string; name: string; type: string; x: number; y: number
 export const flattenBoxes = (root: LNode): Box[] => {
   const out: Box[] = [];
   const walk = (n: LNode, depth: number) => {
-    if (!n.visible) return;
+    if (!n.visible || n.inInstance) return;
     out.push({ id: n.id, name: n.name, type: n.type, x: n.x - root.x, y: n.y - root.y, width: n.width, height: n.height, depth });
     for (const c of n.children || []) walk(c, depth + 1);
   };
   walk(root, 0);
   return out;
+};
+
+type RGBA = { r: number; g: number; b: number; a: number };
+
+const parseHexColor = (hex: string | null | undefined): RGBA | null => {
+  if (!hex || hex[0] !== "#") return null;
+  const h = hex.slice(1);
+  if (h.length !== 6 && h.length !== 8) return null;
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  const a = h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+  if ([r, g, b, a].some((v) => Number.isNaN(v))) return null;
+  return { r, g, b, a };
+};
+
+const blendOver = (fg: RGBA, bg: RGBA | null): RGBA | null => {
+  if (fg.a >= 0.999) return { r: fg.r, g: fg.g, b: fg.b, a: 1 };
+  if (!bg) return null;
+  const a = fg.a;
+  return {
+    r: fg.r * a + bg.r * (1 - a),
+    g: fg.g * a + bg.g * (1 - a),
+    b: fg.b * a + bg.b * (1 - a),
+    a: 1,
+  };
+};
+
+const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const luminance = (c: RGBA) => 0.2126 * toLinear(c.r) + 0.7152 * toLinear(c.g) + 0.0722 * toLinear(c.b);
+const contrastRatio = (c1: RGBA, c2: RGBA) => {
+  const l1 = luminance(c1);
+  const l2 = luminance(c2);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+};
+
+const DISABLED_NAME = /\b(disabled|inactive)\b/i;
+const CONTROL_NAME = /\b(button|btn|input|field|select|dropdown|combobox|search|date|picker|trigger|filter|chip|tag|segmented|tabs?)\b/i;
+const NAV_CONTAINER_NAME = /\b(nav|navigation|menu|sidebar|tabs|list|actions|toolbar|drawer)\b/i;
+const GENERIC_ICON_NAME = /^(icon|vector|path|shape|glyph|svg|frame|group)( \d+)?$/i;
+
+const DEFAULT_COPY_EXACT = new Set([
+  "button",
+  "label",
+  "text",
+  "title",
+  "subtitle",
+  "heading",
+  "placeholder",
+  "input",
+  "search",
+  "search...",
+  "search…",
+  "select",
+  "select option",
+  "choose...",
+  "choose…",
+  "cancel",
+  "submit",
+  "save",
+  "delete",
+  "confirm",
+  "close",
+  "ok",
+  "item",
+  "menu item",
+  "option",
+  "tab",
+  "badge",
+  "tag",
+  "helper text",
+  "error message",
+  "description",
+]);
+
+const isLeafVectorIcon = (n: LNode) => PATHS.indexOf(n.type) >= 0 && !kids(n).length;
+const isIconNode = (n: LNode) =>
+  (isGraphic(n) || isLeafVectorIcon(n)) && n.width <= 48 && n.height <= 48 && Math.max(n.width, n.height) >= 8;
+
+const collectIconColors = (n: LNode, out: string[] = []): string[] => {
+  if (!n.visible) return out;
+  if (n.fill) out.push(n.fill);
+  if (n.stroke) out.push(n.stroke);
+  for (const c of kids(n)) collectIconColors(c, out);
+  return out;
+};
+
+const isControlNode = (n: LNode) =>
+  CONTROL_NAME.test(n.name) || (n.type === "INSTANCE" && n.height >= 24 && n.height <= 64 && n.width >= 24);
+
+const firstTextLabel = (n: LNode): string => {
+  if (!n.visible) return "";
+  if (n.type === "TEXT" && n.characters) return n.characters.trim().toLowerCase();
+  for (const c of kids(n)) {
+    const t = firstTextLabel(c);
+    if (t) return t;
+  }
+  return "";
+};
+
+const findPrimaryIconKey = (n: LNode, depth = 0): string | null => {
+  if (!n.visible || depth > 3 || n.type === "TEXT") return null;
+  if (depth > 0 && n.type === "INSTANCE" && n.width <= 32 && n.height <= 32 && n.mainComponentId) {
+    return `inst:${n.mainComponentId}`;
+  }
+  if (depth > 0 && (isGraphic(n) || isLeafVectorIcon(n)) && n.width <= 32 && n.height <= 32) {
+    const nm = n.name.trim();
+    if (nm && !GENERIC_ICON_NAME.test(nm)) return `graphic:${nm.toLowerCase()}`;
+  }
+  for (const c of kids(n)) {
+    const key = findPrimaryIconKey(c, depth + 1);
+    if (key) return key;
+  }
+  return null;
+};
+
+type AddFinding = (rule: string, code: string, node: LNode, message: string, fix: string, related?: LNode[]) => void;
+
+const runDesignRules = (root: LNode, locale: string | undefined, add: AddFinding) => {
+  const checkCopyLeak = !!locale && locale.split("-")[0].toLowerCase() !== "en";
+
+  const walk = (n: LNode, parentBg: RGBA | null, parentBgUnknown: boolean, parentOpacity: number, parentDisabled: boolean) => {
+    if (!n.visible) return;
+    const disabled = parentDisabled || DISABLED_NAME.test(n.name);
+    const opacity = parentOpacity * (n.opacity ?? 1);
+    const bgUnknown = parentBgUnknown || !!n.hasImageFill;
+
+    // D4 — default-copy-leak (active only when locale is non-English).
+    if (checkCopyLeak && n.type === "TEXT" && n.characters) {
+      const normalized = n.characters.trim().toLowerCase();
+      if (DEFAULT_COPY_EXACT.has(normalized) || normalized.indexOf("lorem ipsum") === 0) {
+        add(
+          "default-copy-leak",
+          "D4",
+          n,
+          `"${n.name}" still has default English copy "${n.characters.trim()}" in a "${locale}" layout`,
+          "replace with localized text via update_node or set_instance_properties",
+        );
+      }
+    }
+
+    // D1 — low-contrast (skip disabled subtrees and image-filled backgrounds).
+    if (!disabled && !bgUnknown && parentBg && n.type === "TEXT") {
+      const rawFg = parseHexColor(n.fill);
+      if (rawFg) {
+        const effFg = blendOver({ ...rawFg, a: rawFg.a * opacity }, parentBg);
+        if (effFg) {
+          const fs = n.fontSize || 14;
+          const bold = /bold|semibold|extrabold|black/i.test(n.fontStyle || "");
+          const isLarge = fs >= 24 || (fs >= 18.66 && bold);
+          const minRatio = isLarge ? 3.0 : 4.5;
+          const ratio = contrastRatio(effFg, parentBg);
+          if (ratio < minRatio) {
+            add(
+              "low-contrast",
+              "D1",
+              n,
+              `text "${n.name}" has WCAG contrast ${ratio.toFixed(2)}:1 (requires >= ${minRatio.toFixed(1)}:1)`,
+              "update text fillColor or container background to meet WCAG contrast",
+            );
+          }
+        }
+      }
+    }
+
+    if (isIconNode(n)) {
+      if (!disabled && !bgUnknown && parentBg) {
+        const colors = Array.from(new Set(collectIconColors(n)));
+        if (colors.length >= 1 && colors.length <= 2) {
+          let best = 0;
+          for (const hex of colors) {
+            const rawFg = parseHexColor(hex);
+            if (!rawFg) continue;
+            const effFg = blendOver({ ...rawFg, a: rawFg.a * opacity }, parentBg);
+            if (effFg) best = Math.max(best, contrastRatio(effFg, parentBg));
+          }
+          if (best > 0 && best < 3.0) {
+            add(
+              "low-contrast",
+              "D1",
+              n,
+              `icon "${n.name}" has WCAG contrast ${best.toFixed(2)}:1 (requires >= 3.0:1)`,
+              "adjust icon fill/stroke or container background color for >= 3.0:1 contrast",
+            );
+          }
+        }
+      }
+      return;
+    }
+
+    // D2 & D3 — row control heights and cross-axis alignment (non-instance HORIZONTAL auto-layout).
+    const fk = flowKids(n);
+    if (!n.inInstance && AUTO(n) && n.layoutMode === "HORIZONTAL" && fk.length >= 2) {
+      const controls = fk.filter(isControlNode);
+      if (controls.length >= 2) {
+        const heights = controls.map((c) => c.height);
+        const minH = Math.min(...heights);
+        const maxH = Math.max(...heights);
+        if (maxH - minH >= 4) {
+          add(
+            "mixed-control-heights",
+            "D2",
+            n,
+            `controls in "${n.name}" have mixed heights (${Math.round(minH)}px..${Math.round(maxH)}px)`,
+            "unify control heights in this row (e.g. 32px or 36px)",
+            controls,
+          );
+        }
+      }
+
+      const rowHeights = fk.map((c) => c.height);
+      const rowMin = Math.min(...rowHeights);
+      const rowMax = Math.max(...rowHeights);
+      if (rowMax - rowMin >= 4 && rowMax <= 64 && (n.counterAxisAlignItems === "MIN" || n.counterAxisAlignItems === "MAX")) {
+        add(
+          "unaligned-row-controls",
+          "D3",
+          n,
+          `"${n.name}" has items of different heights (${Math.round(rowMin)}px..${Math.round(rowMax)}px) aligned to ${n.counterAxisAlignItems}`,
+          'update_node counterAxisAlignItems "CENTER" (or "BASELINE")',
+          fk,
+        );
+      }
+    }
+
+    // D5 — duplicate-sibling-icons (non-instance nav/menu/action containers).
+    if (!n.inInstance && fk.length >= 3) {
+      const entries = fk
+        .map((c) => ({ node: c, label: firstTextLabel(c), icon: findPrimaryIconKey(c) }))
+        .filter((e) => e.label && e.icon);
+      if (NAV_CONTAINER_NAME.test(n.name) || entries.length >= 3) {
+        const byIcon = new Map<string, typeof entries>();
+        for (const e of entries) {
+          const list = byIcon.get(e.icon!) || [];
+          list.push(e);
+          byIcon.set(e.icon!, list);
+        }
+        byIcon.forEach((list) => {
+          const labels = new Set(list.map((e) => e.label));
+          if (labels.size >= 2) {
+            add(
+              "duplicate-sibling-icons",
+              "D5",
+              n,
+              `${list.length} distinct items in "${n.name}" (${names(list.map((e) => e.node))}) share the same icon`,
+              "assign a distinct icon to each item",
+              list.map((e) => e.node),
+            );
+          }
+        });
+      }
+    }
+
+    // Propagate solid background to children.
+    let childBg = parentBg;
+    if (n.type !== "TEXT") {
+      const ownFill = parseHexColor(n.fill);
+      if (ownFill) {
+        const blended = blendOver({ ...ownFill, a: ownFill.a * opacity }, parentBg);
+        if (blended) childBg = blended;
+      }
+    }
+    for (const c of kids(n)) walk(c, childBg, bgUnknown, opacity, disabled);
+  };
+
+  walk(root, null, false, 1, false);
 };
