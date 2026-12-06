@@ -245,3 +245,20 @@ func TestValidateVariablesAndModes(t *testing.T) {
 		t.Fatalf("invalid variableModes: %q", msg)
 	}
 }
+
+func TestValidateLintDesignParams(t *testing.T) {
+	if msg := ValidateRPC("lint_layout", nil, map[string]interface{}{"design": true, "locale": "ru"}); msg != "" {
+		t.Fatalf("valid design+locale: %s", msg)
+	}
+	if msg := ValidateRPC("lint_layout", nil, map[string]interface{}{"design": false, "locale": "pt-BR"}); msg != "" {
+		t.Fatalf("valid design=false+locale: %s", msg)
+	}
+	if msg := ValidateRPC("lint_layout", nil, map[string]interface{}{"design": "yes"}); !strings.Contains(msg, "design must be true or false") {
+		t.Fatalf("non-bool design: %q", msg)
+	}
+	for _, bad := range []interface{}{123, "", "ru_RU", "english-long-tag-invalid"} {
+		if msg := ValidateRPC("lint_layout", nil, map[string]interface{}{"locale": bad}); !strings.Contains(msg, "locale must be a language tag") {
+			t.Fatalf("invalid locale %v: %q", bad, msg)
+		}
+	}
+}

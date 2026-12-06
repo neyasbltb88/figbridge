@@ -22,6 +22,13 @@ Rules (code = benchmark/RUBRIC.md):
 - default-name (A9): "Frame 12", "Rectangle 3";
 - text-collapsed, text-clipped, image-placeholder (B4): text squeezed to a sliver, text cut off (TRUNCATE or sticking out of a clipping frame), empty rectangles standing in for images.
 
+Optional design rules (when design: true; counted in designFindings, never affect structuralFindings or score):
+- low-contrast (D1): WCAG contrast below 4.5:1 (normal text) or 3.0:1 (large text / icons) against nearest solid ancestor;
+- mixed-control-heights (D2): sibling interactive controls in a HORIZONTAL row differ by >= 4px in height;
+- unaligned-row-controls (D3): HORIZONTAL row with mixed-height children uses MIN/MAX instead of CENTER/BASELINE alignment;
+- default-copy-leak (D4, when locale is non-English): leftover English UI-kit defaults (e.g. "Button", "Label", "Placeholder") including inside instances;
+- duplicate-sibling-icons (D5): distinct sibling nav/menu items share the same icon.
+
 Each finding has nodeId (and related nodeIds), why it is a problem, and which tool fixes it. score is rubric part A without A10 (max 66).`
 
 func registerLintTools(s *server.MCPServer, node *Node) {
@@ -30,6 +37,8 @@ func registerLintTools(s *server.MCPServer, node *Node) {
 		mcp.WithString("nodeId", mcp.Description("Root of the subtree to audit (a section or a whole screen). Default: the single selected node")),
 		mcp.WithNumber("maxFindings", mcp.Description("Most findings to return (default 100); counts always cover all")),
 		mcp.WithBoolean("components", mcp.Description("Check componentization rules A6/A7 (default true; pass false when the layout was built without components)")),
+		mcp.WithBoolean("design", mcp.Description("Run universal UI design checks D1-D5 (default false). Reported in designFindings without affecting structuralFindings or score")),
+		mcp.WithString("locale", mcp.Description("Target language tag for design checks (e.g. \"ru\", \"en\"). Enables default-copy-leak when design is true and locale is non-English")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return sendTyped(ctx, node, "lint_layout", nil, req.GetArguments())

@@ -36,12 +36,12 @@ const componentInfo = (comp: any, external = false): LComponent => ({
   ...(external ? { external: true } : {}),
 });
 
-const snapshot = async (root: any) => {
+const snapshot = async (root: any, includeDesign = false) => {
   let count = 0;
   let truncated = false;
   const rootPage = pageOf(root);
   const components = new Map<string, LComponent>();
-  const snap = async (node: any, parentAuto: boolean): Promise<LNode | null> => {
+  const snap = async (node: any, parentAuto: boolean, inInstance = false): Promise<LNode | null> => {
     if (count >= MAX_NODES) {
       truncated = true;
       return null;
@@ -60,9 +60,14 @@ const snapshot = async (root: any) => {
     };
     if ("layoutMode" in node) {
       out.layoutMode = node.layoutMode;
-      if (node.layoutMode !== "NONE") out.itemSpacing = node.itemSpacing;
+      if (node.layoutMode !== "NONE") {
+        out.itemSpacing = node.itemSpacing;
+        if ("counterAxisAlignItems" in node) out.counterAxisAlignItems = node.counterAxisAlignItems;
+      }
       out.clipsContent = node.clipsContent;
     }
+    if (typeof node.opacity === "number" && node.opacity < 1) out.opacity = node.opacity;
+    if (inInstance) out.inInstance = true;
     if (parentAuto && "layoutPositioning" in node) out.layoutPositioning = node.layoutPositioning;
     // Rotation on the canvas (its own and its ancestors'): a rotated node's bounding box is not its size.
     const m = node.absoluteTransform;
@@ -75,6 +80,9 @@ const snapshot = async (root: any) => {
       out.hasFill = visible.length > 0;
       out.hasImageFill = visible.some((p: any) => p.type === "IMAGE");
       out.fill = firstSolid(node.fills);
+    }
+    if ("strokes" in node && Array.isArray(node.strokes)) {
+      out.stroke = firstSolid(node.strokes);
     }
     if ("cornerRadius" in node && typeof node.cornerRadius === "number") out.cornerRadius = node.cornerRadius;
     if (node.type === "TEXT") {
@@ -101,20 +109,23 @@ const snapshot = async (root: any) => {
       const main = await node.getMainComponentAsync();
       if (main) {
         out.mainComponentId = main.parent && main.parent.type === "COMPONENT_SET" ? main.parent.id : main.id;
-        const external = Boolean(main.remote) || (rootPage !== null && pageOf(main) !== rootPage);
-        if (!components.has(out.mainComponentId!)) components.set(out.mainComponentId!, componentInfo(main, external));
+        if (!inInstance) {
+          const external = Boolean(main.remote) || (rootPage !== null && pageOf(main) !== rootPage);
+          if (!components.has(out.mainComponentId!)) components.set(out.mainComponentId!, componentInfo(main, external));
+        }
       }
-      return out; // its insides come from the component
+      if (!includeDesign) return out; // its insides come from the component
     }
-    if (node.type === "COMPONENT") {
+    if (!inInstance && node.type === "COMPONENT") {
       const key = node.parent && node.parent.type === "COMPONENT_SET" ? node.parent.id : node.id;
       if (!components.has(key)) components.set(key, Object.assign(componentInfo(node), { id: key, name: node.parent && node.parent.type === "COMPONENT_SET" ? node.parent.name : node.name }));
     }
     if ("children" in node) {
       const auto = "layoutMode" in node && node.layoutMode !== "NONE";
+      const childInInstance = inInstance || node.type === "INSTANCE";
       out.children = [];
       for (const c of node.children) {
-        const s = await snap(c, auto);
+        const s = await snap(c, auto, childInInstance);
         if (s) out.children.push(s);
       }
     }
@@ -138,14 +149,20 @@ export const handleLintRequest = async (request: any) => {
     root = sel[0];
   }
   if (root.type === "DOCUMENT" || root.type === "PAGE") throw new Error("lint a frame or section, not a whole page");
-  const { tree, components, truncated } = await snapshot(root);
-  const result = lint(tree, components, { components: p.components });
+  const design = p.design === true;
+  const { tree, components, truncated } = await snapshot(root, design);
+  const result = lint(tree, components, {
+    components: p.components,
+    design,
+    locale: typeof p.locale === "string" ? p.locale : undefined,
+  });
   const max = typeof p.maxFindings === "number" && p.maxFindings > 0 ? p.maxFindings : 100;
   const data: any = {
     nodeId: root.id,
     name: root.name,
     score: result.score,
     structuralFindings: result.structural,
+    ...(result.designFindings !== undefined ? { designFindings: result.designFindings } : {}),
     counts: result.counts,
     findings: result.findings.slice(0, max),
     nodesScanned: result.nodesScanned,
