@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0](https://github.com/neyasbltb88/figbridge/compare/v0.1.1...v0.2.0) (2026-12-06)
+
+
+### Features
+
+* Добавлен поиск по дизайн-системе и переопределение вложенных инстансов ([b7fdf78](https://github.com/neyasbltb88/figbridge/commit/b7fdf78f5d1ab4a460f873b92620f0dd87d7bac2))
+* Добавлен скилл figma-ui-design для проектирования UI без референса ([d5b585a](https://github.com/neyasbltb88/figbridge/commit/d5b585a877f370fe5fcafc6e4eff6b9ee3852e71))
+* Добавлены опциональные дизайн-проверки в lint_layout ([1f4f6f9](https://github.com/neyasbltb88/figbridge/commit/1f4f6f94810dfd4f654c330715bf19ce9f056a7b))
+* Расширен и реорганизован навык figma-ui-design ([8b08268](https://github.com/neyasbltb88/figbridge/commit/8b08268191b3e3ce4fa47f1b26692fd2d50678c1))
+
+
+### Bug Fixes
+
+* Исключены контейнеры с заливкой из иконок в lint и очищена валидация score_layout ([c42d18e](https://github.com/neyasbltb88/figbridge/commit/c42d18e8736ba133a0bc0bd91abd2f3c23abea11))
+
 ## [0.1.1](https://github.com/neyasbltb88/figbridge/compare/v0.1.0...v0.1.1) (2026-12-04)
 
 
