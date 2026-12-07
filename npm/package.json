@@ -1,6 +1,6 @@
 {
   "name": "@neyasbltb_88/figbridge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Open-source Figma MCP server with full read/write access via local plugin — no API key, no rate limits, layout from images/HTML/PSD, linting and skills",
   "mcpName": "io.github.neyasbltb88/figbridge",
   "bin": {

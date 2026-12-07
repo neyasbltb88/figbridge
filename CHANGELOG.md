@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/neyasbltb88/figbridge/compare/v0.3.0...v0.4.0) (2026-12-07)
+
+
+### Features
+
+* Добавлен скилл figma-edit и правила D6/D7 в lint_layout ([3264ff5](https://github.com/neyasbltb88/figbridge/commit/3264ff51607930cc03fa559dbba8ec3b869cb6bd))
+
 ## [0.3.0](https://github.com/neyasbltb88/figbridge/compare/v0.2.0...v0.3.0) (2026-12-07)
 
 
