@@ -11,7 +11,7 @@ Open-source Figma MCP server with full read/write access via plugin — no REST 
 - No rate limits — free plan friendly
 - **Read and Write** live Figma data via local plugin bridge
 - Declarative `create_tree` builder and `use_figma` JS runtime (compatible with Figma's `figma-use` / `$fig`)
-- Lay out editable screens from **plain images/screenshots** (`inspect_image`, auto-layout, components) as well as one-pass **HTML** (`html_to_tree`) and **PSD/PSB** (`psd_to_tree`) conversion
+- Lay out editable screens from **plain images/screenshots** (`inspect_image`, auto-layout, components) as well as one-pass **HTML** (`html_to_tree`), **PSD/PSB** (`psd_to_tree`), and **PPTX** (`pptx_to_tree`) conversion
 - Built-in layout quality checks (`lint_layout`, `score_layout`) and embedded skills
 - Supports multiple AI tools simultaneously (leader election on port 1994)
 - Written in Go, distributed via npm
@@ -306,6 +306,13 @@ bin/figbridge psd-to-tree design.psd --scale 0.5     # override 72 / dpi default
 bin/figbridge psd-to-tree deck.psd --artboards 1,2   # convert selected artboards
 ```
 
+A PowerPoint presentation (`.pptx`) converts in one pass with `pptx_to_tree` or from the command line:
+
+```bash
+bin/figbridge pptx-to-tree deck.pptx                 # writes deck.figma/ beside the file
+bin/figbridge pptx-to-tree deck.pptx --slides 1,3    # convert selected slides
+```
+
 The converter parses the file in headless Chrome or Edge (`psd.js`) and writes `design.figma/`: `tree.json`, `summary.json`, `reference.png` (the PSD composite, when saved with Maximize Compatibility), `frames/` (artboard crops), `images/` and `icons/`. Coordinates and node sizes are scaled by `72 / dpi` (144 dpi → `0.5`) unless `--scale` is passed, while `images/` and `reference.png` stay at full resolution.
 
 Supported as editable Figma nodes: groups and artboards (`unwrap: true` root + `Reference / <artboard>`), text with runs/alignment/rotation, vector primitives (`rectangle`, `ellipse`) and `combine` SVG paths, solid/gradient fills and strokes, drop/inner shadows, solid glows, color/gradient overlays, clipping groups, pixel/vector masks, and Figma-compatible blend modes. Unsupported features (warped/vertical text, skewed text, boolean path operations, pattern fills, bevel/satin, unsupported blend modes, missing Maximize Compatibility composite) fall back to layer raster and appear in `warnings` with the node key.
@@ -346,7 +353,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 
 | Tool | Description |
 |------|-------------|
-| `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (from `html_to_tree` or `psd_to_tree`), with a short answer and `keys` picking the ids to return; repeated items as components and instances; optional `unwrap: true` on the root promotes its children directly onto the parent; optional `lines` on text nodes checks line-wrap count (`text-wrap-mismatch` in `lint_layout`) |
+| `create_tree` | Build a whole section or screen in one call from a JSON tree of nodes — or from `treePath`, a tree.json on disk (from `html_to_tree`, `psd_to_tree`, or `pptx_to_tree`), with a short answer and `keys` picking the ids to return; repeated items as components and instances; optional `unwrap: true` on the root promotes its children directly onto the parent; optional `lines` on text nodes checks line-wrap count (`text-wrap-mismatch` in `lint_layout`) |
 | `create_frame` | Create a frame with optional auto-layout, fill, and parent — only with `--tools all` |
 | `create_rectangle` | Create a rectangle with optional fill and corner radius — only with `--tools all` |
 | `create_ellipse` | Create an ellipse or circle — only with `--tools all` |
@@ -425,6 +432,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 | `inspect_image` | Measure a reference picture on disk: size, section bands, palette, text lines with line height; crop a part (with boxes painted over) to look at it or to import it as a photo |
 | `html_to_tree` | Convert an HTML file (`filePath` or `path`) into a create_tree tree on disk — tree.json, reference.png (the browser's screenshot), icons, images, fonts to install — place the references on the current page, and return the summary: outline with keys, fonts with their Figma status, components built from repeats (`components: false` skips components); only for HTML you trust — the page's scripts run with access to local files and the network |
 | `psd_to_tree` | Convert a Photoshop `.psd`/`.psb` file (`filePath` or `path`) into a create_tree tree on disk — tree.json, reference.png (PSD composite), images, icons — place the references on the current page, and return the summary with keys, fonts, and fallback warnings |
+| `pptx_to_tree` | Convert a PowerPoint `.pptx` file (`filePath` or `path`) into a create_tree tree on disk — tree.json, slide renders in `frames/` (when PowerPoint or LibreOffice is available), images, icons, unpacked `.fntdata` fonts — place the slide references on the current page, and return the summary with keys, fonts, and warnings |
 
 ### Check
 

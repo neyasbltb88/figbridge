@@ -835,6 +835,42 @@ func ValidatePSDToTree(params map[string]interface{}) string {
 	return ""
 }
 
+// ValidatePPTXToTree checks the arguments of the pptx_to_tree tool.
+func ValidatePPTXToTree(params map[string]interface{}) string {
+	if msg := ResolveFilePathAlias(params); msg != "" {
+		return msg
+	}
+	coerceNumericStrings(params, "scale", "depth")
+	path, _ := params["filePath"].(string)
+	if path == "" {
+		return "filePath is required: a .pptx file on disk (absolute, or relative to the working directory)"
+	}
+	if !strings.HasSuffix(strings.ToLower(path), ".pptx") {
+		return fmt.Sprintf("filePath must be a .pptx file, got: %s", path)
+	}
+	for _, k := range []string{"scale", "depth"} {
+		if v, ok := params[k]; ok {
+			if f, isNum := v.(float64); !isNum || f <= 0 {
+				return fmt.Sprintf("%s must be a positive number, got: %v", k, v)
+			}
+		}
+	}
+	if v, ok := params["slides"]; ok {
+		list, isList := v.([]interface{})
+		if !isList || len(toStringSlice(list)) != len(list) {
+			return fmt.Sprintf("slides must be a list of strings, got: %v", v)
+		}
+	}
+	for _, k := range []string{"hidden", "placeReference"} {
+		if v, ok := params[k]; ok {
+			if _, isBool := v.(bool); !isBool {
+				return fmt.Sprintf("%s must be true or false", k)
+			}
+		}
+	}
+	return ""
+}
+
 // treeImageRefs checks that every imageRef in a create_tree tree names a picture of images.
 func treeImageRefs(n interface{}, path string, images map[string]interface{}) string {
 	m, ok := n.(map[string]interface{})

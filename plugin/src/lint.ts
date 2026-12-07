@@ -370,6 +370,8 @@ export const lint = (
     }
 
     // A5 — text over a rectangle instead of an auto-layout button.
+    const containsText = (r: LNode, tx: LNode) =>
+      tx.x >= r.x - 1 && tx.y >= r.y - 1 && right(tx) <= right(r) + 1 && bottom(tx) <= bottom(r) + 1;
     for (const t of texts) {
       const ti = children.indexOf(t);
       const box = children.find(
@@ -377,12 +379,10 @@ export const lint = (
           ri < ti &&
           r.type === "RECTANGLE" &&
           r.hasFill &&
-          t.x >= r.x - 1 &&
-          t.y >= r.y - 1 &&
-          right(t) <= right(r) + 1 &&
-          bottom(t) <= bottom(r) + 1 &&
+          containsText(r, t) &&
           r.height <= 3 * t.height + 48 &&
-          area(r) < 0.9 * area(n),
+          area(r) < 0.9 * area(n) &&
+          texts.filter((other) => containsText(r, other)).length < 2,
       );
       if (box) {
         fakeButtons += 1;
