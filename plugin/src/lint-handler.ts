@@ -12,6 +12,24 @@ const firstSolid = (paints: any) => {
   return p ? toHex(p.color) + (p.opacity != null && p.opacity < 1 ? Math.round(p.opacity * 255).toString(16).padStart(2, "0") : "") : null;
 };
 
+// The paint firstSolid reads is bound to a variable, or the node's paint style covers it.
+const solidBound = (paints: any, styleId: any) => {
+  if (typeof styleId === "string" && styleId !== "") return true;
+  if (!Array.isArray(paints)) return false;
+  const p = paints.find((x: any) => x.visible !== false && x.type === "SOLID");
+  return !!(p && p.boundVariables && p.boundVariables.color);
+};
+
+const hasColorVariables = async () => {
+  const vars: any = typeof figma !== "undefined" ? (figma as any).variables : null;
+  if (!vars || typeof vars.getLocalVariablesAsync !== "function") return false;
+  try {
+    return (await vars.getLocalVariablesAsync("COLOR")).length > 0;
+  } catch {
+    return false;
+  }
+};
+
 const textPropertyCount = (comp: any) => {
   const owner = comp.parent && comp.parent.type === "COMPONENT_SET" ? comp.parent : comp;
   try {
@@ -80,9 +98,11 @@ const snapshot = async (root: any, includeDesign = false) => {
       out.hasFill = visible.length > 0;
       out.hasImageFill = visible.some((p: any) => p.type === "IMAGE");
       out.fill = firstSolid(node.fills);
+      if (includeDesign && out.fill) out.fillBound = solidBound(node.fills, node.fillStyleId);
     }
     if ("strokes" in node && Array.isArray(node.strokes)) {
       out.stroke = firstSolid(node.strokes);
+      if (includeDesign && out.stroke) out.strokeBound = solidBound(node.strokes, node.strokeStyleId);
     }
     if ("cornerRadius" in node && typeof node.cornerRadius === "number") out.cornerRadius = node.cornerRadius;
     if (node.type === "TEXT") {
@@ -103,7 +123,11 @@ const snapshot = async (root: any, includeDesign = false) => {
         const parsed = raw ? Number(raw) : 0;
         if (Number.isInteger(parsed) && parsed > 0) out.expectedLines = parsed;
       }
-      if (typeof node.fills === "symbol" && len) out.fill = firstSolid(node.getRangeFills(0, 1));
+      if (typeof node.fills === "symbol" && len) {
+        const fills = node.getRangeFills(0, 1);
+        out.fill = firstSolid(fills);
+        if (includeDesign && out.fill) out.fillBound = solidBound(fills, node.getRangeFillStyleId(0, 1));
+      }
     }
     if (node.type === "INSTANCE") {
       const main = await node.getMainComponentAsync();
@@ -155,6 +179,7 @@ export const handleLintRequest = async (request: any) => {
     components: p.components,
     design,
     locale: typeof p.locale === "string" ? p.locale : undefined,
+    hasColorVariables: design ? await hasColorVariables() : false,
   });
   const max = typeof p.maxFindings === "number" && p.maxFindings > 0 ? p.maxFindings : 100;
   const data: any = {

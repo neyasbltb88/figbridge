@@ -137,6 +137,7 @@ opencode mcp add figbridge -- npx -y @neyasbltb_88/figbridge@latest
 | `figma-layout` | перед вёрсткой экрана, секции или карточки по картинке, HTML/PSD-файлу или описанию |
 | `figma-ui-design` | перед проектированием экрана или секции по описанию или поверх готовой дизайн-системы |
 | `figma-components` | перед сборкой всего, что повторяется или имеет состояния |
+| `figma-edit` | перед правкой или синхронизацией уже существующего экрана |
 | `figma-plugin-api` | перед первым вызовом `use_figma`, который меняет файл |
 | `figma-read` | перед изучением или разбором макета |
 
@@ -168,7 +169,7 @@ OpenCode загружает скиллы из `.claude/skills` проекта и
 }
 ```
 
-или скопируйте четыре каталога `skills/figma-*` в `~/.claude/skills/`.
+или скопируйте каталоги `skills/figma-*` в `~/.claude/skills/`.
 
 ### Другие клиенты
 
@@ -445,7 +446,7 @@ bin/figbridge pptx-to-tree deck.pptx --slides 1,3    # выбрать слайд
 
 | Промпт | Описание |
 |--------|----------|
-| `figma-layout`, `figma-ui-design`, `figma-components`, `figma-plugin-api`, `figma-read` | [Скиллы](#скиллы) |
+| `figma-layout`, `figma-ui-design`, `figma-components`, `figma-edit`, `figma-plugin-api`, `figma-read` | [Скиллы](#скиллы) |
 | `text_replacement_strategy` | Замена текста в макете по частям |
 | `annotation_conversion_strategy` | Перевод ручных аннотаций в нативные аннотации Figma |
 | `swap_overrides_instances` | Перенос переопределений между экземплярами компонентов |

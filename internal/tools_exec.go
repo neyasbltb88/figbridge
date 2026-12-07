@@ -40,7 +40,7 @@ Differences from Figma's own: only ids of nodes, styles and variables in this fi
 On error the result carries safeToRetryWithoutCanvasRead: true — nothing was changed, fix the script and run it again; false — the script may have changed the document before failing, read the canvas before retrying.`
 
 // useFigmaSkillsHint ends the use_figma description only when the server serves the skills.
-const useFigmaSkillsHint = ` Before the first call that changes the file, read the figma-plugin-api skill (resource skill://figma-plugin-api/SKILL.md): the $fig builder, ordering rules and common mistakes. For layouts, the typed tools (create_tree) come first — see the figma-layout skill.`
+const useFigmaSkillsHint = ` Before the first call that changes the file, read the figma-plugin-api skill (resource skill://figma-plugin-api/SKILL.md): the $fig builder, ordering rules and common mistakes. For layouts, the typed tools (create_tree) come first — see the figma-layout skill; changing an existing screen follows the figma-edit skill.`
 
 // RegisterOptions tunes which tools RegisterTools exposes.
 type RegisterOptions struct {

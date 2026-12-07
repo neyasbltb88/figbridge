@@ -30,6 +30,9 @@ export type LNode = {
   // First visible solid fill as hex, for "same style" checks.
   fill?: string | null;
   stroke?: string | null;
+  // That fill/stroke is bound to a variable or a paint style (taken only with design rules).
+  fillBound?: boolean;
+  strokeBound?: boolean;
   hasImageFill?: boolean;
   hasFill?: boolean;
   cornerRadius?: number;
@@ -123,7 +126,7 @@ export const isGraphic = (n: LNode) => {
 export const lint = (
   root: LNode,
   components: LComponent[] = [],
-  opts?: { components?: boolean; design?: boolean; locale?: string },
+  opts?: { components?: boolean; design?: boolean; locale?: string; hasColorVariables?: boolean },
 ): LintResult => {
   const useComponents = opts?.components !== false;
   const useDesign = opts?.design === true;
@@ -467,7 +470,7 @@ export const lint = (
 
   visit(root, null);
 
-  if (useDesign) runDesignRules(root, opts?.locale, add);
+  if (useDesign) runDesignRules(root, opts?.locale, opts?.hasColorVariables === true, add);
 
   // A7 — component properties.
   let compsWithText = 0;
@@ -713,7 +716,27 @@ const findPrimaryIconKey = (n: LNode, depth = 0): string | null => {
 
 type AddFinding = (rule: string, code: string, node: LNode, message: string, fix: string, related?: LNode[]) => void;
 
-const runDesignRules = (root: LNode, locale: string | undefined, add: AddFinding) => {
+// Emoji and pictographs used as icons; code-point ranges, as the plugin runtime lacks \p{...}.
+// Typographic marks (— … · × → • © ⌘) fall outside them.
+const PICTOGRAPH_RANGES: [number, number][] = [
+  [0x1f300, 0x1faff], // emoji and pictographs (🔒 📍 🗑)
+  [0x2600, 0x27bf], // misc symbols (⚙ ★), dingbats (✂ ✏)
+  [0x231a, 0x231b], // ⌚ ⌛
+  [0x23e9, 0x23fe], // ⏩ ⏰ ⏳ ⏻
+  [0x2b50, 0x2b50], // ⭐
+  [0x21ba, 0x21bb], // ↺ ↻
+];
+
+const firstPictograph = (s: string): string | null => {
+  for (let i = 0; i < s.length; i++) {
+    const cp = s.codePointAt(i)!;
+    if (cp > 0xffff) i++;
+    if (PICTOGRAPH_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi)) return String.fromCodePoint(cp);
+  }
+  return null;
+};
+
+const runDesignRules = (root: LNode, locale: string | undefined, hasColorVariables: boolean, add: AddFinding) => {
   const checkCopyLeak = !!locale && locale.split("-")[0].toLowerCase() !== "en";
 
   const walk = (n: LNode, parentBg: RGBA | null, parentBgUnknown: boolean, parentOpacity: number, parentDisabled: boolean) => {
@@ -732,6 +755,34 @@ const runDesignRules = (root: LNode, locale: string | undefined, add: AddFinding
           n,
           `"${n.name}" still has default English copy "${n.characters.trim()}" in a "${locale}" layout`,
           "replace with localized text via update_node or set_instance_properties",
+        );
+      }
+    }
+
+    // D6 — emoji-as-icon (instance overrides included).
+    if (n.type === "TEXT" && n.characters) {
+      const glyph = firstPictograph(n.characters);
+      if (glyph) {
+        add(
+          "emoji-as-icon",
+          "D6",
+          n,
+          `text "${n.name}" draws "${glyph}" as an icon`,
+          "remove the glyph and place an icon instance or svg from the design system",
+        );
+      }
+    }
+
+    // D7 — unbound-color (only when the file has colour variables; instances and their insides belong to their kit).
+    if (hasColorVariables && !n.inInstance && n.type !== "INSTANCE") {
+      const unbound = [n.fill && !n.fillBound ? `fill ${n.fill}` : "", n.stroke && !n.strokeBound ? `stroke ${n.stroke}` : ""].filter(Boolean);
+      if (unbound.length) {
+        add(
+          "unbound-color",
+          "D7",
+          n,
+          `"${n.name}" has a hard-coded ${unbound.join(" and ")} while the file has colour variables`,
+          "bind it to a colour variable (fillVariable / strokeVariable) or a paint style",
         );
       }
     }
