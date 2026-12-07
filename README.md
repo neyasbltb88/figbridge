@@ -137,6 +137,7 @@ Skills teach the model how to use the tools well — above all, how to lay out a
 | `figma-layout` | before laying out a screen, a section or a card from a picture, an HTML/PSD file, or a description |
 | `figma-ui-design` | before designing a screen or section from a description or on top of an existing design system |
 | `figma-components` | before building anything that repeats or has states |
+| `figma-edit` | before changing or syncing a screen that already exists |
 | `figma-plugin-api` | before the first `use_figma` call that changes the file |
 | `figma-read` | before inspecting or analysing a design |
 
@@ -168,7 +169,7 @@ OpenCode loads skills from `.claude/skills` of the project and of your home dire
 }
 ```
 
-or copy the four `skills/figma-*` directories into `~/.claude/skills/`.
+or copy the `skills/figma-*` directories into `~/.claude/skills/`.
 
 ### Other clients
 
@@ -445,7 +446,7 @@ Screenshots (`node.screenshot()`, `get_screenshot`, `save_screenshots`) need the
 
 | Prompt | Description |
 |--------|-------------|
-| `figma-layout`, `figma-ui-design`, `figma-components`, `figma-plugin-api`, `figma-read` | The [skills](#skills) |
+| `figma-layout`, `figma-ui-design`, `figma-components`, `figma-edit`, `figma-plugin-api`, `figma-read` | The [skills](#skills) |
 | `text_replacement_strategy` | Chunked approach for replacing text across a design |
 | `annotation_conversion_strategy` | Convert manual annotations to native Figma annotations |
 | `swap_overrides_instances` | Transfer overrides between component instances |

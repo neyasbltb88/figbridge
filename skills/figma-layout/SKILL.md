@@ -78,4 +78,4 @@ Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_
 
 ## Changing an existing screen
 
-Read it first (`figma-read`), then change it in place — `update_node`, instance `props`, `reparent_nodes`, `delete_nodes` by exact id for what is obsolete, `create_tree` with `parentId` and `index` for what is new — and finish with the same checks. Never rebuild the whole screen for a local change.
+Load `figma-edit` and follow it. Read the screen first (`figma-read`), then change it in place — `update_node`, instance `props`, `reparent_nodes`, `delete_nodes` by exact id for what is obsolete, `create_tree` with `parentId` and `index` for what is new — and finish with `figma-edit`'s checks. Never rebuild the whole screen for a local change.

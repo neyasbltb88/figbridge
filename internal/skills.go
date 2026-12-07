@@ -19,6 +19,7 @@ Before the work, read the matching skill — as the MCP resource skill://<name>/
 - figma-layout — before laying out anything (a screen, a section, a card) from a picture, an HTML/PSD file or a description;
 - figma-ui-design — before designing a screen or section from a description or on top of an existing design system;
 - figma-components — before building anything that repeats or has states;
+- figma-edit — before changing or syncing a screen that already exists, however small the change;
 - figma-plugin-api — before the first use_figma call that changes the file;
 - figma-read — before inspecting or analysing a design.`
 

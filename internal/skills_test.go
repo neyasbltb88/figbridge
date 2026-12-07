@@ -44,6 +44,7 @@ func TestSkillsServed(t *testing.T) {
 		uris[r.(map[string]interface{})["uri"].(string)] = true
 	}
 	for _, u := range []string{
+		"skill://figma-edit/SKILL.md",
 		"skill://figma-layout/SKILL.md",
 		"skill://figma-ui-design/SKILL.md",
 		"skill://figma-ui-design/references/components-and-patterns.md",

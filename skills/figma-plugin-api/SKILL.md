@@ -18,7 +18,7 @@ description: Rules for running JavaScript in Figma through the use_figma tool of
 ## Errors
 
 - Before sending a long script, check it for unbalanced brackets in template strings, a missing `await` and typos in literals — a syntax error costs a whole call.
-- `safeToRetryWithoutCanvasRead: true` → nothing changed: fix the script and run it again. `false` → read what the script already created (by name or id) before running it again.
+- `safeToRetryWithoutCanvasRead: true` → nothing changed: fix the script and run it again. `false` → read what the script already created (by name or id), and delete what it left on `figma.currentPage.children`, before running it again.
 - The same error twice → look up the API in question instead of reshuffling the script; three times → another approach.
 - `An unexpected error occurred` without a stack → never resend the same script: split it and find the failing property.
 
@@ -29,6 +29,10 @@ Describe the tree with `$fig` (see [references/fig-builder.md](references/fig-bu
 ## Raw Plugin API
 
 - Colors are 0–1: `{r, g, b}` with opacity on the paint, or `figma.util.solidPaint('#RRGGBB')`. `fills`/`strokes` are immutable arrays: build a new array and assign it.
+- The file has colour variables or paint styles → bind to them (`figma.variables.setBoundVariableForPaint`, `setFillStyleIdAsync`) instead of a hex.
+- `createAutoLayout()`/`createFrame()` start with a white fill: set `fills = []` on a transparent container.
+- Recolouring a vector icon: change `strokes` or `fills`, whichever it paints with.
+- Append a `clone()` to its parent before anything that can fail (font loads, text changes): otherwise a failure leaves it on the page root.
 - Text: `await figma.loadFontAsync(font)` before changing a text; for an existing text load the fonts it has (`getStyledTextSegments(['fontName'])`). `lineHeight` and `letterSpacing` are `{unit, value}`.
 - A paragraph: `textAutoResize = 'HEIGHT'` and a width (or `FILL`), set before the characters.
 - Auto-layout order: `layoutMode` → `resize()` → `appendChild` → `layoutSizingHorizontal/Vertical`. `resize()` turns both axes FIXED. `FILL` only on a child of auto-layout; `HUG` only on an auto-layout frame or a text. The frame's own `primaryAxisSizingMode`/`counterAxisSizingMode` take `FIXED`/`AUTO`; a child's `layoutSizing*` take `FIXED`/`HUG`/`FILL`.

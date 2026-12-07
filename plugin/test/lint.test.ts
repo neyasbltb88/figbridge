@@ -389,6 +389,35 @@ test("D5 duplicate-sibling-icons catches shared icons on distinct menu items", (
   assert.equal(r.counts["duplicate-sibling-icons"], 1);
 });
 
+test("D6 emoji-as-icon catches pictographs but not typography", () => {
+  const row = (labels: string[]) =>
+    L("FRAME", [0, 0, 400, 200], { name: "Row", layoutMode: "VERTICAL" }, labels.map((s, i) => text([0, i * 24, 200, 20], s)));
+  const bad = lint(row(["🗑 Удалить", "🔒 Заблокировано", "📍 Москва", "↻"]), [], { design: true });
+  assert.equal(bad.counts["emoji-as-icon"], 4);
+  assert.ok(bad.findings.some((f) => f.code === "D6" && f.message.includes("🔒")));
+  const good = lint(row(["Москва — Казань", "Загрузка…", "Закрыть ×", "Далее →", "• пункт · © 2026 ⌘K"]), [], { design: true });
+  assert.equal(good.counts["emoji-as-icon"], undefined);
+  assert.equal(lint(row(["🔒 Заблокировано"])).counts["emoji-as-icon"], undefined);
+});
+
+test("D7 unbound-color flags hard-coded colours only when the file has colour variables", () => {
+  const card = (props: Partial<LNode>) =>
+    L("FRAME", [0, 0, 300, 100], { name: "Card", layoutMode: "VERTICAL", fill: "#ffffff", fillBound: true }, [
+      L("RECTANGLE", [0, 0, 300, 40], Object.assign({ name: "Badge", hasFill: true, fill: "#ff0000" }, props)),
+    ]);
+  const on = lint(card({}), [], { design: true, hasColorVariables: true });
+  assert.equal(on.counts["unbound-color"], 1);
+  assert.equal(on.findings.find((f) => f.code === "D7")!.nodeName, "Badge");
+  assert.equal(on.structural, lint(card({}), [], { design: true }).structural);
+  assert.deepEqual(on.score, lint(card({}), [], { design: true }).score);
+  assert.equal(lint(card({}), [], { design: true, hasColorVariables: false }).counts["unbound-color"], undefined);
+  assert.equal(lint(card({ fillBound: true }), [], { design: true, hasColorVariables: true }).counts["unbound-color"], undefined);
+  assert.equal(lint(card({ inInstance: true }), [], { design: true, hasColorVariables: true }).counts["unbound-color"], undefined);
+  assert.equal(lint(card({ type: "INSTANCE", mainComponentId: "8:9" }), [], { design: true, hasColorVariables: true }).counts["unbound-color"], undefined);
+  assert.equal(lint(card({ fill: null, stroke: "#cccccc" }), [], { design: true, hasColorVariables: true }).counts["unbound-color"], 1);
+  assert.equal(lint(card({}), [], { hasColorVariables: true }).counts["unbound-color"], undefined);
+});
+
 
 test("A5 fake-button ignores multi-text background bar but catches single-text button", () => {
   const headerBar = L("RECTANGLE", [0, 0, 1320, 64], { name: "header", hasFill: true });

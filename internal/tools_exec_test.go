@@ -21,7 +21,7 @@ func texts(r *mcp.CallToolResult) []string {
 }
 
 func TestUseFigmaDescriptionPointsAtSkillsOnlyWhenServed(t *testing.T) {
-	for _, ref := range []string{"skill://", "figma-plugin-api", "figma-layout"} {
+	for _, ref := range []string{"skill://", "figma-plugin-api", "figma-layout", "figma-edit"} {
 		if strings.Contains(useFigmaDescriptionFor(false), ref) {
 			t.Errorf("description without skills mentions %q", ref)
 		}

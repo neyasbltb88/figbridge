@@ -10,7 +10,7 @@ func TestAllSkillsLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"figma-components", "figma-layout", "figma-plugin-api", "figma-read", "figma-ui-design"}
+	want := []string{"figma-components", "figma-edit", "figma-layout", "figma-plugin-api", "figma-read", "figma-ui-design"}
 	if len(all) != len(want) {
 		t.Fatalf("got %d skills, want %d", len(all), len(want))
 	}
@@ -22,11 +22,11 @@ func TestAllSkillsLoad(t *testing.T) {
 			t.Fatalf("%s: files %v, body starts %q", s.Name, s.Files, s.Body[:10])
 		}
 	}
-	api := all[2]
+	api := all[3]
 	if len(api.Files) != 2 || api.Files[1] != "references/fig-builder.md" {
 		t.Fatalf("figma-plugin-api files: %v", api.Files)
 	}
-	ui := all[4]
+	ui := all[5]
 	wantUI := []string{
 		"SKILL.md",
 		"references/components-and-patterns.md",
