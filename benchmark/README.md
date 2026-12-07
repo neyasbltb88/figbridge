@@ -49,17 +49,17 @@ Runs execute strictly one at a time: Figma switches the current page, so do not 
 
 In the terminal, a run displays a live line `⏱ <time> · <phase> · <action> · <calls> · score <score> < <threshold>` (or `≥`) and five steps: Setup, Agent, Score, Report, Summary. `⌛` means in progress, `✅` passed, `❌` failed, `⚠️` passed with a caveat (timeout, log failed to parse, threshold not met), `·` not started or skipped. Elapsed time is measured from the start of the current run and updates every second; when output is redirected to a file, the line is printed only when the action changes.
 
-## HTML-Source Runs
+## Converted-Source Runs (HTML, PPTX, PSD)
 
-Alongside image-based runs, HTML runs are supported: `source` points to an `.html` file in `sources/` or a subfolder (e.g. `"catalog.html"` or `"coffe-html/Nitro Coffee.html"`). The harness copies the file — or the whole subfolder for nested sources (excluding old `*.figma/` folders) — into the run's working directory `%TEMP%/figma-bench/<name>/` and prompts the model to lay out the design in Figma from `<file>` in the current directory without embedding raw HTML into context. The model runs `html_to_tree` → fonts → `create_tree` with `treePath` → check; the converter output `<name>.figma/` is written next to the copied source.
+Alongside image-based runs, converted-source runs are supported: `source` points to an `.html`, `.pptx`, or `.psd`/`.psb` file in `sources/` or a subfolder (e.g. `"catalog.html"`, `"coffe-html/Nitro Coffee.html"`, or `"deck.pptx"`). The harness copies the file — or the whole subfolder for nested sources (excluding old `*.figma/` folders) — into the run's working directory `%TEMP%/figma-bench/<name>/` and prompts the model to lay out the design in Figma from `<file>` in the current directory without embedding raw binary/HTML into context. The model runs `html_to_tree` / `pptx_to_tree` / `psd_to_tree` → fonts → `create_tree` with `treePath` → check; the converter output `<name>.figma/` is written next to the copied source.
 
-For slide decks with fixed dimensions, set the optional `viewport: "1920x1080"` field — the harness passes the slide size in the prompt so the model forwards `width`/`height` to `html_to_tree`.
+For HTML slide decks with fixed dimensions, set the optional `viewport: "1920x1080"` field — the harness passes the slide size in the prompt so the model forwards `width`/`height` to `html_to_tree`.
 
 Scoring reads `<name>.figma/summary.json` in the working directory and invokes `bin/figbridge score --page <page> --name <frame>`:
 
 - single page — the screen frame (by name from the summary, skipping the `Components` wrapper) against the converter's `reference.png`;
-- slide deck (`frameRefs`) — each frame by its title against its `frames/NN-*.png`: the report includes a per-frame table, and the overall `total` and summary row use the worst-scoring frame;
-- missing `summary.json` (the model did not call `html_to_tree`) — the Score step fails with a reason while still saving the session analysis.
+- slide deck / artboards (`frameRefs`) — each frame by its title against its `frames/NN-*.png`: the report includes a per-frame table, and the overall `total` and summary row use the worst-scoring frame;
+- missing `summary.json` (the model did not call the converter tool) — the Score step fails with a reason while still saving the session analysis.
 
 Example config with a regular page and a slide deck:
 
@@ -92,7 +92,7 @@ Example config with a regular page and a slide deck:
 | `effort` | reasoning effort: `--effort` for Claude, `#effort` for OpenCode; optional |
 | `threshold` | `score_layout` target threshold, 0–100 |
 | `timeoutMin` | agent timeout in minutes |
-| `source` | path to a file in `sources/` (`.png`, `.html`, including subfolders) or an array of paths (expanded into one run per source) |
+| `source` | path to a file in `sources/` (`.png`, `.html`, `.pptx`, `.psd`/`.psb`, including subfolders) or an array of paths (expanded into one run per source) |
 | `viewport` | slide dimensions `"WxH"` (e.g. `"1920x1080"`) for HTML sources; optional |
 
 Entry fields override `defaults`. Before the first run, the entire config is validated: unknown agent, missing source, threshold outside 0–100, and entry without a model are listed together and nothing starts. If `config.json` is missing, it prompts you to copy `config.example.json`.

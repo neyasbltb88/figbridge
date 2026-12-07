@@ -41,8 +41,33 @@ export function sourceStem(source) {
   return path.basename(source, path.extname(source)).trim().replace(/\s+/g, '-');
 }
 
+export function sourceKind(source) {
+  const s = String(source || '');
+  if (/\.html?$/i.test(s)) return 'html';
+  if (/\.pptx$/i.test(s)) return 'pptx';
+  if (/\.ps[db]$/i.test(s)) return 'psd';
+  return 'image';
+}
+
 export function isHtmlSource(source) {
-  return /\.html?$/i.test(String(source || ''));
+  return sourceKind(source) === 'html';
+}
+
+export function isConvertedSource(source) {
+  return sourceKind(source) !== 'image';
+}
+
+export function converterToolFor(source) {
+  switch (sourceKind(source)) {
+    case 'html':
+      return 'html_to_tree';
+    case 'pptx':
+      return 'pptx_to_tree';
+    case 'psd':
+      return 'psd_to_tree';
+    default:
+      return null;
+  }
 }
 
 // parseViewport reads "1920x1080" (or "1920×1080") into positive integer width and height.
@@ -194,7 +219,9 @@ export function loadConfig({ configPath, repoRoot, settingsPath }) {
       });
     }
     for (const { source, sourcePath, sourceSubdir } of checked) {
-      const isHtml = isHtmlSource(source);
+      const kind = sourceKind(source);
+      const isHtml = kind === 'html';
+      const isConverted = kind !== 'image';
       const run = {
         record,
         agent: merged.agent,
@@ -207,7 +234,9 @@ export function loadConfig({ configPath, repoRoot, settingsPath }) {
         source,
         sourcePath,
         sourceSubdir,
+        sourceKind: kind,
         isHtml,
+        isConverted,
       };
       run.effortResolved = resolveEffort(run, { settingsPath });
       runs.push(run);

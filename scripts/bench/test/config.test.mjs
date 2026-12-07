@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ConfigError, loadConfig, pageName, reportName, selectRecord } from '../config.mjs';
+import { ConfigError, converterToolFor, loadConfig, pageName, reportName, selectRecord } from '../config.mjs';
+import { promptFor, runArgs } from '../run.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const tmpBase = path.join(repoRoot, '.claude', 'tmp');
@@ -182,4 +183,44 @@ test('HTML sources in root and subfolders and optional viewport are validated', 
       return true;
     },
   );
+});
+
+
+test('loadConfig, promptFor and runArgs support .pptx and .psd sources without --file', (t) => {
+  const root = workspace(t);
+  fs.writeFileSync(path.join(root, 'benchmark', 'sources', 'deck.pptx'), 'pptx');
+  fs.writeFileSync(path.join(root, 'benchmark', 'sources', 'screen.psd'), 'psd');
+  const cfg = writeConfig(root, {
+    defaults: { threshold: 85, timeoutMin: 60, viewport: '1920x1080' },
+    runs: [
+      { agent: 'opencode', model: 'moonshot/kimi', source: 'deck.pptx' },
+      { agent: 'opencode', model: 'moonshot/kimi', source: 'screen.psd' },
+      { agent: 'opencode', model: 'moonshot/kimi', source: 'catalog.png' },
+    ],
+  });
+  const ok = loadConfig({ configPath: cfg, repoRoot: root });
+
+  assert.equal(ok.runs[0].sourceKind, 'pptx');
+  assert.equal(ok.runs[0].isConverted, true);
+  assert.equal(ok.runs[0].isHtml, false);
+  assert.equal(ok.runs[0].viewport, undefined);
+  assert.equal(converterToolFor(ok.runs[0].source), 'pptx_to_tree');
+
+  assert.equal(ok.runs[1].sourceKind, 'psd');
+  assert.equal(ok.runs[1].isConverted, true);
+  assert.equal(converterToolFor(ok.runs[1].source), 'psd_to_tree');
+
+  assert.equal(ok.runs[2].sourceKind, 'image');
+  assert.equal(ok.runs[2].isConverted, false);
+  assert.equal(converterToolFor(ok.runs[2].source), null);
+
+  const pptxPrompt = promptFor(ok.runs[0], 'Bench Page');
+  assert.match(pptxPrompt, /из файла deck\.pptx/);
+  assert.doesNotMatch(pptxPrompt, /viewport/);
+
+  const pptxCmd = runArgs(ok.runs[0], pptxPrompt, 'deck.pptx');
+  assert.ok(!pptxCmd.args.includes('--file'), 'opencode must not attach binary .pptx via --file');
+
+  const pngCmd = runArgs(ok.runs[2], promptFor(ok.runs[2], 'Bench Page'), 'catalog.png');
+  assert.ok(pngCmd.args.includes('--file'), 'opencode must attach raster .png via --file');
 });

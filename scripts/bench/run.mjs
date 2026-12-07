@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { loadConfig, selectRecord, reportName, pageName, stamp, isHtmlSource } from './config.mjs';
+import { loadConfig, selectRecord, reportName, pageName, stamp, isHtmlSource, isConvertedSource, converterToolFor } from './config.mjs';
 import { lastErrorInText, parseLog, sessionIdInText } from './logs.mjs';
 import { RunProgress, JournalTail, formatElapsed } from './live.mjs';
 import { buildReport, buildSummary, dateText, worstFrame } from './report.mjs';
@@ -298,8 +298,9 @@ export function copySource(run, workDir, sourcesRoot = path.join(repoRoot, 'benc
 }
 
 export function promptFor(run, page, sourceFile = run.source) {
-  if (run.isHtml || isHtmlSource(sourceFile)) {
-    const vp = run.viewport ? ` Размер слайда (viewport): ${run.viewport}.` : '';
+  if (run.isConverted || isConvertedSource(sourceFile)) {
+    const isHtml = run.isHtml || isHtmlSource(sourceFile);
+    const vp = isHtml && run.viewport ? ` Размер слайда (viewport): ${run.viewport}.` : '';
     return `Сверстай макет в Figma из файла ${sourceFile} (лежит в текущей папке).${vp} Порог качества score_layout: ${run.threshold}. Сначала создай новую страницу «${page}» и верстай на ней.`;
   }
   return `Сверстай этот макет в Figma: ${sourceFile} (лежит в текущей папке). Порог качества score_layout: ${run.threshold}. Сначала создай новую страницу «${page}» и верстай на ней.`;
@@ -326,7 +327,7 @@ export function runArgs(run, prompt, sourceFile) {
     '--format', 'json',
     '--model', model,
   ];
-  if (!run.isHtml && !isHtmlSource(sourceFile)) opencodeArgs.push('--file', sourceFile);
+  if (!run.isConverted && !isConvertedSource(sourceFile)) opencodeArgs.push('--file', sourceFile);
   opencodeArgs.push(prompt);
   return agentCommand('opencode', opencodeArgs);
 }
@@ -435,7 +436,7 @@ async function runScoreOnce({ args, workDir, scoreDir, tag = 'score' }) {
 // for an HTML run (frame by frame for a board, taking the worst frame as the run's total).
 async function scoreTarget({ run, page, sourcePath, workDir, progress }) {
   const scoreDir = path.join(workDir, 'score');
-  if (!run.isHtml && !isHtmlSource(run.source)) {
+  if (!run.isConverted && !isConvertedSource(run.source)) {
     const one = await runScoreOnce({
       args: ['score', '--page', page, '--ref', sourcePath, '--out', scoreDir],
       workDir,
@@ -452,10 +453,11 @@ async function scoreTarget({ run, page, sourcePath, workDir, progress }) {
     };
   }
 
+  const tool = converterToolFor(run.source) || 'html_to_tree';
   const figmaDir = `${sourcePath.replace(/\.[^.\\/]+$/, '')}.figma`;
   const summaryPath = path.join(figmaDir, 'summary.json');
   if (!fs.existsSync(summaryPath)) {
-    return { ok: false, scoreWhy: 'оценка не выполнена: нет summary.json (модель не вызвала html_to_tree)' };
+    return { ok: false, scoreWhy: `оценка не выполнена: нет summary.json (модель не вызвала ${tool})` };
   }
   let summary;
   try {
@@ -511,7 +513,7 @@ async function scoreTarget({ run, page, sourcePath, workDir, progress }) {
 
   const refPath = path.join(figmaDir, 'reference.png');
   if (!fs.existsSync(refPath)) {
-    return { ok: false, scoreWhy: 'оценка не выполнена: нет reference.png в выводе html_to_tree' };
+    return { ok: false, scoreWhy: `оценка не выполнена: нет reference.png в выводе ${tool}` };
   }
   const screenNode = summary.screen
     ? (summary.outline || []).find((n) => n.key === summary.screen)
