@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/neyasbltb88/figbridge/compare/v0.2.0...v0.3.0) (2026-12-07)
+
+
+### Features
+
+* Добавлена конвертация PPTX (`pptx_to_tree`) и уточнено правило `fake-button` ([f77f166](https://github.com/neyasbltb88/figbridge/commit/f77f16653f2660e3df6e0b17b8faf138e76a8b98))
+* Добавлена поддержка PPTX и PSD-исходников в бенчмарке ([824b7a2](https://github.com/neyasbltb88/figbridge/commit/824b7a266be8b1fa224031f461bc2b53f2b64453))
+
 ## [0.2.0](https://github.com/neyasbltb88/figbridge/compare/v0.1.1...v0.2.0) (2026-12-06)
 
 
