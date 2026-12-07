@@ -126,6 +126,24 @@ func TestValidatePSDToTree(t *testing.T) {
 	}
 }
 
+func TestValidatePPTXToTree(t *testing.T) {
+	if msg := ValidatePPTXToTree(map[string]interface{}{"path": "deck.PPTX", "scale": "1.0", "depth": "3", "hidden": false}); msg != "" {
+		t.Fatalf("valid pptx_to_tree: %s", msg)
+	}
+	if msg := ValidatePPTXToTree(map[string]interface{}{"filePath": "a.psd"}); !strings.Contains(msg, ".pptx") {
+		t.Fatalf("non-pptx extension: %q", msg)
+	}
+	if msg := ValidatePPTXToTree(map[string]interface{}{"filePath": "a.pptx", "scale": 0.0}); !strings.Contains(msg, "scale must be a positive number") {
+		t.Fatalf("scale=0: %q", msg)
+	}
+	if msg := ValidatePPTXToTree(map[string]interface{}{"filePath": "a.pptx", "slides": []interface{}{1}}); !strings.Contains(msg, "slides must be a list of strings") {
+		t.Fatalf("non-string slides: %q", msg)
+	}
+	if msg := ValidatePPTXToTree(map[string]interface{}{"filePath": "a.pptx", "hidden": "yes"}); !strings.Contains(msg, "hidden must be true or false") {
+		t.Fatalf("non-bool hidden: %q", msg)
+	}
+}
+
 func TestValidateDesignSystemAndLocalComponents(t *testing.T) {
 	if msg := ValidateRPC("search_design_system", nil, map[string]interface{}{
 		"queries": []interface{}{

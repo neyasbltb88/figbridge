@@ -47,3 +47,25 @@ func TestPSDToTreeCLIUsageAndFlags(t *testing.T) {
 		t.Fatalf("no args exit = %d, want 2", code)
 	}
 }
+
+func TestPPTXToTreeCLIUsageAndFlags(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := runPPTXToTree([]string{"--help"}, &out, &errBuf); code != 0 {
+		t.Fatalf("--help exit = %d, stderr = %s", code, errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "figbridge pptx-to-tree") {
+		t.Fatalf("unexpected usage: %s", errBuf.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := runPPTXToTree([]string{"--bogus-flag"}, &out, &errBuf); code != 2 {
+		t.Fatalf("bad flag exit = %d, want 2", code)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := runPPTXToTree(nil, &out, &errBuf); code != 2 {
+		t.Fatalf("no args exit = %d, want 2", code)
+	}
+}

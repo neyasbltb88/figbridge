@@ -39,8 +39,8 @@ func TestToolsProfile(t *testing.T) {
 		return s.ListTools()
 	}
 	all, core := list(ToolsAll), list(ToolsCore)
-	if len(all) != 52 || len(core) != 42 || len(list("")) != 42 {
-		t.Fatalf("all: %d tools, core: %d, default: %d — want 52, 42, 42", len(all), len(core), len(list("")))
+	if len(all) != 53 || len(core) != 43 || len(list("")) != 43 {
+		t.Fatalf("all: %d tools, core: %d, default: %d — want 53, 43, 43", len(all), len(core), len(list("")))
 	}
 	for _, name := range coreHiddenTools {
 		if all[name] == nil {

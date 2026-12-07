@@ -388,3 +388,22 @@ test("D5 duplicate-sibling-icons catches shared icons on distinct menu items", (
   ], { design: true });
   assert.equal(r.counts["duplicate-sibling-icons"], 1);
 });
+
+
+test("A5 fake-button ignores multi-text background bar but catches single-text button", () => {
+  const headerBar = L("RECTANGLE", [0, 0, 1320, 64], { name: "header", hasFill: true });
+  const logo = text([40, 20, 120, 24], "Brand");
+  const phone = text([1000, 20, 140, 24], "8 800 555-35-35");
+  const btnRect = L("RECTANGLE", [40, 120, 180, 48], { name: "btn-bg", hasFill: true });
+  const btnText = text([80, 134, 100, 20], "Заказать");
+  const root = L("FRAME", [0, 0, 1440, 1024], { name: "Slide", layoutMode: "NONE" }, [
+    headerBar,
+    logo,
+    phone,
+    btnRect,
+    btnText,
+  ]);
+  const r = lint(root, [], { components: false });
+  assert.equal(r.counts["fake-button"], 1);
+  assert.equal(r.findings.find((f) => f.rule === "fake-button")?.nodeId, btnText.id);
+});

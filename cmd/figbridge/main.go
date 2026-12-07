@@ -78,9 +78,12 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "psd-to-tree" {
 		os.Exit(runPSDToTree(os.Args[2:], os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "pptx-to-tree" {
+		os.Exit(runPPTXToTree(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
-		fmt.Fprintf(out, "Usage: figbridge [flags]          — the MCP server (stdio)\n       figbridge score [flags]    — score a screen against its reference (figbridge score --help)\n       figbridge html-to-tree <file.html> [flags] — an HTML page as a create_tree tree (figbridge html-to-tree --help)\n       figbridge psd-to-tree <file.psd> [flags]   — a PSD/PSB file as a create_tree tree (figbridge psd-to-tree --help)\n\nFlags:\n")
+		fmt.Fprintf(out, "Usage: figbridge [flags]          — the MCP server (stdio)\n       figbridge score [flags]    — score a screen against its reference (figbridge score --help)\n       figbridge html-to-tree <file.html> [flags] — an HTML page as a create_tree tree (figbridge html-to-tree --help)\n       figbridge psd-to-tree <file.psd> [flags]   — a PSD/PSB file as a create_tree tree (figbridge psd-to-tree --help)\n       figbridge pptx-to-tree <file.pptx> [flags] — a PPTX file as a create_tree tree (figbridge pptx-to-tree --help)\n\nFlags:\n")
 		flag.PrintDefaults()
 	}
 	noExec := flag.Bool("no-exec", false, "do not expose use_figma (running JavaScript in the Figma plugin) to this client; other clients' server processes still may — to refuse it for all, untick Allow code execution in the plugin; also FIGMA_MCP_NO_EXEC=1")

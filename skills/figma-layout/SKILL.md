@@ -1,6 +1,6 @@
 ---
 name: figma-layout
-description: Process for laying out a screen in Figma with figbridge from a picture, a screenshot, an HTML or PSD file, or a description — an HTML or PSD file converts with html_to_tree / psd_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
+description: Process for laying out a screen in Figma with figbridge from a picture, a screenshot, an HTML, PSD, or PPTX file, or a description — an HTML, PSD, or PPTX file converts with html_to_tree / psd_to_tree / pptx_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
 ---
 
 # Layout from a picture, an HTML file or a description
@@ -40,9 +40,16 @@ A layout whose source is an HTML file on disk is converted, not measured: never 
 3. Build with `create_tree` using `treePath` and `keys` from the summary.
 4. "Check and stop" on the root frame (or each artboard against its `frames/NN.png`), using `psd_to_tree` with `key` to inspect any node in full.
 
+## From a PPTX file
+
+1. `create_page` for the layout, then `pptx_to_tree` with the `.pptx` path (or `slides` to pick specific slides). When PowerPoint or LibreOffice is available, it renders slide PNGs into `frames/` and places `Reference / <slide>` left of each slide.
+2. Install any fonts marked NOT in Figma (the summary lists TTF files unpacked from `.fntdata` into `fonts/` or found in system fonts) and restart Figma, or agree on a substitute.
+3. Build with `create_tree` using `treePath` and `keys` from the summary.
+4. "Check and stop" on each slide frame against its `frames/NN.png` (when rendered), using `pptx_to_tree` with `key` to inspect any node in full.
+
 ## Path
 
-Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `html_to_tree`, `psd_to_tree`, `inspect_image`, `import_image`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
+Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `html_to_tree`, `psd_to_tree`, `pptx_to_tree`, `inspect_image`, `import_image`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
 
 ## Build
 
