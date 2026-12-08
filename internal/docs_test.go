@@ -10,8 +10,8 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-// The tool tables of both READMEs list every tool of the all profile and every prompt, and nothing else.
-func TestReadmeToolTables(t *testing.T) {
+// The tool tables of both docs/tools pages list every tool of the all profile and every prompt, and nothing else.
+func TestDocsToolTables(t *testing.T) {
 	s := server.NewMCPServer("figbridge", "test")
 	RegisterTools(s, nil, RegisterOptions{WithSkills: true, Tools: ToolsAll})
 	if err := RegisterPrompts(s, true); err != nil {
@@ -27,22 +27,14 @@ func TestReadmeToolTables(t *testing.T) {
 
 	row := regexp.MustCompile("(?m)^[|] (`[^|]+)[|]")
 	name := regexp.MustCompile("`([^`]+)`")
-	for file, heading := range map[string]string{"../README.md": "## Available Tools", "../README.ru.md": "## Доступные инструменты"} {
+	for _, file := range []string{"../docs/tools.md", "../docs/tools.ru.md"} {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
 		text := strings.ReplaceAll(string(data), "\r\n", "\n")
-		start := strings.Index(text, "\n"+heading+"\n")
-		if start < 0 {
-			t.Fatalf("%s: no %q section", file, heading)
-		}
-		section := text[start+1:]
-		if end := strings.Index(section[len(heading):], "\n## "); end >= 0 {
-			section = section[:len(heading)+end]
-		}
 		got := map[string]bool{}
-		for _, m := range row.FindAllStringSubmatch(section, -1) {
+		for _, m := range row.FindAllStringSubmatch(text, -1) {
 			for _, n := range name.FindAllStringSubmatch(m[1], -1) {
 				got[n[1]] = true
 			}
@@ -61,7 +53,7 @@ func TestReadmeToolTables(t *testing.T) {
 		slices.Sort(missing)
 		slices.Sort(extra)
 		if len(missing) > 0 || len(extra) > 0 {
-			t.Errorf("%s %q: missing %v, not registered %v", file, heading, missing, extra)
+			t.Errorf("%s: missing %v, not registered %v", file, missing, extra)
 		}
 	}
 }

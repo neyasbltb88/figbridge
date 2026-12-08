@@ -7,13 +7,13 @@ A Go MCP server (`cmd/`, `internal/`) that drives Figma through a plugin (`plugi
 - `internal/` — tools (`tools_*.go`), argument validation (`schema.go`, `ValidateRPC`), skills as MCP resources and prompts (`skills.go`), leader election between server processes (`election.go`, `leader.go`, `follower.go`).
 - `plugin/src/` — the Figma side. Pure modules (`typed-props.ts`, `typed-tree.ts`, `set-props.ts`, `lint.ts`, `selector.ts`, `fig-builder/plan.ts`) are unit-tested with stub nodes in `plugin/test/`; files touching `figma.*` are checked live.
 - `skills/<name>/SKILL.md` (+ `references/`) — embedded by `skills/skills.go`, also the Claude Code plugin's skills (`.claude-plugin/`).
-- `benchmark/` — reference screens (`sources/`, not in git), `RUBRIC.md`, the harness (`scripts/bench/`), run results (`results/`). `docs/research/` — research notes.
+- `benchmark/` — reference screens (`sources/`, not in git), `RUBRIC.md`, the harness (`scripts/bench/`), run results (`results/`). `docs/` — user docs linked from `README.md`; `docs/research/` — research notes.
 
 ## Rules
 
-- Code, comments, tool descriptions and skills are in English; `docs/research/`, `benchmark/` and plan/report files in Russian. `README.md` and `README.ru.md` change together.
+- Code, comments, tool descriptions and skills are in English; `docs/research/`, `benchmark/` and plan/report files in Russian. `README.md` and each `docs/*.md` change together with their `.ru.md` pair.
 - Feature branches start from local `main`. Nothing is pushed without asking.
-- A new or changed tool parameter is validated in `internal/schema.go` and described in the tool's description; a tool whose behaviour changes is checked against the skills (`skills/`) and the tool descriptions for contradictions.
+- A new or changed tool parameter is validated in `internal/schema.go` and described in the tool's description; a tool whose behaviour changes is checked against the skills (`skills/`), the tool descriptions and `docs/` for contradictions.
 - Editing `skills/`: follow the skills-writing rules; `name` in the frontmatter equals the directory name (`skills/skills_test.go` lists the skills).
 - A layout's structural quality is measured with `lint_layout` against `benchmark/RUBRIC.md`; a false positive found in a run is fixed in `plugin/src/lint.ts` with a test, not worked around in a skill.
 - Temporary files go under `.claude/tmp/` in the repo, never the system Temp folder (`%TEMP%`, `/tmp`). The one exception is a bench run's working folder, `%TEMP%/figma-bench/`: it sits outside the repo so the model doesn't pick up this `AGENTS.md` and `.claude/`. Any new file, including scripts that chain or evaluate runs, goes under `.claude/tmp/`.
