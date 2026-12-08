@@ -1,11 +1,18 @@
 ---
 name: figma-layout
-description: Process for laying out a screen in Figma with figbridge from a picture, a screenshot, an HTML, PSD, or PPTX file, or a description — an HTML, PSD, or PPTX file converts with html_to_tree / psd_to_tree / pptx_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold. Load it before creating any layout in Figma, even a single section or card.
+description: Process for laying out a screen in Figma with figbridge from a picture, a screenshot, an HTML, PSD, or PPTX file, or a description — an HTML, PSD, or PPTX file converts with html_to_tree / psd_to_tree / pptx_to_tree; a picture is measured and built with auto-layout and instances; either result is checked with lint_layout and score_layout against a threshold; a picture the user gives only as material for a layout of their own (a logo, a photo) is put in with import_image, not measured or scored. Load it before creating any layout in Figma, even a single section or card.
 ---
 
 # Layout from a picture, an HTML file or a description
 
 The result must be editable, not a picture made of layers: sections are auto-layout frames, a paragraph is one text node, everything repeated is an instance of one component, layers have meaningful names and follow reading order.
+
+## A file the user gave
+
+Sort it before opening it or calling anything with it:
+- The user asks to lay out the file itself, or gives it with nothing else described → it is the source. An HTML, PSD or PPTX file → its section below, with the user's file as is: never read, unpack or rebuild it into another file. A picture → the reference file of "Before the first call". Changes asked on top of it (other colours, a new block) → lay the file out and pass "Check and stop" first, then change the built screen by `figma-edit`.
+- The user asks for a layout of their own and the file is material for it — a logo, photo, illustration or background to put in, a page to take copy from → a layout from a description: a picture goes in with `import_image` (`filePath`), an SVG with `import_svg`; no converter, no `Reference`, no `score_layout` against it.
+- Neither ("something like this", "in this style") → ask the user which of the two it is.
 
 ## Before the first call
 
@@ -21,14 +28,14 @@ The result must be editable, not a picture made of layers: sections are auto-lay
 5. List what repeats or comes in states and plan a component for each, as `figma-components` describes: what changes between copies is a text, boolean or swap property; a state is a variant.
 6. Take sizes in pixels of the original with `inspect_image` on the reference file: besides the whole-picture call of step 2, one call with `region` per kind of text — a heading, a paragraph, a label, a button — for its `lineHeight` and font size. Six calls cover a page. Never write image scripts and never look through crops one by one: one `mode: "crop"` view of a part you cannot make out is enough.
 7. Name the font and check it exists: in `create_tree` a missing family fails with the nearest available names; in `use_figma`, filter `figma.listAvailableFontsAsync()` by a regex. A plain sans-serif you cannot name is Arial on a web page and Segoe UI in a Windows-style app — not Inter, Manrope, Golos or Roboto. Not available → the nearest one, and say so in the answer.
-8. Photos: `inspect_image` with `mode: "crop"`, the photo's `region`, `outputPath`, and `erase` boxes over everything the reference draws on top of it (text, logos, cards, badges) — those are built as layers. Import the file with `import_image` (`filePath`), or `imageHash` from its result in `create_tree`. Never use the whole reference, or a piece containing UI, as an image. A layout from a description → leave the photo frame with a neutral fill named `Photo / <what>` and list it in the answer.
+8. Photos: `inspect_image` with `mode: "crop"`, the photo's `region`, `outputPath`, and `erase` boxes over everything the reference draws on top of it (text, logos, cards, badges) — those are built as layers. Import the file with `import_image` (`filePath`), or `imageHash` from its result in `create_tree`. Never use the whole reference, or a piece containing UI, as an image. A layout from a description → the photo the user gave, with `import_image` (`filePath`); none → a frame with a neutral fill named `Photo / <what>`, listed in the answer.
 
 ## From an HTML file
 
-A layout whose source is an HTML file on disk is converted, not measured: never read the HTML or the tree.json — the converter's summary carries the outline with keys, fonts, components and warnings.
+A layout whose source is an HTML file on disk is converted, not measured: never read, unpack or rewrite the HTML, nor read the tree.json — the converter's summary carries the outline with keys, fonts, components and warnings.
 
 1. "Before the first call" as usual, but its step 2 ends at `create_page`: the converter places the references itself.
-2. `html_to_tree` with the file's path (pass `components: false` if the user chose no components); a fixed-size page (a 1920×1080 deck) needs its `width`/`height`. It puts the references on the page, locked and left of the layout — one `Reference` the size of reference.png (the summary prints the size: no `inspect_image` of the whole picture), for a board one `Reference / <frame>` per frame — and names their ids. No plugin or `placeReference: false` → place them with the `import_image` calls the summary prints.
+2. `html_to_tree` with the path of the user's file — a page packed into scripts or a board of iframes included: the browser renders them, and `<file>.figma/` lands beside it (pass `components: false` if the user chose no components); a fixed-size page (a 1920×1080 deck) needs its `width`/`height`. It puts the references on the page, locked and left of the layout — one `Reference` the size of reference.png (the summary prints the size: no `inspect_image` of the whole picture), for a board one `Reference / <frame>` per frame — and names their ids. No plugin or `placeReference: false` → place them with the `import_image` calls the summary prints.
 3. Fonts: install every face the summary marks NOT in Figma (a TTF in fonts/ beside the tree) and restart Figma, or agree on a substitute with the user. NOT in Figma with no file → look the family up in `figma.listAvailableFontsAsync()` (`use_figma`, filtered by a regex) first, then ask the user. "Figma not checked" → go on: a missing font fails `create_tree` with the nearest real names.
 4. Build with one `create_tree`: `treePath` from the summary, `keys` = the screen (and Components, when `components` is on) key(s) it names. Repeated blocks are already components with instances when enabled — no `create_component` pass.
 5. "Check and stop" on the screen frame (its id from the `keys` answer), `score_layout` with `referencePath` = reference.png (and `components: false` when built without components); a board is scored frame by frame — each frame against its own `frames/NN.png` from the summary, the threshold holding on every one. Fix with `update_node` by id; a node's full subtree comes from `html_to_tree` with `key`. A repeat the summary left as copies stays copies.
@@ -49,7 +56,7 @@ A layout whose source is an HTML file on disk is converted, not measured: never 
 
 ## Path
 
-Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `html_to_tree`, `psd_to_tree`, `pptx_to_tree`, `inspect_image`, `import_image`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
+Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_as_variants`, `create_instance`, `set_instance_properties`, `update_node`, `reparent_nodes`, `delete_nodes`, `html_to_tree`, `psd_to_tree`, `pptx_to_tree`, `inspect_image`, `import_image`, `import_svg`, `save_screenshots`, `get_fonts`, `get_design_context`, `get_local_components`, `lint_layout`, `score_layout`, `get_screenshot` — load exactly these when the client asks which tools to load. Use `use_figma` (load `figma-plugin-api`) only for what they cannot do: variables, gradients, boolean operations, changes to many nodes found by a selector, reading a measured value in the middle of a build.
 
 ## Build
 
@@ -69,12 +76,12 @@ Use the typed tools: `create_page`, `create_tree`, `create_component`, `combine_
 ## Check and stop
 
 1. `lint_layout` on the root (with `components: false` when built without components); fix every finding with the tool its `fix` names without asking the user — except `image-placeholder` on a photo frame you could not fill; repeat until `structuralFindings` is 0.
-2. `score_layout` on the root with `referencePath` = the reference file (and `components: false` when built without components).
+2. A layout with a reference file: `score_layout` on the root with `referencePath` = the reference file (and `components: false` when built without components).
     - If `findings` only has `visual_diff` without a named element or differences under 8 px → stop and list them; never write image comparisons of your own.
     - `total` below the threshold and fewer than 3 scorings done → fix what `findings` and `lintFindings` name (several nodes with one change in one `update_node` via `nodeIds`) and score again; ask or report a shortfall only after the 3rd scoring.
     - `total` at or above the threshold → fix any `text-wrap-mismatch` in `lintFindings` and any `element_missing`, `element_position` or `element_size` on a `TEXT` node in `findings` in one pass, then go to step 3 (no further `score_layout`). Fix findings, not the number: never nudge layers to raise it.
 3. One `get_screenshot` of the root without `scale` after the last scoring (its longer side comes at most 1600px; a page taller than 3200px — one screenshot per half), checked for what the score does not see: wrong, cut-off or overlapping text, placeholders. The font family is checked with `get_fonts`, not by eye. A layout from a description → run `figma-ui-design`'s Critique Loop (`lint_layout` with `design: true`, `scan_text_nodes`, `get_screenshot`).
-4. Answer with what was built (page, `Reference` id, root id, components), the score (`total`, the threshold, reached or not), the findings left and the font substitutions.
+4. Answer with what was built (page, `Reference` id when there is one, root id, components), the score when scored (`total`, the threshold, reached or not), the findings left and the font substitutions.
 
 ## Changing an existing screen
 
