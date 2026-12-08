@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/neyasbltb88/figbridge/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+
+### Features
+
+* Добавлено разделение файлов, которые дал пользователь ([21751c8](https://github.com/neyasbltb88/figbridge/commit/21751c8ac7c84af3de5c5c3488fb97d13c6a92b5))
+
 ## [0.4.0](https://github.com/neyasbltb88/figbridge/compare/v0.3.0...v0.4.0) (2026-12-07)
 
 
