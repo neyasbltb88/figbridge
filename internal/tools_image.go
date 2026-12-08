@@ -24,7 +24,7 @@ import (
 // inspect_image measures a reference picture on the server, so a model gets sizes, section bands,
 // colours and text lines as numbers instead of writing image scripts and reading crops.
 
-const inspectImageDescription = `Measure a reference picture (PNG/JPG on disk) — instead of writing image scripts or looking at many crops.
+const inspectImageDescription = `Measure a reference picture (PNG/JPG on disk) — the picture the user asks to lay out — instead of writing image scripts or looking at many crops. A picture that is only material for a layout (a logo, a photo to put in) goes straight to import_image.
 
 mode "measure" (default) returns numbers in pixels of the original:
 - width, height;

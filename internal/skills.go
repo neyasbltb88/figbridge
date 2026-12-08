@@ -15,6 +15,11 @@ import (
 // clients that do not load skills on their own.
 const Instructions = `figbridge reads and edits the file open in Figma through the figbridge plugin.
 
+A file the user gives is sorted before it is opened or passed to any tool:
+- the user asks to lay out the file itself, or gives it with nothing else described → an HTML, PSD or PPTX file goes as is to html_to_tree / psd_to_tree / pptx_to_tree, never read, unpacked or rebuilt first: the converter renders it, packed pages and iframes included, and writes <file>.figma/ beside it; a picture is the reference of a measured layout;
+- the user asks for a design of their own and the file is material for it (a logo, a photo, a source of copy) → import_image puts a picture in; no converter, no reference, no score_layout against it;
+- otherwise ("something like this", "in this style") → ask the user which of the two it is.
+
 Before the work, read the matching skill — as the MCP resource skill://<name>/SKILL.md or the prompt <name>, unless your client already loaded it:
 - figma-layout — before laying out anything (a screen, a section, a card) from a picture, an HTML/PSD file or a description;
 - figma-ui-design — before designing a screen or section from a description or on top of an existing design system;
